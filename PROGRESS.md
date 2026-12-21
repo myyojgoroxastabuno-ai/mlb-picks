@@ -1,0 +1,36 @@
+# Progress
+
+**Working now:** Claude (cloud session for Myyo), since 3:05 PM Mon 21 Dec, Manila
+
+## Current phase: Phase 0, setup and foundations
+
+The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
+
+- [x] 1. Split `master-prompt.md` into `AGENTS.md`, `phases/` and `docs/master-prompt.md`; add `CLAUDE.md`, `PROGRESS.md` and `LOG.md`. Note: Brief saved word for word as `AGENTS.md`; all 11 phase files checked against `docs/master-prompt.md`, the Dec 21 export.
+- [ ] 2. `.claude/settings.json` denies reading `config/secrets.toml`.
+- [ ] 3. The `/phase` and `/wrap-up` shortcuts in `.claude/skills/`.
+- [ ] 4. Python 3.12, the folders, `.venv`, a pinned `requirements.txt` and `.gitignore`.
+- [ ] 5. `src/config.py` with `config/settings.toml`, `config/secrets.example.toml` and environment overrides.
+- [ ] 6. `src/timeutil.py`: UTC, US Eastern and Manila time, the US baseball date and the prediction moment.
+- [ ] 7. `src/logs.py`: logs to the screen and to `logs/`, one file per day.
+- [ ] 8. `src/db.py`: `data/mlb.db`, `data/live.db` and the `job_runs` table.
+- [ ] 9. `src/bot/send.py`: Telegram messages to my chat ID only, and how to find the chat ID.
+- [ ] 10. `manage.py` with `doctor`, `hello` and `test`.
+- [ ] 11. `README.md`, and templates for `docs/decisions.md` and `docs/data_dictionary.md`.
+
+**Done when** (copied from the phase file; these need Myyo's laptop and the partner)
+
+- [ ] `phases/` holds all 11 phase prompts, `PROGRESS.md` shows every Phase 0 step ticked, `LOG.md` has its first entry, and /phase and /wrap-up work.
+- [ ] `python manage.py doctor` is all green, and "Hello from Project PS5" arrived on my phone.
+- [ ] `python manage.py test` passes.
+- [ ] Partner check: `secrets.toml` is not on github.com, `.gitignore` covers `data/` and `logs/`, and an environment variable really overrides a setting.
+- [ ] Partner check: on their own laptop, my partner cloned the repo and got `doctor` all green using only the README.
+
+## Notes
+
+- Phase 0 is being built by Claude in a cloud session, on the branch `claude/project-thread-copzuw`, and arrives as a pull request. After it's merged, run `git pull` on the laptop and work through Done when above.
+- The cloud session can't reach Telegram, so the doctor's Telegram line and `hello` can only be checked on the laptop.
+
+## Finished phases
+
+None yet.
