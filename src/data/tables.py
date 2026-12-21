@@ -83,7 +83,7 @@ class Venue(HistoryBase):
     __tablename__ = "venues"
 
     venue_id: Mapped[int] = mapped_column(Integer, primary_key=True)  # MLB venue ID
-    retro_park_id: Mapped[str | None] = mapped_column(String(5), unique=True)  # Retrosheet's park code
+    retro_park_id: Mapped[str | None] = mapped_column(String(5), index=True)  # Retrosheet's park code
     name: Mapped[str] = mapped_column(String(80))
     city: Mapped[str | None] = mapped_column(String(60))
     country: Mapped[str | None] = mapped_column(String(40))
@@ -114,6 +114,7 @@ class Game(HistoryBase):
     home_team_id: Mapped[int] = mapped_column(Integer, index=True)
     venue_id: Mapped[int | None] = mapped_column(Integer, index=True)
     retro_park_id: Mapped[str | None] = mapped_column(String(5))
+    neutral_site: Mapped[bool | None] = mapped_column(Boolean)  # not the home team's usual park that season
     first_pitch_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)
     day_night: Mapped[str | None] = mapped_column(String(5))  # day or night
     scheduled_innings: Mapped[int] = mapped_column(Integer)  # 9, or 7 in 2020-2021 doubleheaders

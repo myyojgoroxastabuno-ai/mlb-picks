@@ -346,6 +346,7 @@ def _read_games(
             "home_team_id": team(info["hometeam"]),
             "venue_id": None,  # filled in by the link too
             "retro_park_id": info["site"].strip().upper() or None,
+            "neutral_site": None,  # known once every game of the season has its ballpark
             "first_pitch_utc": None,  # MLB's schedule has the exact time
             "day_night": _day_night(info["daynight"]),
             "scheduled_innings": _int(info["innings"]) or 9,

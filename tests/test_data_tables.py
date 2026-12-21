@@ -44,8 +44,9 @@ def one_game(season: int, game_id: str, us_date: date, away_runs: int = 2, home_
     rows.games.append({
         "game_id": game_id, "game_pk": None, "season": season, "us_date": us_date, "completed_us_date": None,
         "game_number": 0, "game_type": "R", "away_team_id": 111, "home_team_id": 147, "venue_id": None,
-        "retro_park_id": "NYC21", "first_pitch_utc": None, "day_night": "night", "scheduled_innings": 9,
-        "innings_played": 9, "uses_dh": True, "extra_runner_rule": season >= 2020, "home_bats_first": False,
+        "retro_park_id": "NYC21", "neutral_site": None, "first_pitch_utc": None, "day_night": "night",
+        "scheduled_innings": 9, "innings_played": 9, "uses_dh": True, "extra_runner_rule": season >= 2020,
+        "home_bats_first": False,
         "away_runs": away_runs, "home_runs": home_runs, "away_starter_id": 1, "home_starter_id": 2,
         "source": "retrosheet",
     })

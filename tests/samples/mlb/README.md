@@ -13,6 +13,10 @@ so tests never need the internet.
 - `boxscore_634004.json` and `linescore_634004.json`: the made-up SEA at ANA game, with a
   two-way player and a reliever who pitched twice.
 - `people.json`: names and hands for three players, like `/api/v1/people`.
+- `venues.json`: three ballparks with location, field and time zone details, like
+  `/api/v1/venues?hydrate=location,fieldInfo,timezone`. The first has Fenway Park's real facts
+  as MLB listed them in December 2026, the second is a dome with made-up facts, and the third is a
+  made-up one-off site missing some facts.
 
 Player IDs are the made-up ones from `tests/helpers.py` (900001 and up; 999001 for the
 player the made-up ID map doesn't know).

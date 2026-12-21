@@ -1,0 +1,7 @@
+# Ballpark facts we fill in by hand, read by src/data/parks.py. MLB's venue list comes first;
+# a value here wins over MLB's, and an empty cell changes nothing. Lines starting with # are notes.
+# venue_id: MLB's venue number. roof: open, retractable or dome. cf_bearing_deg: compass direction
+# from home plate to center field (0 = north, 90 = east). neutral: yes or no, to overrule the rule
+# that a park where no team played 10 games in a season is a one-off neutral site.
+# The data report lists every park MLB leaves a fact out for; add a row here for each.
+venue_id,name,latitude,longitude,elevation_ft,roof,cf_bearing_deg,time_zone,neutral,note
