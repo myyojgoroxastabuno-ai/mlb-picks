@@ -30,6 +30,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     delete,
+    func,
     insert,
     select,
 )
@@ -391,8 +392,9 @@ def replace_season(session: Session, rows: GameRows) -> None:
 def save_players(session: Session, players: Iterable[dict[str, Any]]) -> int:
     """Add players, or update the names, bats and throws of ones already stored.
 
-    A player stored earlier under a temporary ID (before the Chadwick register knew him)
-    moves to his real MLB ID here.
+    A detail the new rows leave empty (MLB's box scores don't say how a player bats, for
+    example) keeps the value stored before. A player stored earlier under a temporary ID
+    (before the Chadwick register knew him) moves to his real MLB ID here.
     """
     items = list({p["player_id"]: p for p in players}.values())
     if not items:
@@ -406,9 +408,10 @@ def save_players(session: Session, players: Iterable[dict[str, Any]]) -> int:
             session.execute(delete(Player).where(Player.player_id.in_(stale)))
     statement = sqlite_insert(Player)
     session.execute(
-        statement.on_conflict_do_update(
+        statement.on_conflict_do_update(  # a detail the new row doesn't know keeps its stored value
             index_elements=[Player.player_id],
-            set_={name: statement.excluded[name] for name in ("retro_id", "name_first", "name_last", "bats", "throws")},
+            set_={name: func.coalesce(statement.excluded[name], Player.__table__.c[name])
+                  for name in ("retro_id", "name_first", "name_last", "bats", "throws")},
         ),
         [{key: p.get(key) for key in ("player_id", "retro_id", "name_first", "name_last", "bats", "throws")}
          for p in items],

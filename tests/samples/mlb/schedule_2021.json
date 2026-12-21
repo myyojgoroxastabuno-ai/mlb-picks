@@ -1,0 +1,439 @@
+{
+ "copyright": "Made-up sample in the MLB Stats API's layout, for tests.",
+ "dates": [
+  {
+   "date": "2021-03-01",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 600001,
+     "gameType": "S",
+     "season": "2021",
+     "gameDate": "2021-03-01T18:05:00Z",
+     "officialDate": "2021-03-01",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111
+       },
+       "score": 1
+      },
+      "home": {
+       "team": {
+        "id": 147
+       },
+       "score": 2
+      }
+     },
+     "venue": {
+      "id": 2523,
+      "name": "Spring park"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  },
+  {
+   "date": "2021-04-01",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634001,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-04-01T23:05:00Z",
+     "officialDate": "2021-04-01",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111
+       },
+       "score": 3
+      },
+      "home": {
+       "team": {
+        "id": 147
+       },
+       "score": 5
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  },
+  {
+   "date": "2021-05-04",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634002,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-05-05T00:15:00Z",
+     "officialDate": "2021-05-04",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "D",
+      "detailedState": "Postponed"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 112
+       }
+      },
+      "home": {
+       "team": {
+        "id": 138
+       }
+      }
+     },
+     "venue": {
+      "id": 2889,
+      "name": "Busch Stadium"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "rescheduleGameDate": "2021-05-05",
+     "rescheduleDate": "2021-05-05T17:15:00Z"
+    }
+   ]
+  },
+  {
+   "date": "2021-05-05",
+   "totalGames": 2,
+   "games": [
+    {
+     "gamePk": 634002,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-05-05T17:15:00Z",
+     "officialDate": "2021-05-05",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 112
+       },
+       "score": 2
+      },
+      "home": {
+       "team": {
+        "id": 138
+       },
+       "score": 1
+      }
+     },
+     "venue": {
+      "id": 2889,
+      "name": "Busch Stadium"
+     },
+     "doubleHeader": "Y",
+     "gameNumber": 1,
+     "dayNight": "day",
+     "scheduledInnings": 7,
+     "rescheduledFromDate": "2021-05-04",
+     "rescheduledFrom": "2021-05-05T00:15:00Z"
+    },
+    {
+     "gamePk": 634003,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-05-05T20:45:00Z",
+     "officialDate": "2021-05-05",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 112
+       },
+       "score": 4
+      },
+      "home": {
+       "team": {
+        "id": 138
+       },
+       "score": 5
+      }
+     },
+     "venue": {
+      "id": 2889,
+      "name": "Busch Stadium"
+     },
+     "doubleHeader": "Y",
+     "gameNumber": 2,
+     "dayNight": "night",
+     "scheduledInnings": 7
+    }
+   ]
+  },
+  {
+   "date": "2021-06-01",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634004,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-06-02T02:07:00Z",
+     "officialDate": "2021-06-01",
+     "status": {
+      "abstractGameState": "Live",
+      "codedGameState": "U",
+      "detailedState": "Suspended: Rain"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 136
+       }
+      },
+      "home": {
+       "team": {
+        "id": 108
+       }
+      }
+     },
+     "venue": {
+      "id": 1,
+      "name": "Angel Stadium"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "resumeGameDate": "2021-06-02",
+     "resumeDate": "2021-06-02T23:07:00Z"
+    }
+   ]
+  },
+  {
+   "date": "2021-06-02",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634004,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-06-02T23:07:00Z",
+     "officialDate": "2021-06-02",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 136
+       },
+       "score": 2
+      },
+      "home": {
+       "team": {
+        "id": 108
+       },
+       "score": 6
+      }
+     },
+     "venue": {
+      "id": 1,
+      "name": "Angel Stadium"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "resumedFromDate": "2021-06-01",
+     "resumedFrom": "2021-06-02T02:07:00Z"
+    }
+   ]
+  },
+  {
+   "date": "2021-07-13",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634005,
+     "gameType": "A",
+     "season": "2021",
+     "gameDate": "2021-07-14T00:00:00Z",
+     "officialDate": "2021-07-13",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 159
+       },
+       "score": 5
+      },
+      "home": {
+       "team": {
+        "id": 160
+       },
+       "score": 2
+      }
+     },
+     "venue": {
+      "id": 19,
+      "name": "Coors Field"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  },
+  {
+   "date": "2021-09-30",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634007,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-09-30T23:05:00Z",
+     "officialDate": "2021-09-30",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "C",
+      "detailedState": "Cancelled"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111
+       }
+      },
+      "home": {
+       "team": {
+        "id": 147
+       }
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  },
+  {
+   "date": "2021-10-03",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634008,
+     "gameType": "R",
+     "season": "2021",
+     "gameDate": "2021-10-03T19:10:00Z",
+     "officialDate": "2021-10-03",
+     "status": {
+      "abstractGameState": "Preview",
+      "codedGameState": "S",
+      "detailedState": "Scheduled"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 147
+       }
+      },
+      "home": {
+       "team": {
+        "id": 140
+       }
+      }
+     },
+     "venue": {
+      "id": 5325,
+      "name": "Globe Life Field"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  },
+  {
+   "date": "2021-10-26",
+   "totalGames": 1,
+   "games": [
+    {
+     "gamePk": 634006,
+     "gameType": "W",
+     "season": "2021",
+     "gameDate": "2021-10-27T00:09:00Z",
+     "officialDate": "2021-10-26",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 144
+       },
+       "score": 6
+      },
+      "home": {
+       "team": {
+        "id": 117
+       },
+       "score": 2
+      }
+     },
+     "venue": {
+      "id": 2392,
+      "name": "Minute Maid Park"
+     },
+     "doubleHeader": "N",
+     "gameNumber": 1,
+     "dayNight": "night",
+     "scheduledInnings": 9
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,163 @@
+{
+ "copyright": "Made-up sample in the MLB Stats API's layout, for tests.",
+ "scheduledInnings": 9,
+ "innings": [
+  {
+   "num": 1,
+   "ordinalNum": "1th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 2
+   }
+  },
+  {
+   "num": 2,
+   "ordinalNum": "2th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   }
+  },
+  {
+   "num": 3,
+   "ordinalNum": "3th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   }
+  },
+  {
+   "num": 4,
+   "ordinalNum": "4th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 1
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   }
+  },
+  {
+   "num": 5,
+   "ordinalNum": "5th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 3
+   }
+  },
+  {
+   "num": 6,
+   "ordinalNum": "6th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   }
+  },
+  {
+   "num": 7,
+   "ordinalNum": "7th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 1
+   }
+  },
+  {
+   "num": 8,
+   "ordinalNum": "8th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 1
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   }
+  },
+  {
+   "num": 9,
+   "ordinalNum": "9th",
+   "away": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0,
+    "runs": 0
+   },
+   "home": {
+    "hits": 0,
+    "errors": 0,
+    "leftOnBase": 0
+   }
+  }
+ ],
+ "teams": {
+  "away": {
+   "runs": 2,
+   "hits": 6,
+   "errors": 1,
+   "leftOnBase": 6
+  },
+  "home": {
+   "runs": 6,
+   "hits": 9,
+   "errors": 0,
+   "leftOnBase": 6
+  }
+ }
+}

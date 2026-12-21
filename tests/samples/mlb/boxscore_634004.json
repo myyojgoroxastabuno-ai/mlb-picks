@@ -1,0 +1,1098 @@
+{
+ "copyright": "Made-up sample in the MLB Stats API's layout, for tests.",
+ "teams": {
+  "away": {
+   "team": {
+    "id": 136,
+    "name": "SEA"
+   },
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 36,
+     "atBats": 35,
+     "hits": 6,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 0,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 0,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "stolenBases": 1,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 1,
+     "runs": 2
+    },
+    "pitching": {
+     "outs": 24,
+     "battersFaced": 36,
+     "hits": 9,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "runs": 6,
+     "earnedRuns": 6,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "hitBatsmen": 0,
+     "wildPitches": 0,
+     "balks": 0,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 1,
+     "assists": 9,
+     "putOuts": 24
+    }
+   },
+   "players": {
+    "ID900095": {
+     "person": {
+      "id": 900095,
+      "fullName": "Test Sea-A"
+     },
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "battingOrder": "100",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 1,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900096": {
+     "person": {
+      "id": 900096,
+      "fullName": "Test Sea-B"
+     },
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "battingOrder": "200",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900097": {
+     "person": {
+      "id": 900097,
+      "fullName": "Test Sea-C"
+     },
+     "position": {
+      "abbreviation": "DH"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "battingOrder": "300",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900098": {
+     "person": {
+      "id": 900098,
+      "fullName": "Test Sea-D"
+     },
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "battingOrder": "400",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900099": {
+     "person": {
+      "id": 900099,
+      "fullName": "Test Sea-E"
+     },
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "battingOrder": "500",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 1,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900100": {
+     "person": {
+      "id": 900100,
+      "fullName": "Test Sea-F"
+     },
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "battingOrder": "600",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900101": {
+     "person": {
+      "id": 900101,
+      "fullName": "Test Sea-G"
+     },
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "battingOrder": "700",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID999001": {
+     "person": {
+      "id": 999001,
+      "fullName": "Test Sea-H"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "battingOrder": "800",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900102": {
+     "person": {
+      "id": 900102,
+      "fullName": "Test Sea-I"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "battingOrder": "900",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900103": {
+     "person": {
+      "id": 900103,
+      "fullName": "Test Sea-J"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 18,
+       "battersFaced": 30,
+       "hits": 9,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 1,
+       "runs": 6,
+       "earnedRuns": 6,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 4,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 1,
+       "saves": 0,
+       "gamesStarted": 1,
+       "inningsPitched": "6.0"
+      }
+     }
+    },
+    "ID900104": {
+     "person": {
+      "id": 900104,
+      "fullName": "Test Sea-K"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID900105": {
+     "person": {
+      "id": 900105,
+      "fullName": "Test Sea-L"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID990000": {
+     "person": {
+      "id": 990000,
+      "fullName": "Bench Sitter"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "batters": [
+    900095,
+    900096,
+    900097,
+    900098,
+    900099,
+    900100,
+    900101,
+    999001,
+    900102
+   ],
+   "pitchers": [
+    900103,
+    900104,
+    900105
+   ],
+   "battingOrder": [
+    900095,
+    900096,
+    900097,
+    900098,
+    900099,
+    900100,
+    900101,
+    999001,
+    900102
+   ]
+  },
+  "home": {
+   "team": {
+    "id": 108,
+    "name": "ANA"
+   },
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 36,
+     "atBats": 35,
+     "hits": 9,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 0,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "stolenBases": 1,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 1,
+     "runs": 6
+    },
+    "pitching": {
+     "outs": 27,
+     "battersFaced": 36,
+     "hits": 6,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 0,
+     "runs": 2,
+     "earnedRuns": 2,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "hitBatsmen": 0,
+     "wildPitches": 0,
+     "balks": 0,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 0,
+     "assists": 9,
+     "putOuts": 27
+    }
+   },
+   "players": {
+    "ID900013": {
+     "person": {
+      "id": 900013,
+      "fullName": "Test Ana-A"
+     },
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "battingOrder": "100",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 1,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900014": {
+     "person": {
+      "id": 900014,
+      "fullName": "Test Ana-B"
+     },
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "battingOrder": "200",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900015": {
+     "person": {
+      "id": 900015,
+      "fullName": "Test Ana-C"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      },
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "battingOrder": "300",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {
+       "outs": 21,
+       "battersFaced": 30,
+       "hits": 6,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 2,
+       "earnedRuns": 2,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 4,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 1,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 1,
+       "inningsPitched": "7.0"
+      }
+     }
+    },
+    "ID900016": {
+     "person": {
+      "id": 900016,
+      "fullName": "Test Ana-D"
+     },
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "battingOrder": "400",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 1,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900017": {
+     "person": {
+      "id": 900017,
+      "fullName": "Test Ana-E"
+     },
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "battingOrder": "500",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 1,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900018": {
+     "person": {
+      "id": 900018,
+      "fullName": "Test Ana-F"
+     },
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "battingOrder": "600",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900019": {
+     "person": {
+      "id": 900019,
+      "fullName": "Test Ana-G"
+     },
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "battingOrder": "700",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900020": {
+     "person": {
+      "id": 900020,
+      "fullName": "Test Ana-H"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "battingOrder": "800",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900021": {
+     "person": {
+      "id": 900021,
+      "fullName": "Test Ana-I"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "battingOrder": "900",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900022": {
+     "person": {
+      "id": 900022,
+      "fullName": "Test Ana-K"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID900023": {
+     "person": {
+      "id": 900023,
+      "fullName": "Test Ana-L"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 1,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID990001": {
+     "person": {
+      "id": 990001,
+      "fullName": "Bench Sitter"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "batters": [
+    900013,
+    900014,
+    900015,
+    900016,
+    900017,
+    900018,
+    900019,
+    900020,
+    900021
+   ],
+   "pitchers": [
+    900015,
+    900022,
+    900023
+   ],
+   "battingOrder": [
+    900013,
+    900014,
+    900015,
+    900016,
+    900017,
+    900018,
+    900019,
+    900020,
+    900021
+   ]
+  }
+ }
+}

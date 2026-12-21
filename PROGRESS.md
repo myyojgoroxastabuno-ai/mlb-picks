@@ -8,7 +8,7 @@ The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticke
 
 - [x] 1. Each source's terms in `docs/decisions.md`; the Retrosheet notice and the Chadwick Bureau credit in the README. Note: Retrosheet: free with its notice; MLB Stats API: individual, non-commercial, non-bulk use only, so we pause and cache; Chadwick register: ODC-By, credit it. The choice of Retrosheet's per-season CSV files, and MLB IDs inside our tables, are dated in `docs/decisions.md`.
 - [x] 2. `src/data/retrosheet.py`: download and read 2015 to 2026, keeping game type and doubleheader number, cached in `data/raw/`. Note: Reads each season's zip (cached in `data/raw/retrosheet/`) into our tables, with game type, doubleheader number, scheduled innings and a suspended game's finishing day. Tested on a made-up 2021 sample; the real files get checked once Retrosheet can be reached.
-- [ ] 3. `src/data/mlb_api.py`: a polite MLB Stats API client with pauses, retries and a disk cache, turning box scores into the same tables.
+- [x] 3. `src/data/mlb_api.py`: a polite MLB Stats API client with pauses, retries and a disk cache, turning box scores into the same tables. Note: A polite client (pauses, retries, cache in `data/raw/mlb/`) for schedules, box scores, line scores, people, teams and ballparks. `convert_game()` gives the same rows as Retrosheet; a test checks both sources match on the same made-up game.
 - [ ] 4. `src/data/players.py`: the player ID map from the Chadwick register.
 - [ ] 5. `src/data/parks.py`: one row per ballpark, with location, elevation, roof, the direction to center field and neutral sites.
 - [ ] 6. Link each Retrosheet game to MLB's game ID (gamePk) and list any that don't match.

@@ -7,10 +7,6 @@ two-way player, an All-Star game (left out) and a World Series game.
 
 from __future__ import annotations
 
-import csv
-import io
-import zipfile
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -22,49 +18,7 @@ from src.data.fetch import Fetcher, Reply
 from src.data.retrosheet import RetrosheetFormatError, classify_game_type, provisional_id, read_season
 from src.data.tables import GameRows
 from src.data.teams import TeamCodes, UnknownTeamError
-
-REPO = Path(__file__).resolve().parent.parent
-SAMPLE = REPO / "tests" / "samples" / "retrosheet_2021"
-UNLINKED = "seaht001"  # a Seattle batter the ID map doesn't know yet
-
-Rows = list[dict[str, str]]
-
-
-def read_csv(name: str) -> tuple[list[str], Rows]:
-    with (SAMPLE / f"{name}.csv").open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        return list(reader.fieldnames or []), list(reader)
-
-
-def make_zip(
-    folder: Path,
-    edit: dict[str, Callable[[list[str], Rows], tuple[list[str], Rows]]] | None = None,
-    prefix: str = "",
-    leave_out: tuple[str, ...] = (),
-    encoding: str = "utf-8",
-) -> Path:
-    """Zip the sample CSV files, after any edits, like Retrosheet's season download."""
-    path = folder / "2021csvs.zip"
-    with zipfile.ZipFile(path, "w") as archive:
-        for name in retrosheet.SEASON_FILES:
-            if name in leave_out:
-                continue
-            columns, rows = read_csv(name)
-            if edit and name in edit:
-                columns, rows = edit[name](columns, rows)
-            text = io.StringIO()
-            writer = csv.DictWriter(text, fieldnames=columns, lineterminator="\n", extrasaction="ignore")
-            writer.writeheader()
-            writer.writerows(rows)
-            archive.writestr(f"{prefix}{name}.csv", text.getvalue().encode(encoding))
-    return path
-
-
-def player_ids() -> dict[str, int]:
-    """MLB IDs for every sample player but one."""
-    _, people = read_csv("allplayers")
-    ids = sorted({p["id"] for p in people} - {UNLINKED})
-    return {retro_id: 900_001 + n for n, retro_id in enumerate(ids)}
+from tests.helpers import REPO, UNLINKED, Rows, make_retrosheet_zip, read_sample_csv, sample_player_ids
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +28,7 @@ def teams() -> TeamCodes:
 
 @pytest.fixture(scope="module")
 def season(tmp_path_factory: pytest.TempPathFactory, teams: TeamCodes) -> GameRows:
-    return read_season(make_zip(tmp_path_factory.mktemp("zip")), 2021, teams, player_ids())
+    return read_season(make_retrosheet_zip(tmp_path_factory.mktemp("zip")), 2021, teams, sample_player_ids())
 
 
 def by_game(season: GameRows) -> dict[str, dict]:
@@ -141,7 +95,7 @@ def test_team_totals_and_results(season: GameRows) -> None:
 
 
 def test_two_starting_pitchers_and_two_lineups_per_game(season: GameRows) -> None:
-    ids = player_ids()
+    ids = sample_player_ids()
     for game in season.games:
         assert game["away_starter_id"] and game["home_starter_id"], game["game_id"]
         slots = [s for s in season.lineups if s["game_id"] == game["game_id"]]
@@ -161,7 +115,7 @@ def test_a_two_way_player_is_the_starting_pitcher_and_the_dh(season: GameRows) -
 
 
 def test_official_numbers_are_kept_when_retrosheet_lists_two(season: GameRows) -> None:
-    _, lines = read_csv("batting")
+    _, lines = read_sample_csv("batting")
     versions = [r for r in lines if r["gid"] == "NYA202104010" and r["id"] == "nyaet001"]
     assert {r["stattype"] for r in versions} == {"value", "official"}
     official = next(r for r in versions if r["stattype"] == "official")
@@ -198,7 +152,7 @@ def test_a_player_missing_from_the_id_map_gets_a_temporary_id(season: GameRows) 
 
 
 def test_players_come_with_names_and_hands_only_from_kept_games(season: GameRows) -> None:
-    ids = player_ids()
+    ids = sample_player_ids()
     leadoff = season.players[ids["nyaat001"]]
     assert leadoff == {"player_id": ids["nyaat001"], "retro_id": "nyaat001", "name_first": "Test",
                        "name_last": "Nya-A", "bats": "L", "throws": "L"}
@@ -215,8 +169,8 @@ def test_counts_and_team_codes(season: GameRows) -> None:
 
 
 def test_member_files_can_sit_in_a_folder_inside_the_zip(tmp_path: Path, teams: TeamCodes) -> None:
-    path = make_zip(tmp_path, prefix="2021csvs/2021")
-    assert len(read_season(path, 2021, teams, player_ids()).games) == 5
+    path = make_retrosheet_zip(tmp_path, prefix="2021csvs/2021")
+    assert len(read_season(path, 2021, teams, sample_player_ids()).games) == 5
 
 
 def test_older_files_with_accented_names_are_read(tmp_path: Path, teams: TeamCodes) -> None:
@@ -226,9 +180,9 @@ def test_older_files_with_accented_names_are_read(tmp_path: Path, teams: TeamCod
                 row["last"] = "Peña"
         return columns, rows
 
-    path = make_zip(tmp_path, edit={"allplayers": accent}, encoding="latin-1")
-    rows = read_season(path, 2021, teams, player_ids())
-    assert rows.players[player_ids()["nyaat001"]]["name_last"] == "Peña"
+    path = make_retrosheet_zip(tmp_path, edit={"allplayers": accent}, encoding="latin-1")
+    rows = read_season(path, 2021, teams, sample_player_ids())
+    assert rows.players[sample_player_ids()["nyaat001"]]["name_last"] == "Peña"
 
 
 def test_a_file_covering_many_seasons_keeps_only_the_one_asked_for(tmp_path: Path, teams: TeamCodes) -> None:
@@ -236,11 +190,11 @@ def test_a_file_covering_many_seasons_keeps_only_the_one_asked_for(tmp_path: Pat
         old = dict(rows[0], gid="NYA202008010", date="20200801", season="2020")
         return columns, [old, *rows]
 
-    path = make_zip(tmp_path, edit={"gameinfo": add_2020_game})
-    rows = read_season(path, 2021, teams, player_ids(), many_seasons=True)
+    path = make_retrosheet_zip(tmp_path, edit={"gameinfo": add_2020_game})
+    rows = read_season(path, 2021, teams, sample_player_ids(), many_seasons=True)
     assert "NYA202008010" not in rows.game_ids() and len(rows.games) == 5
     assert not rows.problems or all("2020" not in p for p in rows.problems)
-    kept_anyway = read_season(path, 2021, teams, player_ids())  # a season file: noted as odd, not dropped
+    kept_anyway = read_season(path, 2021, teams, sample_player_ids())  # a season file: noted as odd, not dropped
     assert "NYA202008010" in kept_anyway.game_ids()
     assert any("outside the 2021 season" in p for p in kept_anyway.problems)
 
@@ -251,7 +205,7 @@ def test_an_unknown_team_code_stops_and_says_what_to_add(tmp_path: Path, teams: 
         return columns, rows
 
     with pytest.raises(UnknownTeamError, match=r"XYZ in 2021.*teams\.csv"):
-        read_season(make_zip(tmp_path, edit={"gameinfo": rename}), 2021, teams, player_ids())
+        read_season(make_retrosheet_zip(tmp_path, edit={"gameinfo": rename}), 2021, teams, sample_player_ids())
 
 
 def test_a_new_game_type_stops_instead_of_guessing(tmp_path: Path, teams: TeamCodes) -> None:
@@ -260,7 +214,7 @@ def test_a_new_game_type_stops_instead_of_guessing(tmp_path: Path, teams: TeamCo
         return columns, rows
 
     with pytest.raises(RetrosheetFormatError, match="'mystery' is new"):
-        read_season(make_zip(tmp_path, edit={"gameinfo": retype}), 2021, teams, player_ids())
+        read_season(make_retrosheet_zip(tmp_path, edit={"gameinfo": retype}), 2021, teams, sample_player_ids())
 
 
 def test_a_missing_column_points_to_retrosheets_column_list(tmp_path: Path, teams: TeamCodes) -> None:
@@ -268,12 +222,12 @@ def test_a_missing_column_points_to_retrosheets_column_list(tmp_path: Path, team
         return [c for c in columns if c != "gametype"], rows
 
     with pytest.raises(RetrosheetFormatError, match=r"no column gametype.*csvcontents"):
-        read_season(make_zip(tmp_path, edit={"gameinfo": drop}), 2021, teams, player_ids())
+        read_season(make_retrosheet_zip(tmp_path, edit={"gameinfo": drop}), 2021, teams, sample_player_ids())
 
 
 def test_a_missing_file_lists_what_the_zip_holds(tmp_path: Path, teams: TeamCodes) -> None:
     with pytest.raises(RetrosheetFormatError, match=r"no pitching\.csv.*gameinfo\.csv"):
-        read_season(make_zip(tmp_path, leave_out=("pitching",)), 2021, teams, player_ids())
+        read_season(make_retrosheet_zip(tmp_path, leave_out=("pitching",)), 2021, teams, sample_player_ids())
 
 
 def test_odd_numbers_and_dates_are_explained() -> None:
@@ -303,7 +257,7 @@ def test_temporary_ids_are_negative_and_stable() -> None:
 
 
 def test_a_season_downloads_once_then_comes_from_the_cache(tmp_path: Path, config: Config) -> None:
-    body = make_zip(tmp_path).read_bytes()
+    body = make_retrosheet_zip(tmp_path).read_bytes()
     asked: list[str] = []
 
     def transport(url: str, params: object, timeout: float) -> Reply:

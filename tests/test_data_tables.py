@@ -150,6 +150,12 @@ def test_players_are_added_then_updated(dbs: Databases) -> None:
         player = session.get(Player, 1)
         assert player is not None and (player.name_first, player.name_last, player.throws) == ("Albert", "Test", "L")
         assert count(session, Player) == 1
+    with Session(dbs.history) as session, session.begin():  # a box score knows the name, not the hands
+        save_players(session, [{"player_id": 1, "retro_id": None, "name_first": "Al", "name_last": "Test",
+                                "bats": None, "throws": None}])
+    with Session(dbs.history) as session:
+        player = session.get(Player, 1)
+        assert (player.retro_id, player.name_first, player.bats, player.throws) == ("testa001", "Al", "R", "L")
 
 
 def test_a_player_with_a_temporary_id_moves_to_his_real_one(dbs: Databases) -> None:

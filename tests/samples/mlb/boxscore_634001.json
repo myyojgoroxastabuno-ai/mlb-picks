@@ -1,0 +1,1113 @@
+{
+ "copyright": "Made-up sample in the MLB Stats API's layout, for tests.",
+ "teams": {
+  "away": {
+   "team": {
+    "id": 111,
+    "name": "BOS"
+   },
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 36,
+     "atBats": 35,
+     "hits": 7,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 0,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "stolenBases": 1,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 1,
+     "runs": 3
+    },
+    "pitching": {
+     "outs": 24,
+     "battersFaced": 36,
+     "hits": 9,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "runs": 5,
+     "earnedRuns": 5,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "hitBatsmen": 0,
+     "wildPitches": 0,
+     "balks": 0,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 1,
+     "assists": 9,
+     "putOuts": 24
+    }
+   },
+   "players": {
+    "ID900036": {
+     "person": {
+      "id": 900036,
+      "fullName": "Test Bos-A"
+     },
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "battingOrder": "100",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 1,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900037": {
+     "person": {
+      "id": 900037,
+      "fullName": "Test Bos-B"
+     },
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "battingOrder": "200",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900038": {
+     "person": {
+      "id": 900038,
+      "fullName": "Test Bos-C"
+     },
+     "position": {
+      "abbreviation": "DH"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "battingOrder": "300",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900039": {
+     "person": {
+      "id": 900039,
+      "fullName": "Test Bos-D"
+     },
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "battingOrder": "400",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 1,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900040": {
+     "person": {
+      "id": 900040,
+      "fullName": "Test Bos-E"
+     },
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "battingOrder": "500",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 1,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900041": {
+     "person": {
+      "id": 900041,
+      "fullName": "Test Bos-F"
+     },
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "battingOrder": "600",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900042": {
+     "person": {
+      "id": 900042,
+      "fullName": "Test Bos-G"
+     },
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "battingOrder": "700",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900043": {
+     "person": {
+      "id": 900043,
+      "fullName": "Test Bos-H"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "battingOrder": "800",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900044": {
+     "person": {
+      "id": 900044,
+      "fullName": "Test Bos-I"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "battingOrder": "900",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900045": {
+     "person": {
+      "id": 900045,
+      "fullName": "Test Bos-J"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 18,
+       "battersFaced": 30,
+       "hits": 9,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 1,
+       "runs": 5,
+       "earnedRuns": 5,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 4,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 1,
+       "saves": 0,
+       "gamesStarted": 1,
+       "inningsPitched": "6.0"
+      }
+     }
+    },
+    "ID900046": {
+     "person": {
+      "id": 900046,
+      "fullName": "Test Bos-K"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID900047": {
+     "person": {
+      "id": 900047,
+      "fullName": "Test Bos-L"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID990000": {
+     "person": {
+      "id": 990000,
+      "fullName": "Bench Sitter"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "batters": [
+    900036,
+    900037,
+    900038,
+    900039,
+    900040,
+    900041,
+    900042,
+    900043,
+    900044
+   ],
+   "pitchers": [
+    900045,
+    900046,
+    900047
+   ],
+   "battingOrder": [
+    900036,
+    900037,
+    900038,
+    900039,
+    900040,
+    900041,
+    900042,
+    900043,
+    900044
+   ]
+  },
+  "home": {
+   "team": {
+    "id": 147,
+    "name": "NYA"
+   },
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 36,
+     "atBats": 35,
+     "hits": 9,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 0,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "stolenBases": 1,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 1,
+     "runs": 5
+    },
+    "pitching": {
+     "outs": 27,
+     "battersFaced": 36,
+     "hits": 7,
+     "doubles": 1,
+     "triples": 0,
+     "homeRuns": 1,
+     "runs": 3,
+     "earnedRuns": 3,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 4,
+     "hitBatsmen": 0,
+     "wildPitches": 0,
+     "balks": 0,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 0,
+     "assists": 9,
+     "putOuts": 27
+    }
+   },
+   "players": {
+    "ID900083": {
+     "person": {
+      "id": 900083,
+      "fullName": "Test Nya-A"
+     },
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "battingOrder": "100",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 1,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900084": {
+     "person": {
+      "id": 900084,
+      "fullName": "Test Nya-B"
+     },
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "battingOrder": "200",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900085": {
+     "person": {
+      "id": 900085,
+      "fullName": "Test Nya-C"
+     },
+     "position": {
+      "abbreviation": "DH"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "battingOrder": "300",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900086": {
+     "person": {
+      "id": 900086,
+      "fullName": "Test Nya-D"
+     },
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "battingOrder": "400",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 1,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900087": {
+     "person": {
+      "id": 900087,
+      "fullName": "Test Nya-E"
+     },
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "battingOrder": "500",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 1,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900088": {
+     "person": {
+      "id": 900088,
+      "fullName": "Test Nya-F"
+     },
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "battingOrder": "600",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900089": {
+     "person": {
+      "id": 900089,
+      "fullName": "Test Nya-G"
+     },
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "battingOrder": "700",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900090": {
+     "person": {
+      "id": 900090,
+      "fullName": "Test Nya-H"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "battingOrder": "800",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900091": {
+     "person": {
+      "id": 900091,
+      "fullName": "Test Nya-I"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "battingOrder": "900",
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID900092": {
+     "person": {
+      "id": 900092,
+      "fullName": "Test Nya-J"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 21,
+       "battersFaced": 30,
+       "hits": 7,
+       "doubles": 1,
+       "triples": 0,
+       "homeRuns": 1,
+       "runs": 3,
+       "earnedRuns": 3,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 4,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 1,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 1,
+       "inningsPitched": "7.0"
+      }
+     }
+    },
+    "ID900093": {
+     "person": {
+      "id": 900093,
+      "fullName": "Test Nya-K"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID900094": {
+     "person": {
+      "id": 900094,
+      "fullName": "Test Nya-L"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 1,
+       "gamesStarted": 0,
+       "inningsPitched": "1.0"
+      }
+     }
+    },
+    "ID990001": {
+     "person": {
+      "id": 990001,
+      "fullName": "Bench Sitter"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "batters": [
+    900083,
+    900084,
+    900085,
+    900086,
+    900087,
+    900088,
+    900089,
+    900090,
+    900091
+   ],
+   "pitchers": [
+    900092,
+    900093,
+    900094
+   ],
+   "battingOrder": [
+    900083,
+    900084,
+    900085,
+    900086,
+    900087,
+    900088,
+    900089,
+    900090,
+    900091
+   ]
+  }
+ }
+}
