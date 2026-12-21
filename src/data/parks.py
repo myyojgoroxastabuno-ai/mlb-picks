@@ -10,9 +10,10 @@ Two kinds of neutral:
 - a neutral park (venues.neutral) is a one-off site, like London, Tokyo, Seoul, Mexico
   City or Rickwood Field: no team played as many as data_checks.neutral_site_max_games
   games there in any season;
-- a neutral-site game (games.neutral_site) is one played away from its home team's usual
-  park that season. That covers the one-off sites and also, for example, the 2020
-  postseason, which was played in four parks no matter who was at home.
+- a neutral-site game (games.neutral_site) is one played away from its home team's home
+  parks that season. That covers the one-off sites and also, for example, the 2020
+  postseason, which was played in four parks no matter who was at home. A team can have
+  more than one home park in a season: Toronto played 2021 in Dunedin, Buffalo and Toronto.
 """
 
 from __future__ import annotations
@@ -168,27 +169,30 @@ def missing_facts(rows: Iterable[Mapping[str, Any]]) -> list[str]:
     return lines
 
 
-def home_parks(games: Iterable[Mapping[str, Any]]) -> dict[tuple[int, int], Any]:
-    """Each team's usual park in each season: where it played the most home games.
+def home_parks(games: Iterable[Mapping[str, Any]], min_games: int) -> dict[tuple[int, int], set[Any]]:
+    """Each team's home parks in each season: where it played the most home games, plus any
+    park where it played at least min_games home games (a temporary home, like Buffalo).
 
     A park is its MLB venue ID, or its Retrosheet code for a game not linked to MLB yet.
     """
     counts: dict[tuple[int, int], Counter[Any]] = {}
     for game in games:
         counts.setdefault((game["season"], game["home_team_id"]), Counter())[park_key(game)] += 1
-    return {key: counter.most_common(1)[0][0] for key, counter in counts.items()}
+    return {key: {park for park, n in counter.items() if n >= min_games} | {counter.most_common(1)[0][0]}
+            for key, counter in counts.items()}
 
 
 def park_key(game: Mapping[str, Any]) -> Any:
     return game["venue_id"] if game.get("venue_id") is not None else f"retro:{game.get('retro_park_id')}"
 
 
-def mark_neutral_sites(games: list[dict[str, Any]]) -> int:
-    """Set neutral_site on each game: True when it wasn't at its home team's usual park. Returns how many."""
-    usual = home_parks(games)
+def mark_neutral_sites(games: list[dict[str, Any]], min_games: int) -> int:
+    """Set neutral_site on each game: True when it wasn't at one of its home team's home parks
+    that season (see home_parks()). Returns how many."""
+    homes = home_parks(games, min_games)
     count = 0
     for game in games:
-        game["neutral_site"] = park_key(game) != usual[(game["season"], game["home_team_id"])]
+        game["neutral_site"] = park_key(game) not in homes[(game["season"], game["home_team_id"])]
         count += game["neutral_site"]
     return count
 

@@ -95,13 +95,23 @@ def test_linking_copies_mlbs_facts_and_marks_neutral_sites() -> None:
     schedule.append(theirs(4, date(2021, 6, 4), 147, 111, game_type="W", venue=5000, completed=date(2021, 6, 6)))
     schedule.append(theirs(5, date(2021, 6, 5), 147, 111, game_type="F"))
     result = link_games(games, schedule)
-    apply_links(games, result)
+    apply_links(games, result, 10)
     assert games[0]["game_pk"] == 1 and games[0]["venue_id"] == 3313
     assert games[0]["first_pitch_utc"] == datetime(2021, 6, 1, 23, 0, tzinfo=UTC)
     assert games[3]["game_type"] == "W" and games[3]["completed_us_date"] == date(2021, 6, 6)
     assert games[4]["game_type"] == "F"
     assert result.notes == ["NYA202106050: game type R here, F at MLB; MLB's is kept"]
     assert [g["neutral_site"] for g in games] == [False, False, False, True, False]
+
+
+def test_sources_that_disagree_on_who_batted_first_get_a_note() -> None:
+    games = [{**ours(f"TBA2015050{d}0", date(2015, 5, d), 139, 110), "home_bats_first": True} for d in (1, 2)]
+    flagged = ScheduledGame(**{**theirs(1, date(2015, 5, 1), 139, 110).__dict__, "home_bats_first": True})
+    result = link_games(games, [flagged, theirs(2, date(2015, 5, 2), 139, 110)])
+    assert len(result.links) == 2  # MLB's flagged game was already swapped back by parse_schedule()
+    apply_links(games, result, 10)
+    assert result.notes == ["TBA201505020: Retrosheet says the home team batted first, MLB says last; "
+                            "Retrosheet's is kept"]
 
 
 def test_links_are_saved_and_can_be_redone(config: Config) -> None:
@@ -119,7 +129,7 @@ def test_links_are_saved_and_can_be_redone(config: Config) -> None:
             with Session(dbs.history) as session, session.begin():
                 games = stored_games(session, 2021)
                 schedule = [theirs(first, date(2021, 6, 1), 147, 111), theirs(second, date(2021, 6, 2), 147, 111)]
-                apply_links(games, link_games(games, schedule))
+                apply_links(games, link_games(games, schedule), 10)
                 assert save_links(session, games) == 2
             with Session(dbs.history) as session:
                 saved = {g["game_id"]: g["game_pk"] for g in stored_games(session, 2021)}

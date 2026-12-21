@@ -73,17 +73,17 @@ Key: `game_id`. No two games share `us_date`, `home_team_id` and `game_number`, 
 | `game_number` | whole number | 0 for a single game; 1 or 2 for the games of a doubleheader. | `0` |
 | `game_type` | one letter | `R` regular season (tiebreaker games count here), `F` wild card series, `D` division series, `L` league championship series, `W` World Series, `P` a postseason game whose round isn't known yet. | `R` |
 | `away_team_id` | whole number | The visiting team's MLB team ID. | `111` |
-| `home_team_id` | whole number | The home team's MLB team ID: the team that bats last, even at a neutral site. | `147` |
+| `home_team_id` | whole number | The home team's MLB team ID: the team whose ballpark it is, as Retrosheet records it, or the team listed as home at a neutral site. In a few games moved to the visitors' park, MLB calls the other team home because it still batted last; we don't (see `home_bats_first`). So match odds to games by team, not by which side is home. | `147` |
 | `venue_id` | whole number, may be empty | The ballpark's MLB venue ID, from MLB's schedule. | `3313` |
 | `retro_park_id` | text, may be empty | Retrosheet's code for the ballpark. | `NYC21` |
-| `neutral_site` | yes/no, may be empty | Yes when the game wasn't at the home team's usual park that season, like a game in London or the 2020 postseason. | `no` |
+| `neutral_site` | yes/no, may be empty | Yes when the game wasn't at one of the home team's home parks that season, like a game in London or the 2020 postseason. A team's home parks are the one where it played the most home games and any with at least 10 (setting `data_checks.neutral_site_max_games`), so Toronto's 2021 games in Dunedin and Buffalo count as home games. | `no` |
 | `first_pitch_utc` | date and time, UTC, may be empty | The scheduled first pitch, from MLB's schedule. For the second game of a doubleheader MLB sometimes lists an estimate. | `2024-04-01 23:05:00` |
-| `day_night` | text, may be empty | `day` or `night`. | `night` |
+| `day_night` | text, may be empty | `day` or `night`, as the source says. Retrosheet and MLB disagree on some suspended games and late-afternoon starts, so features should work it out from `first_pitch_utc` and the park's time zone instead. | `night` |
 | `scheduled_innings` | whole number | 9, or 7 for doubleheader games in 2020 and 2021. Keep 7-inning games out of totals training. | `9` |
 | `innings_played` | whole number, may be empty | The last inning either team batted in: more than scheduled means extra innings, fewer means the game ended early. | `9` |
 | `uses_dh` | yes/no | Whether a designated hitter was used. | `yes` |
 | `extra_runner_rule` | yes/no | Whether extra innings started with a runner on second base: regular-season games from 2020 on. | `yes` |
-| `home_bats_first` | yes/no | Yes in the rare games where the home team batted first. Only Retrosheet knows this; MLB's games say no. | `no` |
+| `home_bats_first` | yes/no | Yes in the rare games where the home team batted first: a game moved to the visitors' park, where the visitors still batted last (36 games from 2015 to 2026, most of them in 2020). Retrosheet marks them with `htbf`, MLB with `reverseHomeAwayStatus`. | `no` |
 | `away_runs`, `home_runs` | whole numbers | The final score. | `3`, `5` |
 | `away_starter_id`, `home_starter_id` | whole numbers, may be empty | Each team's starting pitcher (MLB player ID). | `543037` |
 | `source` | text | Where the game came from: `retrosheet` or `mlb`. | `retrosheet` |
@@ -115,7 +115,7 @@ Key: `game_id`, `team_id`.
 | `opponent_id` | whole number | The other team. | `111` |
 | `runs` | whole number | Runs the team scored. | `5` |
 | `won` | yes/no, may be empty | Whether the team won; empty for a tie. | `yes` |
-| `lob` | whole number, may be empty | Runners the team left on base. | `6` |
+| `lob` | whole number, may be empty | Runners the team left on base. In extra innings MLB counts the automatic runner placed on second if he's left on base and Retrosheet doesn't, so the two sources can differ in those games. Not meant for features. | `6` |
 | `errors` | whole number, may be empty | Errors the team's fielders made. | `1` |
 | `double_plays` | whole number, may be empty | Double plays the team's fielders turned. Only Retrosheet gives it. | `1` |
 | `b_pa`, `b_ab`, `b_h`, `b_doubles`, `b_triples`, `b_hr` | whole numbers, may be empty | Batting: plate appearances, at-bats, hits, doubles, triples, home runs. | `38`, `34`, `9`, `2`, `0`, `1` |
@@ -126,7 +126,7 @@ Key: `game_id`, `team_id`.
 
 ### batting_lines (mlb.db, Phase 1)
 
-One row is: one player's batting in one game, for everyone who came to bat or appeared in the batting order (pinch hitters and runners included).
+One row is: one player's batting in one game, for everyone who had a spot in the batting order (pinch hitters, pinch runners and defensive replacements included). Pitchers who never came to bat have no row, although Retrosheet's file lists them.
 Filled by: the same readers as `games`.
 Key: `game_id`, `player_id`.
 

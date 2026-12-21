@@ -186,7 +186,7 @@ class Backfill:
         with self.session() as session, session.begin():
             games = stored_games(session, season)
             result = link_games(games, schedule)
-            apply_links(games, result)
+            apply_links(games, result, self.config.settings.data_checks.neutral_site_max_games)
             save_links(session, games)
             notes = list(result.notes)
             notes += [f"only in Retrosheet: {gid}" for gid in result.retro_only]

@@ -39,7 +39,8 @@ regular_season_games = 2430     # a normal season has 2,430 regular-season games
 season_2020_games = 898         # the shortened 2020 season had 898 regular-season games
 max_games_short = 4             # up to 4 fewer is fine (rain-outs never made up); the report names them
 max_games_over = 2              # up to 2 more is fine (tiebreaker games, like 2018's two)
-neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site
+neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site;
+                                # a park where a team played this many home games in a season is one of its home parks
 
 [time]
 display_timezone = "Asia/Manila"    # times shown to me (UTC+8, no daylight saving)

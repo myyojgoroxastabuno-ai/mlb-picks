@@ -71,12 +71,17 @@ class MlbDataError(FetchError):
 
 @dataclass(frozen=True)
 class ScheduledGame:
-    """One game from MLB's schedule, in our terms."""
+    """One game from MLB's schedule, in our terms.
+
+    Home is the team whose ballpark it is, as in Retrosheet. When a game is moved to the
+    other team's park and the scheduled home team still bats last, MLB keeps calling that
+    team home and sets reverseHomeAwayStatus; we swap the two back and set home_bats_first.
+    """
 
     game_pk: int  # MLB's game ID
     game_type: str  # R, F, D, L or W
     season: int
-    us_date: date  # MLB's official date: the date at the ballpark
+    us_date: date  # MLB's official date: the date at the ballpark (for a resumed game, the day it began)
     first_pitch_utc: datetime | None
     state: str  # final, postponed, cancelled, suspended, live or scheduled
     status: str  # MLB's own words, like "Final" or "Postponed"
@@ -94,6 +99,8 @@ class ScheduledGame:
     finishes_on: date | None = None  # for a suspended game: the day it's due to finish
     rescheduled_from: date | None = None  # for a makeup game: the day it was first planned
     completed_us_date: date | None = None  # set by played_games() for a game finished on a later day
+    home_bats_first: bool = False  # the park's team batted first (MLB's reverseHomeAwayStatus)
+    listed_on: date | None = None  # the schedule day this listing is on: a resumed game is listed on the day it ends
 
 
 def _when(value: Any) -> datetime | None:
@@ -129,10 +136,15 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
     """
     games = []
     for day in data.get("dates", []):
+        listed_on = _day(day.get("date"))
         for game in day.get("games", []):
             if game.get("gameType") not in GAME_TYPES:
                 continue  # spring training, exhibitions and the All-Star game
             teams = game.get("teams", {})
+            away, home = teams["away"], teams["home"]
+            reverse = bool(game.get("reverseHomeAwayStatus"))
+            if reverse:  # MLB's home team batted last in the other team's park: that park's team is our home
+                away, home = home, away
             status = game.get("status", {})
             double_header = str(game.get("doubleHeader", "N"))
             games.append(ScheduledGame(
@@ -143,10 +155,10 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
                 first_pitch_utc=_when(game.get("gameDate")),
                 state=game_state(status),
                 status=str(status.get("detailedState", "")),
-                away_team_id=int(teams["away"]["team"]["id"]),
-                home_team_id=int(teams["home"]["team"]["id"]),
-                away_score=teams["away"].get("score"),
-                home_score=teams["home"].get("score"),
+                away_team_id=int(away["team"]["id"]),
+                home_team_id=int(home["team"]["id"]),
+                away_score=away.get("score"),
+                home_score=home.get("score"),
                 venue_id=game.get("venue", {}).get("id"),
                 venue_name=game.get("venue", {}).get("name"),
                 game_number=0 if double_header == "N" else int(game.get("gameNumber", 1)),
@@ -156,6 +168,8 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
                 started_on=_day(game.get("resumedFromDate") or game.get("resumedFrom")),
                 finishes_on=_day(game.get("resumeGameDate") or game.get("resumeDate")),
                 rescheduled_from=_day(game.get("rescheduledFromDate") or game.get("rescheduledFrom")),
+                home_bats_first=reverse,
+                listed_on=listed_on,
             ))
     return games
 
@@ -163,10 +177,14 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
 def played_games(entries: Iterable[ScheduledGame]) -> list[ScheduledGame]:
     """One entry per game that was played to the end, dated the day it began.
 
-    A suspended game keeps the day it began, as Retrosheet does, and completed_us_date
-    says when it finished. Postponed and cancelled listings are dropped: a postponed game
-    shows up again on the day it was made up.
+    A suspended game keeps the day it began, as Retrosheet does, with that day's first
+    pitch, and completed_us_date says when it finished: the day of the listing where it
+    ended (MLB keeps the first day as the resumed listing's officialDate). Postponed and
+    cancelled listings are dropped: a postponed game shows up again on its makeup day.
     """
+    def day(entry: ScheduledGame) -> date:
+        return entry.listed_on or entry.us_date
+
     by_pk: dict[int, list[ScheduledGame]] = {}
     for entry in entries:
         by_pk.setdefault(entry.game_pk, []).append(entry)
@@ -175,10 +193,13 @@ def played_games(entries: Iterable[ScheduledGame]) -> list[ScheduledGame]:
         finals = [e for e in listings if e.state == "final"]
         if not finals:
             continue
-        last = max(finals, key=lambda e: e.us_date)
-        began = min([e.started_on or e.us_date for e in finals]
-                    + [e.us_date for e in listings if e.state == "suspended"])
-        played.append(replace(last, us_date=began, completed_us_date=last.us_date if last.us_date != began else None))
+        last = max(finals, key=day)
+        started = [e for e in listings if e.state in ("final", "suspended")]
+        first = min(started, key=day)
+        began = min([e.started_on or e.us_date for e in finals] + [day(e) for e in started])
+        ended = day(last)
+        played.append(replace(last, us_date=began, first_pitch_utc=first.first_pitch_utc, day_night=first.day_night,
+                              completed_us_date=ended if ended != began else None))
     return sorted(played, key=lambda g: (g.us_date, g.home_team_id, g.game_number, g.game_pk))
 
 
@@ -218,13 +239,16 @@ def convert_game(
     home_code is Retrosheet's code for the home team that season (like NYA), which goes
     into the game ID, so MLB's games get the same ID Retrosheet gives them.
     people holds player details from MlbApi.people(), for names and hands.
+    When game.home_bats_first is set, MLB's box score calls our home team "away" (see
+    ScheduledGame), so each side is read from the other half.
     """
     if game.state != "final":
         raise MlbDataError(f"Game {game.game_pk} isn't final ({game.status}), so it has no final box score yet.")
     game_id = f"{home_code}{game.us_date:%Y%m%d}{game.game_number}"
     rows = GameRows(game.season)
+    mlb_side = {"away": "home", "home": "away"} if game.home_bats_first else {"away": "away", "home": "home"}
     totals = line.get("teams", {})
-    runs = {side: totals.get(side, {}).get("runs", game.away_score if side == "away" else game.home_score)
+    runs = {side: totals.get(mlb_side[side], {}).get("runs", game.away_score if side == "away" else game.home_score)
             for side in ("away", "home")}
     if runs["away"] is None or runs["home"] is None:
         raise MlbDataError(f"Game {game.game_pk}'s line score has no final score.")
@@ -235,16 +259,17 @@ def convert_game(
     innings_played = 0
     for inning in line.get("innings", []):
         for side in ("away", "home"):
-            if "runs" in inning.get(side, {}):  # an inning a team didn't bat in has no runs
+            half = inning.get(mlb_side[side], {})
+            if "runs" in half:  # an inning a team didn't bat in has no runs
                 team_id = game.away_team_id if side == "away" else game.home_team_id
                 rows.linescores.append({"game_id": game_id, "team_id": team_id, "inning": int(inning["num"]),
-                                        "runs": int(inning[side]["runs"])})
+                                        "runs": int(half["runs"])})
                 innings_played = max(innings_played, int(inning["num"]))
 
     starters: dict[str, int | None] = {}
     uses_dh = False
     for side in ("away", "home"):
-        team = teams[side]
+        team = teams[mlb_side[side]]
         team_id = game.away_team_id if side == "away" else game.home_team_id
         other = "home" if side == "away" else "away"
         players = team.get("players", {})
@@ -253,7 +278,7 @@ def convert_game(
             "game_id": game_id, "team_id": team_id, "side": side,
             "opponent_id": game.home_team_id if side == "away" else game.away_team_id,
             "runs": runs[side], "won": None if runs[side] == runs[other] else runs[side] > runs[other],
-            "lob": totals.get(side, {}).get("leftOnBase"), "errors": stats.get("fielding", {}).get("errors"),
+            "lob": totals.get(mlb_side[side], {}).get("leftOnBase"), "errors": stats.get("fielding", {}).get("errors"),
             "double_plays": None,
             **_numbers(stats.get("batting", {}), TEAM_BATTING_KEYS),
             **_numbers(stats.get("pitching", {}), TEAM_PITCHING_KEYS),
@@ -311,7 +336,7 @@ def convert_game(
         "day_night": game.day_night,
         "scheduled_innings": int(line.get("scheduledInnings") or game.scheduled_innings),
         "innings_played": innings_played or None, "uses_dh": uses_dh,
-        "extra_runner_rule": game.season >= 2020 and game.game_type == "R", "home_bats_first": False,
+        "extra_runner_rule": game.season >= 2020 and game.game_type == "R", "home_bats_first": game.home_bats_first,
         "away_runs": int(runs["away"]), "home_runs": int(runs["home"]),
         "away_starter_id": starters["away"], "home_starter_id": starters["home"], "source": "mlb",
     })

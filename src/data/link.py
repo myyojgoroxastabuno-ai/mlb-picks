@@ -9,7 +9,8 @@ still unmatched, it tries in turn:
    differ between the two sources);
 2. the same teams and final score within 3 days (a date that differs, as can happen with
    a suspended game);
-3. the same date and teams with home and away swapped (a game moved to the other park).
+3. the same date and teams with home and away swapped (a game moved to the other park
+   that MLB didn't flag; flagged ones are already swapped back by parse_schedule()).
 
 Every match made by steps 1 to 3 gets a note, and the games left over on either side are
 listed in the data report.
@@ -116,8 +117,12 @@ def link_games(games: Sequence[Mapping[str, Any]], schedule: Iterable[ScheduledG
     return result
 
 
-def apply_links(games: list[dict[str, Any]], result: LinkResult) -> None:
-    """Copy what MLB knows onto our game rows, then mark the neutral-site games."""
+def apply_links(games: list[dict[str, Any]], result: LinkResult, home_park_games: int) -> None:
+    """Copy what MLB knows onto our game rows, then mark the neutral-site games.
+
+    home_park_games: a park where a team played this many home games in a season is one
+    of its home parks (setting data_checks.neutral_site_max_games).
+    """
     for game in games:
         theirs = result.links.get(game["game_id"])
         if theirs is None:
@@ -133,7 +138,11 @@ def apply_links(games: list[dict[str, Any]], result: LinkResult) -> None:
             game["game_type"] = theirs.game_type
         if game.get("completed_us_date") is None and theirs.completed_us_date is not None:
             game["completed_us_date"] = theirs.completed_us_date
-    mark_neutral_sites(games)
+        if bool(game.get("home_bats_first")) != theirs.home_bats_first:
+            result.notes.append(f"{game['game_id']}: Retrosheet says the home team batted "
+                                f"{'first' if game.get('home_bats_first') else 'last'}, MLB says "
+                                f"{'first' if theirs.home_bats_first else 'last'}; Retrosheet's is kept")
+    mark_neutral_sites(games, home_park_games)
 
 
 def stored_games(session: Session, season: int) -> list[dict[str, Any]]:

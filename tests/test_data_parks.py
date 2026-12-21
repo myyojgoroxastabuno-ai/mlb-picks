@@ -98,8 +98,18 @@ def test_games_away_from_the_home_teams_usual_park_are_neutral_sites() -> None:
     games = [game(2019, 147, 3313) for _ in range(3)] + [game(2019, 147, 5000)]  # a London trip
     games += [game(2020, 119, 22) for _ in range(3)] + [game(2020, 119, 5325)]  # a World Series game in Texas
     games += [game(2021, 141, None, "BUF05") for _ in range(2)]  # not linked to MLB yet
-    assert parks.mark_neutral_sites(games) == 2
+    assert parks.mark_neutral_sites(games, 10) == 2
     assert [g["neutral_site"] for g in games] == [False] * 3 + [True] + [False] * 3 + [True] + [False] * 2
+
+
+def test_a_team_can_have_several_home_parks_in_one_season() -> None:
+    """Like Toronto in 2021: Dunedin, then Buffalo, then home. A one-off trip is still neutral."""
+    games = [game(2021, 141, 901) for _ in range(20)] + [game(2021, 141, 902) for _ in range(10)]
+    games += [game(2021, 141, 14) for _ in range(40)] + [game(2021, 141, 5000)]
+    assert parks.home_parks(games, 10)[(2021, 141)] == {901, 902, 14}
+    assert parks.mark_neutral_sites(games, 10) == 1
+    assert games[-1]["neutral_site"] and not games[0]["neutral_site"]
+    assert parks.home_parks(games[:5], 10)[(2021, 141)] == {901}  # early in a season: the most-used park
 
 
 def test_venues_are_saved_and_replaced(config: Config, mlb: dict[int, dict]) -> None:

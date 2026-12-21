@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from src.config import Config, load_config
 from src.data import checks
+from src.data.backfill import team_rows
 from src.data.checks import check_players, check_season, render_report
 from src.data.link import apply_links, link_games
 from src.data.mlb_api import parse_schedule, played_games
 from src.data.retrosheet import read_season
-from src.data.tables import Game, Linescore, LineupSlot, replace_season, save_players
+from src.data.tables import Game, Linescore, LineupSlot, replace_season, replace_teams, save_players
 from src.data.teams import TeamCodes
 from src.db import Databases, open_databases
 from tests.helpers import REPO, SAMPLES, make_retrosheet_zip, sample_player_ids
@@ -31,13 +32,15 @@ def small_config(project: Path) -> Config:
 
 @pytest.fixture
 def dbs(small_config: Config, tmp_path: Path) -> Iterator[Databases]:
-    season = read_season(make_retrosheet_zip(tmp_path), 2021, TeamCodes.load(REPO), sample_player_ids())
+    teams = TeamCodes.load(REPO)
+    season = read_season(make_retrosheet_zip(tmp_path), 2021, teams, sample_player_ids())
     schedule = played_games(parse_schedule(json.loads((SAMPLES / "mlb" / "schedule_2021.json").read_text())))
-    apply_links(season.games, link_games(season.games, schedule))
+    apply_links(season.games, link_games(season.games, schedule), 10)
     databases = open_databases(small_config)
     with Session(databases.history) as session, session.begin():
         replace_season(session, season)
         save_players(session, season.players.values())
+        replace_teams(session, 2021, team_rows(season, teams, 2021))
     yield databases
     databases.dispose()
 
@@ -102,7 +105,25 @@ def test_a_game_stored_twice_under_two_ids_is_a_problem(dbs: Databases, small_co
 def test_counts_far_from_expected_are_a_problem(project: Path, dbs: Databases) -> None:
     normal = load_config(project, environ={})
     result = run(dbs, normal)
-    assert "4 regular-season games, expected about 2430 (between 2426 and 2432)" in texts(result)
+    assert "4 regular-season games, expected about 2,430 (between 2,426 and 2,432)" in texts(result)
+
+
+def test_a_count_off_by_a_little_names_the_teams_that_explain_it(project: Path, dbs: Databases) -> None:
+    config = load_config(project, environ={"PS5_DATA_CHECKS_REGULAR_SEASON_GAMES": "5"})  # one game never made up
+    finding = next(f for f in run(dbs, config).findings if "instead of 5" in f.text)
+    assert finding.level == "note"
+    assert finding.text.startswith("4 regular-season games instead of 5. A team under 2 lost a game")
+    assert finding.examples == ["ANA played 1", "BOS played 1", "NYA played 1", "SEA played 1"]
+
+
+def test_seven_innings_on_the_day_a_suspended_game_finished_is_fine(dbs: Databases, small_config: Config) -> None:
+    with Session(dbs.history) as session, session.begin():  # game 2 is now the day's only game, so number 0
+        session.execute(update(Game).where(Game.game_id == "SLN202105052").values(game_number=0))
+    assert "games with unexpected scheduled innings" in texts(run(dbs, small_config))
+    with Session(dbs.history) as session, session.begin():  # ...unless the same teams finished an earlier game
+        session.execute(update(Game).where(Game.game_id == "SLN202105051").values(
+            us_date=date(2021, 5, 4), completed_us_date=date(2021, 5, 5)))
+    assert "games with unexpected scheduled innings" not in texts(run(dbs, small_config))
 
 
 def test_an_empty_season_is_a_problem(dbs: Databases, small_config: Config) -> None:

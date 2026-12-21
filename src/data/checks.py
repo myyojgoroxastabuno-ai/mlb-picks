@@ -24,9 +24,10 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from src.config import Settings
-from src.data.tables import BattingLine, Game, Linescore, LineupSlot, PitchingLine, Player, TeamGame
+from src.data.tables import BattingLine, Game, Linescore, LineupSlot, PitchingLine, Player, Team, TeamGame
 
-SEVEN_INNING_SEASONS = (2020, 2021)  # doubleheader games were 7 innings in these seasons only
+SEVEN_INNING_SEASONS = (2020, 2021)  # doubleheader games were 7 innings in these seasons only, and so was
+# a game played on the day a suspended game between the same teams was finished
 EXAMPLES = 10  # game IDs listed per finding in the report
 POSTSEASON = ("F", "D", "L", "W", "P")
 
@@ -105,7 +106,8 @@ def check_season(session: Session, season: int, settings: Settings) -> SeasonChe
         result.add("problem", "no games stored for this season")
         return result
 
-    _check_counts(result, regular, settings)
+    names = dict(session.execute(select(Team.team_id, Team.retro_code).where(Team.season == season)).all())
+    _check_counts(result, regular, settings, names)
     _check_duplicates(result, games)
     _check_innings(result, games, season)
     _check_runs_by_inning(result, session, season)
@@ -123,25 +125,31 @@ def check_season(session: Session, season: int, settings: Settings) -> SeasonChe
     return result
 
 
-def _check_counts(result: SeasonCheck, regular: list[dict[str, Any]], settings: Settings) -> None:
+def _check_counts(result: SeasonCheck, regular: list[dict[str, Any]], settings: Settings,
+                  names: Mapping[int, str]) -> None:
+    """The season's game count, explained by the teams that played more or fewer games than usual."""
     checks = settings.data_checks
     low, high = result.expected_games - checks.max_games_short, result.expected_games + checks.max_games_over
-    if not low <= result.regular_games <= high:
-        result.add("problem", f"{result.regular_games} regular-season games, expected about {result.expected_games} "
-                              f"(between {low} and {high})")
-    elif result.regular_games != result.expected_games:
-        result.add("note", f"{result.regular_games} regular-season games instead of {result.expected_games} "
-                           "(games never made up, or tiebreakers)")
     per_team: Counter[int] = Counter()
     for game in regular:
         per_team[game["away_team_id"]] += 1
         per_team[game["home_team_id"]] += 1
-    teams_expected = round(result.expected_games * 2 / max(len(per_team), 1))
-    odd = sorted(f"team {team} played {n}" for team, n in per_team.items() if abs(n - teams_expected) > 2)
+    teams_expected = round(result.expected_games * 2 / max(len(per_team), 1))  # 162, or 60 in 2020
+    off = sorted(f"{names.get(team, f'team {team}')} played {n}"
+                 for team, n in per_team.items() if n != teams_expected)
+    if not low <= result.regular_games <= high:
+        result.add("problem", f"{result.regular_games:,} regular-season games, expected about "
+                              f"{result.expected_games:,} (between {low:,} and {high:,})", off)
+    elif result.regular_games != result.expected_games:
+        result.add("note", f"{result.regular_games:,} regular-season games instead of {result.expected_games:,}. "
+                           f"A team under {teams_expected} lost a game that was never made up; a team over "
+                           f"{teams_expected} played a tiebreaker", off)
     if len(per_team) != 30:
         result.add("problem", f"{len(per_team)} teams played regular-season games, expected 30")
-    if odd:
-        result.add("note", f"teams far from {teams_expected} regular-season games", odd)
+    far = sorted(f"{names.get(team, f'team {team}')} played {n}"
+                 for team, n in per_team.items() if abs(n - teams_expected) > 2)
+    if far:
+        result.add("note", f"teams far from {teams_expected} regular-season games", far)
 
 
 def _check_duplicates(result: SeasonCheck, games: list[dict[str, Any]]) -> None:
@@ -164,10 +172,15 @@ def _check_duplicates(result: SeasonCheck, games: list[dict[str, Any]]) -> None:
 
 
 def _check_innings(result: SeasonCheck, games: list[dict[str, Any]], season: int) -> None:
+    def pair(game: Mapping[str, Any]) -> frozenset[int]:
+        return frozenset((game["away_team_id"], game["home_team_id"]))
+
+    resumed = {(g["completed_us_date"], pair(g)) for g in games if g["completed_us_date"] is not None}
     wrong = []
     for game in games:
         allowed = {9}
-        if season in SEVEN_INNING_SEASONS and game["game_number"] in (1, 2) and game["game_type"] == "R":
+        if season in SEVEN_INNING_SEASONS and game["game_type"] == "R" and (
+                game["game_number"] in (1, 2) or (game["us_date"], pair(game)) in resumed):
             allowed.add(7)
         if game["scheduled_innings"] not in allowed:
             wrong.append(f"{game['game_id']} ({game['scheduled_innings']})")

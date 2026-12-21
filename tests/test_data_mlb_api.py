@@ -61,7 +61,7 @@ def only(rows: list[dict[str, Any]], game_id: str, leave_out: set[str]) -> list[
 
 def test_the_schedule_keeps_regular_season_and_postseason_listings(schedule: list[ScheduledGame]) -> None:
     assert {g.game_type for g in schedule} == {"R", "W"}  # no spring training, no All-Star game
-    states = {(g.game_pk, g.us_date.isoformat()): g.state for g in schedule}
+    states = {(g.game_pk, (g.listed_on or g.us_date).isoformat()): g.state for g in schedule}
     assert states[(634002, "2021-05-04")] == "postponed"
     assert states[(634004, "2021-06-01")] == "suspended"
     assert states[(634007, "2021-09-30")] == "cancelled"
@@ -81,6 +81,20 @@ def test_played_games_are_listed_once_on_the_day_they_began(played: dict[int, Sc
     suspended = played[634004]
     assert (suspended.us_date, suspended.completed_us_date) == (date(2021, 6, 1), date(2021, 6, 2))
     assert (suspended.away_score, suspended.home_score) == (2, 6)
+    assert suspended.first_pitch_utc == datetime(2021, 6, 2, 2, 7, tzinfo=UTC)  # when it began, not when it resumed
+
+
+def test_a_suspended_game_seen_after_it_ended_keeps_both_days() -> None:
+    """Afterwards MLB marks both listings Final, and both keep the first day as officialDate."""
+    data = load("schedule_2021.json")
+    for day in data["dates"]:
+        for game in day["games"]:
+            if game["gamePk"] == 634004:
+                game["status"] = {"abstractGameState": "Final", "codedGameState": "F", "detailedState": "Final"}
+    (game,) = [g for g in played_games(parse_schedule(data)) if g.game_pk == 634004]
+    assert (game.us_date, game.completed_us_date, game.listed_on) == (date(2021, 6, 1), date(2021, 6, 2),
+                                                                      date(2021, 6, 2))
+    assert (game.first_pitch_utc, game.day_night) == (datetime(2021, 6, 2, 2, 7, tzinfo=UTC), "night")
 
 
 def test_both_sources_give_the_same_rows_for_the_same_game(played: dict[int, ScheduledGame], retro: GameRows) -> None:
@@ -112,6 +126,46 @@ def test_a_two_way_player_and_a_suspended_game(played: dict[int, ScheduledGame],
     assert 990000 not in mlb.players and 990001 not in mlb.players  # the bench players never played
     retro_angels = [s for s in retro.lineups if s["game_id"] == "ANA202106010" and s["team_id"] == 108]
     assert angels == retro_angels
+
+
+def moved_game(reverse: bool) -> dict[str, Any]:
+    """Baltimore's home game of May 1, 2015, moved to Tampa Bay's park: Baltimore still batted last."""
+    game = {"gamePk": 9, "gameType": "R", "season": "2015", "officialDate": "2015-05-01",
+            "gameDate": "2015-05-01T23:10:00Z", "doubleHeader": "N", "gameNumber": 1, "scheduledInnings": 9,
+            "status": {"abstractGameState": "Final", "codedGameState": "F", "detailedState": "Final"},
+            "teams": {"away": {"team": {"id": 139}, "score": 2}, "home": {"team": {"id": 110}, "score": 0}},
+            "venue": {"id": 12, "name": "Tropicana Field"}, "reverseHomeAwayStatus": reverse}
+    return {"dates": [{"date": "2015-05-01", "games": [game]}]}
+
+
+def test_a_game_moved_to_the_other_teams_park_keeps_the_parks_team_as_home() -> None:
+    (moved,) = parse_schedule(moved_game(reverse=True))
+    assert (moved.away_team_id, moved.home_team_id, moved.away_score, moved.home_score) == (110, 139, 0, 2)
+    assert moved.home_bats_first
+    (usual,) = parse_schedule(moved_game(reverse=False))
+    assert (usual.away_team_id, usual.home_team_id, usual.home_bats_first) == (139, 110, False)
+
+
+def without(rows: list[dict[str, Any]], *columns: str) -> list[dict[str, Any]]:
+    kept = [{k: v for k, v in row.items() if k not in columns} for row in rows]
+    return sorted(kept, key=lambda r: sorted((k, str(v)) for k, v in r.items()))
+
+
+def test_a_moved_games_box_score_is_read_from_the_other_half(played: dict[int, ScheduledGame]) -> None:
+    game = played[634001]
+    usual = mlb_rows(played, 634001, "NYA")
+    moved = ScheduledGame(**{**game.__dict__, "away_team_id": game.home_team_id, "home_team_id": game.away_team_id,
+                             "away_score": game.home_score, "home_score": game.away_score, "home_bats_first": True})
+    rows = convert_game(moved, load("boxscore_634001.json"), load("linescore_634001.json"), "BOS")
+    assert rows.game_ids() == {"BOS202104010"}
+    for name in ("linescores", "batting_lines", "pitching_lines", "lineups"):  # each team keeps its own rows
+        assert without(getattr(rows, name), "game_id") == without(getattr(usual, name), "game_id"), name
+    assert without(rows.team_games, "game_id", "side") == without(usual.team_games, "game_id", "side")
+    assert {r["team_id"]: r["side"] for r in rows.team_games} == {game.away_team_id: "home", game.home_team_id: "away"}
+    (before,), (after,) = usual.games, rows.games
+    assert (after["home_team_id"], after["home_runs"], after["home_starter_id"]) == (
+        before["away_team_id"], before["away_runs"], before["away_starter_id"])
+    assert after["home_bats_first"] and not before["home_bats_first"]
 
 
 def test_names_come_from_the_box_score_or_from_people(played: dict[int, ScheduledGame]) -> None:

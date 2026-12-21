@@ -27,7 +27,7 @@ def dbs(config: Config, tmp_path: Path) -> Iterator[Databases]:
     teams = TeamCodes.load(REPO)
     season = read_season(make_retrosheet_zip(tmp_path), 2021, teams, sample_player_ids())
     schedule = played_games(parse_schedule(json.loads((SAMPLES / "mlb" / "schedule_2021.json").read_text())))
-    apply_links(season.games, link_games(season.games, schedule))
+    apply_links(season.games, link_games(season.games, schedule), 10)
     databases = open_databases(config)
     with Session(databases.history) as session, session.begin():
         replace_season(session, season)

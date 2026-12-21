@@ -123,6 +123,14 @@ def test_official_numbers_are_kept_when_retrosheet_lists_two(season: GameRows) -
     assert len(kept) == 1 and kept[0]["h"] == int(official["b_h"])
 
 
+def test_a_pitcher_who_never_batted_gets_no_batting_line(season: GameRows) -> None:
+    ids = sample_player_ids()
+    boston_starter = ids["bosjt001"]  # listed in batting.csv with no lineup spot, as Retrosheet does
+    assert not any(b["player_id"] == boston_starter for b in season.batting_lines)
+    assert any(p["player_id"] == boston_starter for p in season.pitching_lines)
+    assert boston_starter in season.players
+
+
 def test_batting_and_pitching_lines(season: GameRows) -> None:
     batting = [b for b in season.batting_lines if b["game_id"] == "NYA202104010"]
     assert len(batting) == 18

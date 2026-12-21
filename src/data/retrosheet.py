@@ -419,6 +419,8 @@ def _read_batting(
         game = games.get(line["gid"].strip().upper())
         if game is None:
             continue
+        if not _int(line["b_lp"]):
+            continue  # a pitcher who never came to bat: Retrosheet lists him with no lineup spot and no stats
         player_id = player(line["id"])
         if player_id is None or (game["game_id"], player_id) in seen:
             rows.problems.append(f"{game['game_id']}: batter {line['id']!r} listed twice or without an ID")
