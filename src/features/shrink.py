@@ -112,11 +112,13 @@ class League:
         self.pitching: dict[int, Counts] = defaultdict(Counts)
         self.batting: dict[tuple[int, str], Counts] = defaultdict(Counts)  # (season, starter hand or "all")
         self.games: dict[int, Counts] = defaultdict(Counts)
+        self._memo: dict[tuple[object, ...], float] = {}  # averages already worked out since the last game was added
 
     def values(self, game: GameInfo) -> Values:
         return {}
 
     def add(self, result: GameResult) -> None:
+        self._memo.clear()
         season = result.info.season
         for line in result.pitchers:
             counts = pitching_counts(line)
@@ -133,6 +135,12 @@ class League:
 
     # ------------------------------------------------------------ as-of averages
 
+    def _remember(self, key: tuple[object, ...], work: Callable[[], float]) -> float:
+        """An average worked out once per batch of games: they only change when a game is added."""
+        if key not in self._memo:
+            self._memo[key] = work()
+        return self._memo[key]
+
     def average(self, table: dict, season: int, measure: Callable[[Counts], float | None],
                 size: Callable[[Counts], float], default: float, key: str | None = None) -> float:
         """This season's average so far, leaning on last season's until season_weight of this season is known."""
@@ -145,44 +153,57 @@ class League:
         return blend(this_value, size(this) if this else 0, last_value, self.season_weight)
 
     def starter_rate(self, season: int, stat: str) -> float:
-        return self.average(self.starters, season, lambda c: c.rate(stat, "bf"), lambda c: c["bf"],
-                            DEFAULTS[f"{_rate_name(stat)}"])
+        return self._remember(("starter_rate", season, stat), lambda: self.average(
+            self.starters, season, lambda c: c.rate(stat, "bf"), _bf, DEFAULTS[_rate_name(stat)]))
 
     def reliever_rate(self, season: int, stat: str) -> float:
-        return self.average(self.relievers, season, lambda c: c.rate(stat, "bf"), lambda c: c["bf"],
-                            DEFAULTS[f"{_rate_name(stat)}"])
+        return self._remember(("reliever_rate", season, stat), lambda: self.average(
+            self.relievers, season, lambda c: c.rate(stat, "bf"), _bf, DEFAULTS[_rate_name(stat)]))
 
     def starter_game_score(self, season: int) -> float:
-        return self.average(self.starters, season, lambda c: c.rate("game_score", "starts"),
-                            lambda c: c["bf"], DEFAULTS["game_score"])
+        return self._remember(("starter_game_score", season), lambda: self.average(
+            self.starters, season, lambda c: c.rate("game_score", "starts"), _bf, DEFAULTS["game_score"]))
 
     def fip_constant(self, season: int) -> float:
         """The number that puts FIP on the runs-per-9-innings scale: league RA9 minus league FIP core."""
         def constant(c: Counts) -> float | None:
             core, runs = fip_core(c), ra9(c)
             return None if core is None or runs is None else runs - core
-        return self.average(self.pitching, season, constant, lambda c: c["bf"], DEFAULTS["fip_constant"])
+        return self._remember(("fip_constant", season), lambda: self.average(
+            self.pitching, season, constant, _bf, DEFAULTS["fip_constant"]))
 
     def reliever_fip(self, season: int) -> float:
         def fip(c: Counts) -> float | None:
             core = fip_core(c)
             return None if core is None else core + self.fip_constant(season)
-        return self.average(self.relievers, season, fip, lambda c: c["bf"], DEFAULTS["fip"])
+        return self._remember(("reliever_fip", season), lambda: self.average(
+            self.relievers, season, fip, _bf, DEFAULTS["fip"]))
 
     def reliever_ra9(self, season: int) -> float:
-        return self.average(self.relievers, season, ra9, lambda c: c["bf"], DEFAULTS["ra9"])
+        return self._remember(("reliever_ra9", season), lambda: self.average(
+            self.relievers, season, ra9, _bf, DEFAULTS["ra9"]))
 
     def woba(self, season: int, hand: str = "all") -> float:
-        return self.average(self.batting, season, woba, lambda c: c["pa"], DEFAULTS["woba"], key=hand)
+        return self._remember(("woba", season, hand), lambda: self.average(
+            self.batting, season, woba, _pa, DEFAULTS["woba"], key=hand))
 
     def batting_k_rate(self, season: int, hand: str = "all") -> float:
-        return self.average(self.batting, season, lambda c: c.rate("k", "pa"), lambda c: c["pa"],
-                            DEFAULTS["k_rate"], key=hand)
+        return self._remember(("batting_k_rate", season, hand), lambda: self.average(
+            self.batting, season, lambda c: c.rate("k", "pa"), _pa, DEFAULTS["k_rate"], key=hand))
 
     def runs_per_game(self, season: int) -> float:
         """Runs per team per game."""
-        return self.average(self.games, season, lambda c: c["runs"] / (2 * c["games"]) if c["games"] else None,
-                            lambda c: BATTERS_PER_GAME * c["games"], DEFAULTS["runs_per_game"])
+        return self._remember(("runs_per_game", season), lambda: self.average(
+            self.games, season, lambda c: c["runs"] / (2 * c["games"]) if c["games"] else None,
+            lambda c: BATTERS_PER_GAME * c["games"], DEFAULTS["runs_per_game"]))
+
+
+def _bf(c: Counts) -> float:
+    return c["bf"]
+
+
+def _pa(c: Counts) -> float:
+    return c["pa"]
 
 
 def _rate_name(stat: str) -> str:
