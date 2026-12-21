@@ -1,21 +1,27 @@
 # Progress
 
-**Working now:** nobody
+**Working now:** Claude (cloud session for Myyo), since 6:01 PM Mon 21 Dec, Manila
 
-## Current phase: Phase 1, game history
+## Current phase: Phase 2, weather, odds history and data health
 
-The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
+The full steps are in [phases/phase-2.md](phases/phase-2.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
 
-- [x] 1. Each source's terms in `docs/decisions.md`; the Retrosheet notice and the Chadwick Bureau credit in the README. Note: Retrosheet: free with its notice; MLB Stats API: individual, non-commercial, non-bulk use only, so we pause and cache; Chadwick register: ODC-By, credit it. The choice of Retrosheet's per-season CSV files, and MLB IDs inside our tables, are dated in `docs/decisions.md`.
-- [x] 2. `src/data/retrosheet.py`: download and read 2015 to 2026, keeping game type and doubleheader number, cached in `data/raw/`. Note: Reads each season's zip (cached in `data/raw/retrosheet/`) into our tables, with game type, doubleheader number, scheduled innings and a suspended game's finishing day. Tested on a made-up 2021 sample; the real files get checked once Retrosheet can be reached.
-- [x] 3. `src/data/mlb_api.py`: a polite MLB Stats API client with pauses, retries and a disk cache, turning box scores into the same tables. Note: A polite client (pauses, retries, cache in `data/raw/mlb/`) for schedules, box scores, line scores, people, teams and ballparks. `convert_game()` gives the same rows as Retrosheet; a test checks both sources match on the same made-up game.
-- [x] 4. `src/data/players.py`: the player ID map from the Chadwick register. Note: Downloads the register's 16 people files once (`data/raw/chadwick/`) and keeps everyone with a Retrosheet ID or MLB games in `id_map`; an ID listed for two people stays with the first and goes in the data report.
-- [x] 5. `src/data/parks.py`: one row per ballpark, with location, elevation, roof, the direction to center field and neutral sites. Note: Facts come from MLB's venue list, which gives the direction to center field (`azimuthAngle`), so `data/static/parks.csv` starts empty and only fills gaps the data report names. Neutral parks and neutral-site games are worked out from where teams played.
-- [x] 6. Link each Retrosheet game to MLB's game ID (gamePk) and list any that don't match. Note: `src/data/link.py` matches on date, home team and doubleheader number, then three careful fallbacks that each leave a note; it copies gamePk, ballpark, first-pitch time and postseason round, and lists games found in only one source.
-- [x] 7. `src/data/checks.py`: game counts, duplicates, runs by inning, starters, lineups and scheduled innings. Note: Checks each stored season for game counts (2,430, or 898 in 2020), duplicates, runs by inning, two starters, two full lineups, batting lines and scheduled innings, and writes problems and notes into a Markdown data report.
-- [x] 8. `src/data/backfill.py`: `python manage.py backfill --from 2015 --to 2026`, which resumes after a stop. Note: `python manage.py backfill --from 2015 --to 2026` runs part by part (register, each season's Retrosheet load and MLB link, ballparks), carries on after a stop, adds no duplicates on a second run and writes `reports/data_report_<date>.md`. Also `python manage.py game <ID>` for the partner check.
+- [ ] 1. `src/data/weather.py`: a `weather` table with the forecast made the day before each game, for first pitch: temperature, wind speed and direction, how much the wind blows out or in, humidity, rain chance and roof status. Open-Meteo's Previous Runs API from 2024, one request per park per season; earlier games get no weather values; domes get "roof closed" and neutral values; an unknown retractable roof is marked unknown.
+- [ ] 2. `src/data/odds_history.py`, part 1: load the free 2025 set (moneyline and totals, opening and closing) into `odds_history` (game, market, side, book, decimal odds, time, and whether it is the opening, 3 PM or closing price).
+- [ ] 3. `odds_history.py`, part 2: read The Odds API's terms (may we keep downloaded data for personal use?), the coverage check with the 1-credit discovery calls, and the resumable 07:00 UTC download for 2021–2024 and 2026 with a credit counter that stops before 20,000. Built and tested with fakes, not run: the paid month waits (see Notes).
+- [ ] 4. Link every odds row to its game, and report coverage by season and market. Never scrape odds or betting sites.
+- [ ] 5. `src/data/health.py`: for each source, check that it answers, the data is fresh and the values look normal (no negative runs, odds between 1.01 and 50). A failure sends a plain Telegram alert (what broke, what it means, what to do) and turns picks off until it's fixed.
 
 **Done when** (copied from the phase file)
+
+- [ ] Every outdoor game from 2024 on has day-ahead weather, and dome games are marked.
+- [ ] The odds coverage report shows moneyline and totals at 3 PM for 2021–2026 (2025 uses the free set's opening prices), and the paid plan is cancelled. (Only 2025 until the paid month is bought; see Notes.)
+- [ ] A fake failure reaches my Telegram, and the Open-Meteo credit is in the README.
+- [ ] Partner check: the odds and wind tests use the right math, and 3 games' 3 PM odds match the saved API responses.
+
+## Phase 1, game history: built, waiting for the laptop checks
+
+All 8 steps are built, checked on real data in the cloud and merged (PR #1). Its Done when list needs the laptop and the partner:
 
 - [ ] The backfill finished for 2015 to 2026 and resumes cleanly after a stop. (Done in the cloud on Dec 21; repeat on the laptop.)
 - [ ] The data report shows the expected games per season and explains any gap. (Every season OK in the cloud run; each gap names its teams.)
@@ -33,8 +39,9 @@ All 11 steps are built and pushed (see `LOG.md` and the git history). Its Done w
 
 ## Notes
 
-- Myyo asked for Phase 1 to be built in the cloud session too ("Create the code"), on the same branch, `claude/project-thread-copzuw`, before Phase 0's laptop checks.
-- This cloud session can't reach Telegram, Retrosheet or the MLB Stats API yet, so the real download runs on the laptop unless those sites get allowed here.
+- **Paid odds month: waiting.** On Dec 21 Myyo chose to paper-test first ("Lets paper money it first"), so The Odds API's paid month isn't bought. Phase 2 builds its download but doesn't run it, and until then only 2025 has past odds (see `docs/decisions.md`). **Reminder:** once the paper test shows promise (shadow leans' CLV above zero after about 4 weeks), raise the paid month with Myyo again; Myyo said yes to that reminder.
+- Myyo asked for Phases 2 to 7 to be built in the cloud session ("do as much phases as you can"), on the branch `claude/project-thread-copzuw`, before the laptop checks of Phases 0 and 1.
+- The cloud session can reach Retrosheet and the MLB Stats API (allowed on Dec 21), but not Telegram, so every Telegram step is checked on the laptop.
 - Phase 1's code is built and tested on made-up samples in each source's real layout, and on real data: on Dec 21 the cloud session could reach Retrosheet and MLB (not the Chadwick register), ran the full backfill (all 28,102 games from 2015 to 2026, every season OK, stopped halfway and resumed cleanly, a third run finished in 3 seconds) and compared MLB's box scores with Retrosheet on 30 games. What that run found and fixed is in `docs/decisions.md` (the rows after "After the first real backfill"). The laptop still needs its own run, because the database isn't in Git.
 - Rows to double-check in `data/static/parks.csv`: Fort Bragg Field, London Stadium and Bristol Motor Speedway (see their notes).
 - The master prompt changed on Dec 21 (parlays are in version 1; no ArenaPlus email). `docs/master-prompt.md`, `AGENTS.md`, the phase files and `[money.parlay]` in the settings match it.
