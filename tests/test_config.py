@@ -129,6 +129,10 @@ def test_misspelled_environment_variable_is_reported(config):
         ("PS5_ODDS_API_HISTORY_BOOKMAKERS", "[]", "odds_api.history_bookmakers should be a list"),
         ("PS5_ODDS_API_HISTORY_CREDIT_LIMIT", "0", "odds_api.history_credit_limit = 0"),
         ("PS5_SOURCES_ODDS_API_URL", "http://api.the-odds-api.com/v4", "sources.odds_api_url should be a web"),
+        ("PS5_FEATURES_RUN_DIFF_GAMES", "[]", "features.run_diff_games should be a list"),
+        ("PS5_FEATURES_ELO_SEASON_CARRY", "1.5", "features.elo.season_carry = 1.5"),
+        ("PS5_FEATURES_SHRINK_STARTER_BF", "-5", "features.shrink.starter_bf = -5"),
+        ("PS5_FEATURES_LATE_SEASON_MONTH", "13", "features.late_season_month should be a month number"),
     ],
 )
 def test_settings_that_break_the_money_rules_are_refused(project, variable, value, complaint):

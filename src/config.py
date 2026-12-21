@@ -232,7 +232,7 @@ def check_settings(settings: Settings) -> None:
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
         "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
         "weather.dome_humidity_pct", "odds_api.history_credit_limit", "odds_api.coverage_check_dates",
-        "health.low_odds_credits", "features.first_season", "features.recent_starts", "features.opener_max_outs",
+        "health.low_odds_credits", "features.recent_starts", "features.opener_max_outs",
         "features.max_rest_days", "features.little_data_bf", "features.game_score_starts", "features.rotation_starts",
         "features.bullpen_days", "features.top_relievers", "features.offense_days", "features.max_team_rest_days",
         "features.park_seasons", "features.early_season_days", "features.late_season_month",
@@ -292,8 +292,6 @@ def check_settings(settings: Settings) -> None:
             problems.append("money.parlay.stake_share is bigger than the daily cap money.max_daily_stake_share")
         if settings.history.first_season > settings.history.last_season:
             problems.append("history.first_season is after history.last_season")
-        if settings.features.first_season < settings.history.first_season:
-            problems.append("features.first_season is before history.first_season: there are no games to learn from")
         if not 1 <= settings.features.late_season_month <= 12:
             problems.append("features.late_season_month should be a month number, 1 to 12")
         seasons = settings.success.dev_seasons

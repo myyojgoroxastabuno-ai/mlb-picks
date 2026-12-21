@@ -59,7 +59,6 @@ us_timezone = "America/New_York"    # US Eastern; a game's US baseball date uses
 
 [features]
 # Phase 3: the numbers the model learns from, each made only from games finished on earlier US dates.
-first_season = 2015            # features start here; 2015 has no last season, so training starts in 2016
 recent_starts = 5              # a starter's recent form: his last 5 starts
 opener_max_outs = 6            # an opener: his last 5 appearances averaged under 2 innings (6 outs)
 max_rest_days = 30             # a pitcher's days of rest above this show as 30 (a season's first start, an injury)
