@@ -15,6 +15,7 @@ from src.betting.blend import (
     Fit,
     attach_odds,
     blend_result,
+    concat,
     fit_blend,
     read_walk_forward,
     render,
@@ -166,6 +167,16 @@ def test_attached_odds_line_up_by_game_and_games_sort_by_first_pitch(tmp_path: P
     assert games.home_price[0] == 1.6 and games.away_price[0] == 2.4 and np.isnan(games.home_price[1])
     assert [games.game_ids[i] for i in games.order()] == ["C", "A", "B"]
     assert games.take(np.array([False, True, True])).game_ids == ["A", "C"]
+
+
+def test_two_sets_of_games_join_into_one_with_every_baseline() -> None:
+    first, second = fake_games(40, seed=1), fake_games(20, seed=2, seasons=(2026,))
+    first.baselines = {"elo_sp": np.full(40, 0.55)}
+    joined = concat(first, second)
+    assert len(joined) == 60 and joined.game_ids == first.game_ids + second.game_ids
+    assert joined.seasons[-1] == 2026 and joined.first_pitch.dtype == first.first_pitch.dtype
+    assert joined.market[:40].tolist() == first.market.tolist()
+    assert joined.baselines["elo_sp"][:40].tolist() == [0.55] * 40 and np.isnan(joined.baselines["elo_sp"][40:]).all()
 
 
 def test_saving_the_weights_changes_only_the_three_numbers(tmp_path: Path) -> None:

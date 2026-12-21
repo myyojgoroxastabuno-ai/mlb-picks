@@ -327,9 +327,7 @@ def cmd_train(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc
 
     if args.final:
-        print("The final exam (python manage.py train --final) comes with Phase 5: it trains on 2015-2025, then runs "
-              "the model, the blend and the backtest once on 2026 and reports the results as they are.")
-        return 1
+        return final_exam()
     config = load()
     log = get_logger("train")
     dbs = open_databases(config)
@@ -344,6 +342,43 @@ def cmd_train(args: argparse.Namespace) -> int:
     log.info("%s.", result.summary())
     print(f"\nReport: {result.report.relative_to(ROOT) if result.report.is_relative_to(ROOT) else result.report}")
     print(f"Make it the live model before the paper test with: python manage.py promote {result.entry.version}")
+    return 0
+
+
+def final_exam() -> int:
+    """The one-time 2026 exam: the model part, then the market part once 2026's odds exist."""
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.exam import exam_entry, market_part, model_part
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("final-exam")
+    dbs = open_databases(config)
+    registry = Registry.load(ROOT)
+    done = []
+    try:
+        with job_run(dbs.live, "final-exam", redact=config.secrets.redact) as run:
+            entry = exam_entry(registry, None)
+            record = entry.final_exam or {}
+            if not record.get("model"):
+                log.info("The final exam: %s predicts every %s game once.", entry.version,
+                         config.settings.success.final_exam_season)
+                result = model_part(config, dbs.history, registry, entry, now_utc())
+                report = result.report.relative_to(ROOT) if result.report.is_relative_to(ROOT) else result.report
+                done += [result.summary(), f"Report: {report}"]
+            else:
+                done.append(f"The model part already ran for {entry.version} on {record['model']['ran_utc'][:10]}; "
+                            f"its report is {record['model']['report']}.")
+            market = market_part(config, dbs.history, registry, entry, now_utc())
+            done.append("The market part (the blend and the backtest on the final exam's season) waits for that "
+                        "season's odds from the paid month; run python manage.py train --final again once they're in."
+                        if market is None else market.summary())
+            run.message = " ".join(done)[:500]
+    finally:
+        dbs.dispose()
+    print("\n".join(done))
     return 0
 
 
@@ -562,9 +597,11 @@ def build_parser() -> argparse.ArgumentParser:
         "train", help="walk-forward test LightGBM and the logistic regression; save the better one with a report",
         description="Predict each development season (2019-2025) with models trained only on earlier seasons, keep "
                     "LightGBM only if it beats the logistic regression, train the candidate through 2025, save it in "
-                    "models/ and write reports/model_report_<version>.md. 2026 is never read here.",
+                    "models/ and write reports/model_report_<version>.md. 2026 is never read here, except by "
+                    "--final: the one-time final exam, which predicts every 2026 game once with the saved model.",
     )
-    train.add_argument("--final", action="store_true", help="the one-time 2026 final exam (comes with Phase 5)")
+    train.add_argument("--final", action="store_true",
+                       help="the one-time 2026 final exam: the model part now, the market part once 2026's odds exist")
     train.set_defaults(func=cmd_train)
     models = commands.add_parser("models", help="list the saved models and which one is live")
     models.set_defaults(func=cmd_models)

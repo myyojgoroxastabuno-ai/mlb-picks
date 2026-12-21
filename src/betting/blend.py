@@ -171,6 +171,21 @@ class Games:
         return len(self.game_ids)
 
 
+def concat(*parts: Games) -> Games:
+    """Several sets of games as one, in the order given; a baseline missing from a part is empty there."""
+    names = sorted({name for g in parts for name in g.baselines})
+    out: dict[str, Any] = {}
+    for f in fields(Games):
+        if f.name == "baselines":
+            out[f.name] = {n: np.concatenate([g.baselines.get(n, np.full(len(g), np.nan)) for g in parts])
+                           for n in names}
+        elif f.name == "game_ids":
+            out[f.name] = [game for g in parts for game in g.game_ids]
+        else:
+            out[f.name] = np.concatenate([getattr(g, f.name) for g in parts])
+    return Games(**out)
+
+
 def empty_like(n: int, dtype: str = "float") -> np.ndarray:
     return np.full(n, np.nan) if dtype == "float" else np.full(n, np.datetime64("NaT", "s"), dtype="datetime64[s]")
 

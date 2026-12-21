@@ -45,7 +45,12 @@ from src.timeutil import format_manila, to_manila
 
 def load_games(engine: Engine, registry: Registry, entry: Entry) -> Games:
     """Every walk-forward game of a saved model, with the stored market chances, prices and first pitches."""
-    games = read_walk_forward(registry.root / entry.folder / "walk_forward.csv", entry.learner)
+    return attach_stored_odds(engine, read_walk_forward(registry.root / entry.folder / "walk_forward.csv",
+                                                        entry.learner))
+
+
+def attach_stored_odds(engine: Engine, games: Games) -> Games:
+    """These games with the market chances, reference prices and first pitches stored in data/mlb.db."""
     seasons = sorted(set(games.seasons.tolist()))
     with Session(engine) as session:
         market = market_home_chances(session, seasons, "3pm")
