@@ -102,6 +102,21 @@ def test_a_warning_alerts_without_stopping_picks(dbs: Databases) -> None:
     assert phone.messages[-1] == "✅ PS5: The Odds API works again."
 
 
+def test_a_warning_that_becomes_a_failure_stops_picks(dbs: Databases) -> None:
+    phone = Phone()
+    run_health(dbs.live, [("odds", lambda: SourceCheck("odds", WARN, "only 30 credits left this month"))], phone, NOW)
+    later = NOW + timedelta(hours=1)
+    run_health(dbs.live, [broken("odds", "no credits left this month")], phone, later)
+    assert blocked(dbs, "moneyline") == ["odds"]  # the failure turns picks off, though a warning was already open
+    assert phone.messages[-1].startswith("⚠️ PS5 alert: The Odds API needs a look")
+    with Session(dbs.live) as session:
+        rows = list(session.scalars(select(Incident).order_by(Incident.id)))
+    assert [(i.severity, i.closed_at) for i in rows] == [(WARN, later), (FAIL, None)]
+    assert rows[1].opened_at == later  # the gate sees when the failure itself began
+    run_health(dbs.live, [("odds", lambda: SourceCheck("odds", WARN, "only 30 credits left"))], phone, later)
+    assert blocked(dbs, "moneyline") == []  # back to a warning: picks go again, the warning stays open
+
+
 def test_a_fix_names_what_is_still_broken(dbs: Databases) -> None:
     phone = Phone()
     run_health(dbs.live, [broken("odds"), broken("mlb")], phone, NOW)
@@ -183,22 +198,31 @@ def test_the_mlb_check_fails_when_mlb_doesnt_answer(tmp_path: Path) -> None:
 # ---------------------------------------------------------------- the weather check
 
 
-def forecast(temperature: float = 18.0, hours: int = 24) -> bytes:
+def forecast(temperature: float | None = 18.0, hours: int = 24) -> bytes:
     return json.dumps({"hourly": {
-        "time": [f"2027-04-02T{h:02d}:00" for h in range(hours)], "temperature_2m": [temperature] * hours,
-        "relative_humidity_2m": [60] * hours, "wind_speed_10m": [12.0] * hours, "precipitation": [0.0] * hours,
+        "time": [f"2027-04-02T{h:02d}:00" for h in range(hours)],
+        "temperature_2m_previous_day1": [temperature] * hours, "relative_humidity_2m_previous_day1": [60] * hours,
+        "wind_speed_10m_previous_day1": [12.0] * hours, "precipitation_previous_day1": [0.0] * hours,
     }}).encode()
 
 
-def weather_check(tmp_path: Path, body: bytes) -> SourceCheck:
-    fetcher = Fetcher(tmp_path, transport=lambda url, params, timeout: Reply(200, body), sleep=lambda _: None)
-    return health.check_weather(fetcher, "https://api.open-meteo.com/v1/forecast", 42.3, -71.1, DAY)
+def weather_check(tmp_path: Path, body: bytes, asked: list[dict[str, Any]] | None = None) -> SourceCheck:
+    def transport(url: str, params: dict[str, Any], timeout: float) -> Reply:
+        (asked if asked is not None else []).append(params)
+        return Reply(200, body)
+
+    fetcher = Fetcher(tmp_path, transport=transport, sleep=lambda _: None)
+    return health.check_weather(fetcher, "https://previous-runs-api.open-meteo.com/v1/forecast", 42.3, -71.1, DAY)
 
 
 def test_the_weather_check_passes_a_normal_forecast_and_catches_impossible_values(tmp_path: Path) -> None:
-    assert weather_check(tmp_path, forecast()).status == OK
+    asked: list[dict[str, Any]] = []
+    assert weather_check(tmp_path, forecast(), asked).status == OK
+    assert "temperature_2m_previous_day1" in asked[0]["hourly"]  # the same day-1 values the history uses
     hot = weather_check(tmp_path, forecast(temperature=99.0))
-    assert hot.status == FAIL and "temperature_2m has impossible values like 99.0" in hot.detail
+    assert hot.status == FAIL and hot.detail == "its temperature values are impossible, like 99.0"
+    gone = weather_check(tmp_path, forecast(temperature=None))
+    assert gone.status == FAIL and gone.detail == "most of today's temperature values are missing"
     assert weather_check(tmp_path, b'{"hourly": {}}').status == FAIL
 
 

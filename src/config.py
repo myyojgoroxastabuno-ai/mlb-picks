@@ -244,7 +244,7 @@ def check_settings(settings: Settings) -> None:
         problems.append(f"downloads.pause_seconds = {pause!r} should be at least 0.5, to stay polite to the sites")
     for name in ("sources.retrosheet_season_url", "sources.retrosheet_postseason_url", "sources.mlb_api_url",
                  "sources.chadwick_people_url", "sources.open_meteo_previous_runs_url", "sources.free_odds_2025_url",
-                 "sources.odds_api_url", "sources.open_meteo_forecast_url"):
+                 "sources.odds_api_url"):
         url = settings.get_path(name)
         if not isinstance(url, str) or not url.startswith("https://"):
             problems.append(f"{name} should be a web address starting with https://")

@@ -2,7 +2,7 @@
 
 Every table and column in Project PS5's two databases, in plain words. Each phase adds the tables it creates, in the same shape as `job_runs` below, and Phase 3 adds every model feature to the feature list at the end.
 
-- `data/mlb.db`: history. Past seasons' games, players, ballparks and odds, filled from Phase 1.
+- `data/mlb.db`: history. Past seasons' games, players and ballparks (Phase 1), day-ahead weather and past odds (Phase 2).
 - `data/live.db`: this season. Games, picks, leans, bets, odds and job runs. It stays under 50 MB (setting `paths.live_db_max_mb`) so it can move to the cloud in version 2.
 
 Rules for every table:
@@ -45,6 +45,22 @@ Key: `id`.
 | `status` | text | `running`, `ok` or `failed`. Stopping a run with Ctrl+C counts as `failed`, with the message "Stopped by hand (Ctrl+C)". | `ok` |
 | `message` | text, up to 2,000 characters, may be empty | A one-line summary when it went well, or the error when it failed. Secrets are replaced with `***` before saving. | `Sent the hello message` |
 | `host` | text, up to 80 characters | The computer that ran it, so we can tell the two laptops (and the cloud, later) apart. | `MYYO-LAPTOP` |
+
+### incidents (live.db, Phase 2)
+
+One row is: one time a data source broke or sent strange data, from the moment a check found it until a later check found it working.
+Filled by: `src/data/health.py`, through `python manage.py health` (and the daily job's checks from Phase 6).
+Key: `id`. A source has at most one open row (empty `closed_at`) at a time.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `7` |
+| `source` | text, up to 20 characters | Which source: `mlb`, `weather`, `odds`, `history`, `live` or `telegram`. | `weather` |
+| `severity` | text | `fail`: picks that need the source are off while the row is open. `warn`: an alert only, like The Odds API's credits running low. | `fail` |
+| `blocks` | text, may be empty | The markets the open row turns off, joined with commas: `moneyline,total` for MLB, The Odds API and the history, `total` for the weather, empty for the others. | `total` |
+| `opened_at` | date and time, UTC | When a check first found the problem. | `2027-04-03 07:00:05` |
+| `closed_at` | date and time, UTC, may be empty | When a check found it working again. Empty while it's still broken. | `2027-04-03 08:00:04` |
+| `detail` | text | What broke, in plain words, as the alert said it. | `it didn't answer: HTTP 503` |
 
 ## mlb.db
 
@@ -225,6 +241,54 @@ Key: `venue_id`.
 | `neutral` | yes/no | A one-off site: no team played 10 or more games there in any season (setting `data_checks.neutral_site_max_games`), unless `parks.csv` says otherwise. | `no` |
 | `source` | text | Where its facts came from: `mlb`, `static` (parks.csv), both joined with `+`, or `games` when only the games mention it. | `mlb` |
 
+### weather (mlb.db, Phase 2)
+
+One row is: the day-ahead forecast for one game's first pitch, as it was known before the prediction moment (07:00 UTC on the game's US date).
+Filled by: `src/data/weather.py`, through `python manage.py backfill-extra`, from Open-Meteo's Previous Runs API (one download per ballpark per season, kept in `data/raw/open_meteo/`).
+Key: `game_id`. Only games from 2024 on have a row (setting `weather.first_season`): Open-Meteo's archive of past forecasts starts in January 2024. An earlier game has no row, which the model treats as missing, never as zeros.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text, 12 characters | Our game ID (see `games`). | `BOS202407010` |
+| `venue_id` | whole number | The ballpark, MLB venue ID. | `3` |
+| `roof` | text | `open`; `closed` for a dome; `unknown` for a retractable roof, because the team decides after the prediction moment. | `open` |
+| `forecast_for_utc` | date and time, UTC | The hour the values describe: first pitch, rounded to the nearest hour. | `2024-07-01 23:00:00` |
+| `lead_hours` | whole number, may be empty | How many hours before that hour the forecast was made: 24 (Open-Meteo's "day 1" values). Empty for domes. | `24` |
+| `temperature_c` | decimal number, may be empty | Air temperature 2 m above the ground, °C. Domes: 22. | `24.6` |
+| `humidity_pct` | decimal number, may be empty | Relative humidity, %. Domes: 50. | `68` |
+| `wind_kmh` | decimal number, may be empty | Wind speed 10 m above the ground, km/h. Domes: 0. | `14.4` |
+| `wind_from_deg` | decimal number, may be empty | Where the wind comes from: 0 north, 90 east. Empty for domes. | `225` |
+| `wind_out_kmh` | decimal number, may be empty | The part of the wind blowing from home plate toward center field: below 0 means blowing in. Empty when the park's center-field direction isn't known (a few one-off sites). Domes: 0. | `14.4` |
+| `precip_mm` | decimal number, may be empty | Rain forecast over the game's first 3 hours (setting `weather.game_hours`), mm. Open-Meteo's archive keeps no rain chance, so this is the amount. Domes: 0. | `0.4` |
+| `source` | text | `open-meteo`, or `dome` for the neutral indoor values. | `open-meteo` |
+
+### odds_history (mlb.db, Phase 2)
+
+One row is: one past price for one side of one market of one game, from one book at one moment.
+Filled by: `src/data/odds_history.py` (the free 2025 set) and `src/data/odds_api.py` (The Odds API's past odds, once the paid month is bought), through `python manage.py backfill-extra`.
+Key: `id`. No two rows share `source`, `event_id`, `market`, `outcome`, `book` and `kind`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `1201` |
+| `source` | text, up to 20 characters | `free_2025` (the Hugging Face set) or `odds_api`. | `free_2025` |
+| `event_id` | text, up to 40 characters | The source's own ID for the game. | `beYlsEi4` |
+| `season` | whole number | The season. | `2025` |
+| `us_date` | date | The game's date as the source gives it (US Eastern). | `2025-04-01` |
+| `start_utc` | date and time, UTC, may be empty | First pitch as the source gives it. | `2025-04-01 23:05:00` |
+| `home_team`, `away_team` | text, up to 40 characters | The source's team names, kept to check links by eye. | `New York Yankees`, `Boston Red Sox` |
+| `game_id` | text, 12 characters, may be empty | Our game, once linked. Empty when it matched none (the backfill-extra report lists those). | `NYA202504010` |
+| `market` | text | `moneyline` or `total`. | `moneyline` |
+| `outcome` | text | Moneyline: `home` or `away` as the source lists them. Total: `over` or `under`. | `home` |
+| `team_id` | whole number, may be empty | Moneyline: the MLB team this price backs, so the row reads right whichever team a source calls home. Empty for totals. | `147` |
+| `line` | decimal number, may be empty | Total: the line. Empty for moneyline. | `8.5` |
+| `book` | text, up to 30 characters | The bookmaker, like `pinnacle`, or `consensus` for the free set's middle of 12 to 17 books. | `consensus` |
+| `price` | decimal number, may be empty | Decimal odds. Empty when the source gives only the line (the free set's opening totals). | `1.82` |
+| `fair` | yes/no | Yes when the book's margin is already taken out (the free set's consensus prices). | `yes` |
+| `kind` | text | `opening`, `3pm` (07:00 UTC on the game's US date) or `closing`. In 2025 the opening stands in for 3 PM. | `opening` |
+| `taken_at_utc` | date and time, UTC, may be empty | When the price was seen, if the source says. The free set's closing prices are taken at first pitch; its opening prices don't say. | `2025-04-01 23:05:00` |
+| `books` | whole number, may be empty | How many bookmakers went into a consensus price. | `16` |
+
 ### id_map (mlb.db, Phase 1)
 
 One row is: one person from the Chadwick register who has a Retrosheet ID or played in MLB.
@@ -244,13 +308,13 @@ Key: `key_person`. No two rows share an `mlbam_id` or a `retro_id`.
 ### loads (mlb.db, Phase 1)
 
 One row is: one finished part of the backfill, so a stopped backfill carries on where it left off.
-Filled by: `src/data/backfill.py`.
+Filled by: `src/data/backfill.py` and `src/data/backfill_extra.py`.
 Key: `season`, `part`.
 
 | Column | Type | Meaning | Example |
 |---|---|---|---|
 | `season` | whole number | The season, or 0 for parts that cover every season. | `2024` |
-| `part` | text | `players`, `retrosheet`, `link` or `venues`. | `link` |
+| `part` | text | `players`, `retrosheet`, `link` or `venues` (Phase 1); `weather`, `odds_free` or `odds_api` (Phase 2, `backfill-extra`). | `link` |
 | `rows` | whole number | How many rows the part saved. | `2467` |
 | `detail` | text, up to 400 characters, may be empty | A short summary. | `2467 linked, 0 only in Retrosheet, ...` |
 | `finished_at` | date and time, UTC | When it finished. | `2026-12-22 03:14:15` |
@@ -258,7 +322,7 @@ Key: `season`, `part`.
 ### load_notes (mlb.db, Phase 1)
 
 One row is: one odd thing noticed while loading or linking, kept for the data report.
-Filled by: `src/data/backfill.py`; a part's notes are replaced each time the part runs.
+Filled by: `src/data/backfill.py` and `src/data/backfill_extra.py`; a part's notes are replaced each time the part runs.
 Key: `season`, `part`, `seq`.
 
 | Column | Type | Meaning | Example |

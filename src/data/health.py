@@ -116,11 +116,23 @@ def check_mlb(api: MlbApi, day: date, late_allowed: int) -> SourceCheck:
     return SourceCheck("mlb", OK, f"answers; {today} games on {day:%b %d}" if today else "answers; no games today")
 
 
+WEATHER_CHECKED = {  # Open-Meteo's day-1 variable -> (our name, plain words)
+    "temperature_2m_previous_day1": ("temperature_c", "temperature"),
+    "relative_humidity_2m_previous_day1": ("humidity_pct", "humidity"),
+    "wind_speed_10m_previous_day1": ("wind_kmh", "wind speed"),
+    "precipitation_previous_day1": ("precip_mm", "rain"),
+}
+
+
 def check_weather(fetcher: Fetcher, url: str, latitude: float, longitude: float, day: date) -> SourceCheck:
-    """Today's forecast at one ballpark: it answers, and every value is one a real forecast can have."""
+    """Today's day-ahead forecast at one ballpark: it answers, and every value is one a real forecast can have.
+
+    It asks the Previous Runs API for the same day-1 values the history uses, which is what
+    the daily job reads for today's games, so training and live picks see forecasts made the
+    same time ahead.
+    """
     params = {"latitude": f"{latitude:.4f}", "longitude": f"{longitude:.4f}", "timezone": "GMT",
-              "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
-              "start_date": day.isoformat(), "end_date": day.isoformat()}
+              "hourly": ",".join(WEATHER_CHECKED), "start_date": day.isoformat(), "end_date": day.isoformat()}
     try:
         data = fetcher.get_json(url, "health/forecast.json", params, max_age_hours=0)
     except FetchError as err:
@@ -128,17 +140,15 @@ def check_weather(fetcher: Fetcher, url: str, latitude: float, longitude: float,
     hourly = data.get("hourly") if isinstance(data, dict) else None
     if not isinstance(hourly, dict) or not hourly.get("time"):
         return SourceCheck("weather", FAIL, "its reply has no hourly forecast")
-    names = {"temperature_2m": "temperature_c", "relative_humidity_2m": "humidity_pct", "wind_speed_10m": "wind_kmh",
-             "precipitation": "precip_mm"}
-    for theirs, ours in names.items():
+    for theirs, (ours, words) in WEATHER_CHECKED.items():
         values = hourly.get(theirs) or []
         low, high = WEATHER_RANGES[ours]
         known = [v for v in values if isinstance(v, (int, float))]
         if len(known) < len(hourly["time"]) // 2:
-            return SourceCheck("weather", FAIL, f"most of today's {theirs} values are missing")
+            return SourceCheck("weather", FAIL, f"most of today's {words} values are missing")
         strange = [v for v in known if not low <= v <= high]
         if strange:
-            return SourceCheck("weather", FAIL, f"{theirs} has impossible values like {strange[0]}")
+            return SourceCheck("weather", FAIL, f"its {words} values are impossible, like {strange[0]}")
     return SourceCheck("weather", OK, f"answers; {len(hourly['time'])} hours of today's forecast look normal")
 
 
@@ -225,8 +235,8 @@ def default_checks(config: Config, history: Engine, live_path: Any, day: date, t
     return [
         ("mlb", lambda: check_mlb(MlbApi(fetcher, settings.sources.mlb_api_url), day,
                                   settings.health.late_games_allowed)),
-        ("weather", lambda: check_weather(fetcher, settings.sources.open_meteo_forecast_url, latitude, longitude,
-                                          day)),
+        ("weather", lambda: check_weather(fetcher, settings.sources.open_meteo_previous_runs_url, latitude,
+                                          longitude, day)),
         ("odds", lambda: check_odds(config, fetcher, settings.health.low_odds_credits)),
         ("history", lambda: check_history(history, settings.history.last_season)),
         ("live", lambda: check_live(live_path, settings.paths.live_db_max_mb)),
@@ -303,6 +313,11 @@ def record(live: Engine, checks: Iterable[SourceCheck], send: Callable[[str], An
                     run.closed.append(check.source)
                     fixed.append((check.source, incident.severity == FAIL and bool(incident.blocks)))
                 continue
+            if incident is not None and incident.severity != check.status:
+                # A warning that became a failure (or the other way): close it and open the new one,
+                # so picks stop (or start again) and the gate sees when the failure began.
+                incident.closed_at = now
+                incident = None
             if incident is None:
                 source = SOURCES[check.source]
                 session.add(Incident(source=check.source, severity=check.status, opened_at=now,

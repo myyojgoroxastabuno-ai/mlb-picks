@@ -137,6 +137,24 @@ This fills `data/mlb.db` with every MLB game from 2015 to 2026: scores, runs by 
 - `python manage.py backfill --from 2024 --to 2024` loads one season. `--redo` downloads and loads the chosen seasons again, for when Retrosheet publishes corrections.
 - `python manage.py game NYA202404010` shows one stored game (score, runs by inning, starters, lineups) with its mlb.com link, to compare by eye.
 
+### 8. Weather, odds history and health checks (Phase 2)
+
+```powershell
+python manage.py backfill-extra
+python manage.py health
+```
+
+`backfill-extra` adds two things on top of the game history (run `backfill` first):
+
+- the **day-ahead weather** for every game from 2024 on: Open-Meteo's forecast made 24 hours before first pitch (temperature, humidity, wind and how much of it blows out to center field, and the rain forecast). One download per ballpark per season, about 25 MB in all; the cloud test run took about 8 minutes, because Open-Meteo answers slowly for a whole season;
+- the **free 2025 odds set**: the market's opening and closing prices for every 2025 game, linked to our games.
+
+Like the backfill, it carries on after a stop and writes a report, `reports/extra_report_<date>.md`, with the weather and odds coverage by season. Seasons other than 2025 show "paid month not bought": we chose to paper-test before paying for The Odds API's past odds (see `docs/decisions.md`).
+
+`health` checks every data source (MLB, the weather forecast, The Odds API, the stored history, the live database and Telegram) and prints one line each. A broken source sends you a Telegram alert that says what broke, what it means and what to do, and turns off the picks that need it until a later check finds it working; then a second message says it's fixed. `python manage.py health --test-alert` sends a practice alert, so you can see alerts reach your phone.
+
+`python manage.py odds-check` is optional: it asks The Odds API which games it listed at 3 PM Manila on 5 past dates (1 credit each) and saves `reports/odds_check_<date>.md`. Run it before ever buying the paid month, and show Claude the result.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -152,6 +170,9 @@ This fills `data/mlb.db` with every MLB game from 2015 to 2026: scores, runs by 
 | The backfill says it "couldn't reach" a site, or "parts couldn't finish" | Check the internet connection and run the same command again; it carries on from where it stopped. |
 | The backfill says Retrosheet uses a team code `teams.csv` doesn't list | Ask Claude to add the row to `data/static/teams.csv`, then run the backfill again. |
 | The backfill says a Retrosheet "game type" or column is new | Retrosheet changed its files. Copy the message into Claude and ask it to update `src/data/retrosheet.py`. |
+| `backfill-extra` says "No 2024 games are stored yet" | Run `python manage.py backfill` first, then `backfill-extra` again. |
+| A Telegram alert says a source needs a look | Do what its "What to do" line says, then run `python manage.py health`. Picks that need that source stay off until it passes. |
+| `odds-check` says The Odds API refused (HTTP 401) | Check `odds_api.key` in `config/secrets.toml`. If the key is right, the free plan may not allow past lists of games; that's fine, the check is optional. |
 | Anything else | Copy the whole message into Claude and ask. |
 
 ---
@@ -239,6 +260,13 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - **Ballparks.** MLB gives each park's location, elevation, roof and the direction from home plate to center field. `data/static/parks.csv` fills the gaps (14 parks so far, with sources in its notes). A park where no team played 10 games in a season is a one-off neutral site, and `games.neutral_site` marks every game away from its home team's home parks: the one it used most that season, plus any with 10 or more home games (so Toronto's 2021 games in Dunedin and Buffalo are home games).
 - **MLB's box scores against Retrosheet.** On 30 real games every row matched except four known gaps, which Phase 6's parity test leaves out: double plays (MLB's box scores have none), runners left on base in extra innings (MLB counts the automatic runner), the last half-inning of a rain-shortened game, and day or night on suspended games.
 
+### Weather, odds history and data health (Phase 2)
+
+- **Weather.** `src/data/weather.py` fills the `weather` table from Open-Meteo's Previous Runs API, which keeps old forecasts by how far ahead they were made. We use the value forecast 24 hours ahead of first pitch, which was out by 07:00 UTC on the game's date (the prediction moment) for every MLB start time. Games before 2024 have no weather row (Open-Meteo's archive starts then), which the model treats as missing, never as zeros. Domes get "roof closed" and neutral values (22 °C, 50% humidity, no wind, no rain). A retractable roof is "unknown", because the team decides after the prediction moment. Wind comes as the direction it blows from; `wind_out_kmh` is the part blowing out toward center field (below 0 is blowing in). Open-Meteo's archive has no rain chance, so we keep the forecast rain amount over the first 3 hours. Live picks (Phase 6) read today's day-1 values from the same API, so the model always sees forecasts made the same time ahead as the ones it learned from.
+- **Odds history.** `src/data/odds_history.py` fills `odds_history`. The free 2025 set is the market's consensus (each bookmaker's margin taken out, then the middle of 12 to 17 bookmakers) at the opening and the close; its opening prices stand in for 3 PM in 2025. Its totals have the opening line but no opening price. Moneyline rows name the team the price backs, so they read right whichever team a source calls home. Rows link to our games on the date and the two teams; doubleheaders pair up by start time, and a suspended game matches on the day it ended.
+- **The Odds API's past odds** (`src/data/odds_api.py`) are built but not run: one snapshot at 07:00 UTC for every regular-season day of 2021–2024 and 2026, from Pinnacle and 9 other bookmakers (20 credits a day, about 18,600 in all). It only runs with `python manage.py backfill-extra --paid-odds`, keeps each day in `data/raw/odds_api/` so a stop never costs twice, and stops before 20,000 credits (`odds_api.history_credit_limit`). Its terms let us keep the data.
+- **Data health.** `src/data/health.py` checks that each source answers, is fresh and has normal values (no negative runs, odds between 1.01 and 50, weather a person could stand in). A failure opens an incident in `live.db`, which turns off the picks that need that source: everything for MLB, The Odds API or the history, totals only for the weather. A warning (like The Odds API's credits running low) alerts without turning picks off. The daily job (Phase 6) runs these checks first, and the go-live gate counts the incidents.
+
 ### Logs
 
 Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
@@ -265,6 +293,16 @@ After `python manage.py backfill` has finished on one laptop:
 2. Pick three games, ideally one from 2020 or 2021, one doubleheader and one recent game. For each, run `python manage.py game <game ID>` (game IDs look like `NYA202404010`), open the mlb.com link it prints, and check that the final score, both starting pitchers and both lineups match.
 3. Run `python manage.py backfill` a second time: it should finish in seconds, say every season was already done, and the report's numbers shouldn't change.
 
+### Partner checks for Phase 2
+
+1. The odds math: in `tests/test_data_odds_history.py`, `test_american_odds_become_decimal_odds` should say +150 becomes 2.50 and -200 becomes 1.50. Check by hand: +150 wins 150 on 100, so 100 returns 250 (2.50); -200 wins 100 on 200, so 200 returns 300 (1.50).
+2. The wind math: in `tests/test_data_weather.py`, `test_wind_from_home_plate_toward_center_field_counts_as_blowing_out`. Fenway's center field is to the north-east (45°), so wind from the south-west (225°) blows from behind home plate toward center field: fully out. Wind from 45° blows in.
+3. The odds of 3 games against the saved file. The phase asks for 3 games' 3 PM prices against The Odds API's saved answers, which only exist once the paid month is bought, so for now check 2025, where the opening price stands in for 3 PM:
+   - Open `data/raw/odds/free_2025/mlb_2025_closing_odds.csv` in Excel and pick 3 rows, ideally one doubleheader game.
+   - Run `python manage.py game <game ID>` for each. A game ID is the home team's code, the date and 0 (or 1 and 2 in a doubleheader): `NYA202504010` is the Yankees' home game on April 1, 2025. `data/static/teams.csv` lists the codes.
+   - Its `free_2025, consensus, opening` line should show the home team at 1 ÷ `open_home_win_prob` and the away team at 1 ÷ (1 − `open_home_win_prob`); the `closing` line the same with `close_home_win_prob`, the totals line `close_total` with the over at 1 ÷ `close_over_prob`, and the opening totals line `open_total`.
+4. Run `python manage.py health --test-alert` and check the practice alert arrives on Myyo's phone.
+
 ---
 
 ## Data credits
@@ -273,4 +311,6 @@ After `python manage.py backfill` has finished on one laptop:
 - Player IDs come from the [Chadwick Baseball Bureau](https://github.com/chadwickbureau/register) register, used under the Open Data Commons Attribution License.
 - Game IDs, schedules, teams, ballparks and this season's box scores come from the MLB Stats API, for individual, non-commercial use under [MLB Advanced Media's notice](http://gdx.mlb.com/components/copyright.txt).
 - A few ballpark elevations in `data/static/parks.csv` were read from the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), which combine public elevation data such as the USGS's.
-- Phase 2 adds the Open-Meteo credit here.
+- [Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), used within its free non-commercial terms (under 10,000 calls a day).
+- 2025 odds: "MLB 2025 Closing Odds and Run Line Results" by minmaxxxer on [Hugging Face](https://huggingface.co/datasets/minmaxxxer/mlb-closing-odds-2025), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We store its moneyline and totals as rows of our own table.
+- Live and past reference odds come from [The Odds API](https://the-odds-api.com/), whose terms let us store its data for personal use.

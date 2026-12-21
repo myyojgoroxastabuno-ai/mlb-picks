@@ -27,8 +27,7 @@ retrosheet_season_url = "https://www.retrosheet.org/downloads/{season}/{season}c
 retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip"  # every postseason game, used if a season's file has none
 mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
 chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
-open_meteo_previous_runs_url = "https://previous-runs-api.open-meteo.com/v1/forecast"  # past forecasts, by how far ahead they were made
-open_meteo_forecast_url = "https://api.open-meteo.com/v1/forecast"  # today's forecasts, for the daily picks
+open_meteo_previous_runs_url = "https://previous-runs-api.open-meteo.com/v1/forecast"  # forecasts by how far ahead they were made, past and today
 free_odds_2025_url = "https://huggingface.co/datasets/minmaxxxer/mlb-closing-odds-2025/resolve/main/mlb_2025_closing_odds.csv"  # the free 2025 odds set (CC BY 4.0)
 odds_api_url = "https://api.the-odds-api.com/v4"  # The Odds API: live odds, and past odds on a paid plan
 
