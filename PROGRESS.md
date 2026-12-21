@@ -12,7 +12,7 @@ The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticke
 - [x] 4. `src/data/players.py`: the player ID map from the Chadwick register. Note: Downloads the register's 16 people files once (`data/raw/chadwick/`) and keeps everyone with a Retrosheet ID or MLB games in `id_map`; an ID listed for two people stays with the first and goes in the data report.
 - [x] 5. `src/data/parks.py`: one row per ballpark, with location, elevation, roof, the direction to center field and neutral sites. Note: Facts come from MLB's venue list, which gives the direction to center field (`azimuthAngle`), so `data/static/parks.csv` starts empty and only fills gaps the data report names. Neutral parks and neutral-site games are worked out from where teams played.
 - [x] 6. Link each Retrosheet game to MLB's game ID (gamePk) and list any that don't match. Note: `src/data/link.py` matches on date, home team and doubleheader number, then three careful fallbacks that each leave a note; it copies gamePk, ballpark, first-pitch time and postseason round, and lists games found in only one source.
-- [ ] 7. `src/data/checks.py`: game counts, duplicates, runs by inning, starters, lineups and scheduled innings.
+- [x] 7. `src/data/checks.py`: game counts, duplicates, runs by inning, starters, lineups and scheduled innings. Note: Checks each stored season for game counts (2,430, or 898 in 2020), duplicates, runs by inning, two starters, two full lineups, batting lines and scheduled innings, and writes problems and notes into a Markdown data report.
 - [ ] 8. `src/data/backfill.py`: `python manage.py backfill --from 2015 --to 2026`, which resumes after a stop.
 
 **Done when** (copied from the phase file)
