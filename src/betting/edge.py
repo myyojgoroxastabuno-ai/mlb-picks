@@ -78,6 +78,13 @@ class Offer:
     label: str = ""  # like "Yankees to win", for messages and reports
 
     @property
+    def has_price(self) -> bool:
+        try:
+            return price_to_use(self.reference_price, self.book_price, self.worse_by) is not None
+        except OddsError:
+            return False
+
+    @property
     def price(self) -> float:
         found = price_to_use(self.reference_price, self.book_price, self.worse_by)
         if found is None:
