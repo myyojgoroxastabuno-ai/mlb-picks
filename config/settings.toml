@@ -141,6 +141,8 @@ model_weight = 0.0              # weight on the model; 0 until Phase 5 fits it, 
 
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test
+start_date = ""                 # the paper test's first day, like "2027-03-25" (Manila); empty until it starts.
+                                # While it runs, the model is frozen: python manage.py promote refuses.
 
 [success]
 # The Brief's success criteria, fixed before building.
@@ -160,7 +162,24 @@ bug_check_profit = -0.15        # 6. profit is never a bar, but worse than -15% 
 live_clv_window_bets = 200      # 8. live: each month, CLV over the last 200 bets must stay above zero
 
 [model]
-first_season = 2015             # data starts with the 2015 season
+first_train_season = 2016       # training starts in 2016: 2015 is the features' warm-up season (no season before it)
 season_decay = 0.8              # older seasons count less: weight x 0.8 for each season back
 max_tuning_settings = 20        # tuning uses a fixed grid of at most 20 settings
 challenger_window_games = 1000  # after the paper test, a monthly challenger is judged on the latest 1,000 games
+calibration = "sigmoid"         # "sigmoid" (2 numbers fitted on a later season) or "isotonic" (a step curve) or "none"
+seed = 2027                     # fixes the random parts of training, so the same data gives the same model
+
+[model.lightgbm]
+# Phase 4: the main model. The grid below is tuned on the last season of each training window.
+learning_rate = 0.02            # how big a step each new tree takes; small steps generalize better
+feature_fraction = 0.8          # each tree sees a random 80% of the inputs
+bagging_fraction = 0.8          # each tree sees a random 80% of the games
+num_leaves = [5, 15]            # grid: how many end points a tree has (small trees: baseball is noisy)
+rounds = [250, 750]             # grid: how many trees
+min_data_in_leaf = [100, 400]   # grid: at least this many games behind every end point
+lambda_l2 = [1.0, 30.0]         # grid: how hard big steps are held back
+                                # 2 x 2 x 2 x 2 = 16 settings, within max_tuning_settings
+
+[model.logistic]
+# The challenger and baseline: a logistic regression on about 10 home-minus-away numbers.
+penalties = [1.0, 10.0, 100.0, 1000.0]  # grid: how hard its weights are held back (scikit-learn's alpha); bigger is more careful
