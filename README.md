@@ -183,6 +183,21 @@ python manage.py predict --date 2025-07-04
 - `models` lists every saved model and which one is live. `promote <version>` makes one live (refused while the paper test runs), and `rollback` brings back the one before.
 - `predict --date 2025-07-04` shows that day's chances from the live model (or the newest one, before any is live), with 2 or 3 reasons for each pick.
 
+### 11. The blend, the backtest, the gate and the final exam (Phase 5)
+
+```powershell
+python manage.py blend
+python manage.py backtest
+python manage.py gate
+```
+
+Each takes under a minute and writes a report in `reports/`.
+
+- `blend` mixes the market's chance with the model's (**the blend**) and asks whether the model adds anything the market doesn't already know (success criterion 3). It writes `reports/blend_<version>.md`. `python manage.py blend --save` writes the fitted weights into `[blend]` in `config/settings.toml`, but only between seasons, never during the paper test, and only if the rules in `docs/decisions.md` allow it. Until then the blend is market-only, so no pick can be strong.
+- `backtest` replays every development season that has odds, day by day, with all the money rules: which picks it would have sent, the stakes, the results, the bankroll and the stop rules. It writes `reports/backtest_<date>.md` with plain-words results, a likely range for the profit (the **luck check**), the closing-line value (**CLV**: did the price move our way after we bet?), a bankroll chart per season and every bet in a CSV. Until the paid month only 2025 has odds.
+- `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Until the paper test has data it rehearses on the backtest, so it says NOT YET by design.
+- `python manage.py train --final` is the one-time 2026 final exam. Its model part ran on Dec 22 (`reports/final_exam_ml-20261221-1.md`), so running it now only says so. When the paid month brings 2026's odds, the same command runs the market part (the blend and backtest on 2026) once. Never run it on a second model: it refuses.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -205,7 +220,12 @@ python manage.py predict --date 2025-07-04
 | `--check-leakage` says games "changed when rebuilt" | Something in the features peeks at the future. Don't train on them: copy the message into Claude. |
 | `train` says "The features table doesn't exist yet" or "No features stored" | Run `python manage.py build-features` first. |
 | `predict` says "The features changed since ... was trained" | The feature list changed after that model was saved. Run `python manage.py train` for a new model. |
-| `predict` or `train` says "2026 is the final exam" | That's on purpose: nothing reads 2026 until the one-time final exam in Phase 5. |
+| `predict` or `train` says "2026 is the final exam" | That's on purpose: nothing reads 2026 until the one-time final exam (`python manage.py train --final`). It ran on Dec 22, so run `git pull` to get the `models/registry.json` that records it. |
+| `blend --save` says "the blend is frozen" | The paper test is running. The blend's weights change only between seasons; `python manage.py blend` without `--save` still writes the report. |
+| `backtest` says "2026 is the final exam" | Pick development seasons, like `--from 2021 --to 2025`. 2026 is replayed once, by `train --final`, when its odds exist. |
+| `backtest` says no development season has odds yet | The odds history is missing: run `python manage.py backfill-extra` (2025's free odds), then `backtest` again. |
+| `gate` says NOT YET | Expected until the paper test has enough data: the report lists which bars passed and which can't be measured yet. |
+| `train --final` says the exam "already ran" | That's on purpose: the final exam runs once. Its report is in `reports/`. |
 | `promote` says the model is frozen | The paper test is running (`paper_test.start_date` in the settings). The Brief keeps the model fixed until it ends. |
 | Anything else | Copy the whole message into Claude and ask. |
 
@@ -280,6 +300,21 @@ What Phase 4 added, in `src/model/`:
 | `predict.py` | Chances for stored games, and the log of predictions in `live.db`. |
 | `jobs.py` | What `python manage.py train` and `models` do, step by step. |
 
+What Phase 5 added, in `src/betting/` (and `src/model/exam.py`):
+
+| File | What it does |
+|---|---|
+| `blend.py` | The blend: fitting it, success criterion 3, the blended chance and `blend --save`. |
+| `edge.py` | Edge, the minimum odds worth taking, the price to use and the CLV of one side. |
+| `stakes.py` | Fixed stakes rounded to 10 PHP, the book's minimum bet and the 6% daily cap. |
+| `rules.py` | One day's strong picks, price checks and parlay, in a fixed order. |
+| `leans.py` | Shadow leans: finding them, logging them in `live.db` and closing them. |
+| `risk.py` | The bankroll, its biggest drop, the losing streak and both stop rules. |
+| `backtest.py`, `backtest_report.py` | The day-by-day replay of a season and its report and charts. |
+| `gate.py` | The go-live gate's four bars, PASS or NOT YET. |
+| `jobs.py` | What `blend`, `backtest` and `gate` do, step by step. |
+| `src/model/exam.py` | The 2026 final exam: the model part, then the market part, each once. |
+
 Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 
 ### Settings, and overriding them
@@ -353,6 +388,19 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - **Reasons** (`explain.py`): LightGBM splits each chance into one push per input (its built-in SHAP values); the logistic regression's pushes are weight × value. The 3 features that pushed hardest toward a side fill their sentences from `docs/data_dictionary.md`, with the other team's number in brackets.
 - **The first real run** (Dec 21, `reports/model_report_ml-20261221-1.md`): the logistic regression won (log loss 0.6748 against LightGBM's 0.6754), and success criterion 2 is not met: it beat Elo with starters by only 0.0007 a game, a range that includes zero. The report says so plainly.
 
+### The blend, the money rules and the backtest (Phase 5)
+
+Every rule below was written into `docs/decisions.md` before the blend, the backtest or the gate first ran on real data.
+
+- **The blend** (`src/betting/blend.py`): the home team's chance = logistic(intercept + market weight × logit(the market's no-vig chance at 3 PM) + model weight × logit(the model's chance)), fitted by maximum likelihood on every development game with odds. The model's chances come from its walk-forward file, so none saw its own season. Success criterion 3 is read season by season: met when every season's model weight is above zero with its whole 95% range above zero, not met when a range is wholly below zero, and otherwise "can't tell", which leaves it to the paper test. The pooled fit becomes `[blend]` only with at least 1,000 games and a model weight above zero. The first fit, on 2025's 2,477 games: model weight +0.229 (95% range -0.285 to +0.744, so can't tell yet), market weight 0.704, intercept +0.077.
+- **Prices and edge** (`edge.py`): the price is my book's once I type it in, else the reference (the median bookmaker at 3 PM; for 2025, the fair opening price) × 0.97. Edge = blended chance × price − 1; strong from 3%. The minimum odds, (1 + 0.03) ÷ blended chance, are shown rounded up to the next 0.01, so any price at or above the number shown clears 3%.
+- **One day's plan** (`rules.py`): strong picks with known starters, best edge first (ties by first pitch, then game ID), one side per game and market, at most 3 a day and 2 a game, within the 6% cap; then up to 3 price checks; then at most one parlay from the best pick of each of 2 or 3 games. Nothing on a paused day or after a failed health check.
+- **Stakes and stop rules** (`stakes.py`, `risk.py`): 1% of the starting bankroll, rounded to the nearest 10 PHP; the cap is 6% of the current bankroll. A bankroll at or below 75% of the start pauses everything until I restart it; 5 lost single picks in a row (by first pitch) pause picks until the self-review.
+- **Shadow leans** (`leans.py`): for every game and market, the side where the model's own chance is at least 1 point above the market's 3 PM no-vig chance, with CLV = closing no-vig chance − 3 PM no-vig chance. The paper test logs them in `live.db`; backtests keep theirs in memory.
+- **The backtest** (`backtest.py`): each season with odds is replayed day by day from the starting bankroll. At the start of each month the blend is refitted on earlier games only, market-only until 1,000 exist, so 2025's picks start in July. Bets settle with the real results; CLV at a bet's price = price × closing no-vig chance − 1. 95% ranges come from 2,000 resamples (seed 2027). Flat baselines bet every home team and every favorite at the same prices, and the same season is replayed at 4% and 5% worse prices. 2025 (Dec 22): 188 strong picks, ROI +6.6% (likely -10.3% to +22.7%), picks' CLV -0.14% (-0.84% to +0.63%); 1,988 shadow leans with CLV +0.73 points (+0.63 to +0.84). At 4% and 5% worse prices the ROI was -2.7% and -9.5%. 185 of the 188 picks were home teams, which points to 2025's strong home record (through the blend's intercept) more than to the model.
+- **The gate** (`gate.py`): (a) shadow leans' CLV above zero with its 95% range; (b) CLV at my logged book prices above zero with its range, over at least 100 prices; (c) the model's average chance for its favored side within 3 points of how often that side won; (d) on time on 95% of game days, closing prices for 90% of games and no data incident in 14 days. PASS needs all four; profit is shown but never decides.
+- **The final exam** (`src/model/exam.py`): `train --final` doesn't retrain (the saved model was already trained through 2025). The model part ran once on Dec 22 on all 2,469 games of 2026: log loss 0.6825 against Elo with starters' 0.6814 (gain -0.0011, range -0.0034 to +0.0014), so criterion 2's 2026 part is not met. It still beat always-home and Pythagorean. It also gave home teams 54.7% on average while they won 52.9%: it was calibrated on 2025, a strong year for home teams (54.3%). The result is recorded in `models/registry.json`, so it can't run twice; the market part runs once when 2026's odds exist.
+
 ### Logs
 
 Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
@@ -397,8 +445,15 @@ After `python manage.py backfill` has finished on one laptop:
 ### Partner checks for Phase 4
 
 1. The date ranges: open `src/model/train.py` and read `windows()`. For a test season S it must return tuning-training seasons that end at S-2, the tuning season S-1, and training seasons that end at S-1; it raises an error if any range reaches S or the final exam season. Then read `test_training_and_tuning_never_see_the_test_season_or_2026` in `tests/test_model_train.py`, which logs every range the trainer reads, and run `python manage.py test -k model`.
-2. 2026 stays locked: `python manage.py predict --date 2026-07-04` must refuse with "2026 is the final exam".
+2. 2026 stays locked until the final exam: `python manage.py test -k locked` runs `test_the_final_exam_season_is_locked_until_final`. (Before the exam ran on Dec 22, `python manage.py predict --date 2026-07-04` refused with "2026 is the final exam"; now it works.)
 3. Open `reports/model_report_<version>.md` and check one number by hand: in "Log loss by season", the counted-seasons row is the average over 2019 and 2021–2025 weighted by games.
+
+
+### Partner checks for Phase 5
+
+1. The worked examples against a calculator. 0.53 × 1.95 − 1 = 0.0335, a 3.35% edge; 1.03 ÷ 0.53 = 1.9434, shown as 1.95 (1.94 would give only 0.53 × 1.94 − 1 = 2.82%); and the reference price made 3% worse: 1.95 × 0.97 = 1.8915. The same numbers are in `tests/test_betting_edge.py` (`test_the_worked_edge_example`, `test_the_worked_minimum_odds_example_is_shown_rounded_up` and `test_the_reference_price_is_made_three_percent_worse_until_my_book_price_comes`). Run `python manage.py test -k "worked or reference_price"`.
+2. The stop rules fire at exactly 25% and 5 losses. In `tests/test_betting_risk.py`, `test_stop_1_fires_at_exactly_25_percent_below_the_start` leaves picks on at 7,501 PHP (24.99% below 10,000) and pauses them at exactly 7,500; `test_stop_2_fires_at_exactly_5_losses_in_a_row` leaves picks on after 4 losses and pauses them at the 5th. The backtest's versions are in `tests/test_betting_backtest.py`: `test_the_bankroll_stop_ends_the_seasons_betting_at_exactly_25_percent` and `test_five_losses_in_a_row_skip_the_next_game_day`. Run `python manage.py test -k "stop_1 or stop_2 or bankroll_stop or five_losses"`: 4 tests, all passing.
+3. One backtest number by hand: open `reports/backtest_2026-12-22_bets.csv` in Excel, keep the rows whose `kind` is `single`, and add up `profit` (about +1,247 PHP) and `stake` (18,800 PHP). Profit ÷ stake should match the report's ROI of +6.6%.
 
 ---
 

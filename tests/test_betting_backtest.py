@@ -137,11 +137,12 @@ def test_a_whole_backtest_lists_seasons_waiting_for_odds_and_renders(config: Con
     assert bt.calibration.games == 2400  # every 2025 game, with odds or not
     text = render(bt, config.settings, "Tue 22 Dec 2026, 2:00 AM, Manila", {2025: "backtest_2026-12-22_2025.svg"})
     for heading in ("## In plain words", "## Season by season", "## Parlays (tracked separately)",
-                    "## Shadow leans", "## Against flat betting", "## By bet type", "## By edge size",
+                    "## Shadow leans", "## Against flat betting", "## By bet type", "## By edge size", "## By side",
                     "## If my book's prices were worse", "## The blend in the backtest", "## Stop rules",
                     "## The luck check", "## Bankroll", "## Honest notes"):
         assert heading in text
     assert "Waiting for odds (the paid month): 2021, 2024." in text
+    assert "| The home team |" in text and "| The away team |" in text
     assert "![Bankroll through 2025](backtest_2026-12-22_2025.svg)" in text
     ET.fromstring(bankroll_svg(bt.runs[2025]))  # the chart is well-formed SVG
     assert bets_csv(bt).splitlines()[0] == "season,us_date,kind,game_id,side,chance,price,edge,stake,won,profit,clv"

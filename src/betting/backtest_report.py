@@ -209,6 +209,16 @@ def _edge_rows(singles: Sequence[Bet], level: float) -> list[str]:
     return rows
 
 
+def _side_rows(singles: Sequence[Bet], level: float) -> list[str]:
+    rows = ["| Side | Bets | Won | Win rate | Profit (PHP) | ROI | Picks' CLV |", "|---|---|---|---|---|---|---|"]
+    for side, name in (("home", "The home team"), ("away", "The away team")):
+        s = summarize([b for b in singles if b.side == side], level)
+        rows.append(f"| {name} | {s.bets} | {s.won} | {pct(s.win_rate, 1, False) if s.bets else DASH} | "
+                    f"{php(s.profit)} | {pct(s.roi.mean) if s.bets else DASH} | "
+                    f"{pct(s.clv.mean, 2) if s.clv.count else DASH} |")
+    return rows
+
+
 def _worse_rows(bt: Backtest, setting: float) -> list[str]:
     rows = ["| Prices made worse by | Strong picks | Won | Profit (PHP) | ROI | Picks' CLV |",
             "|---|---|---|---|---|---|"]
@@ -312,6 +322,9 @@ def render(bt: Backtest, settings: object, when: str, charts: dict[int, str]) ->
               f"{pct(parlays.clv.mean, 2) if parlays.clv.count else DASH} |", "",
               "Totals join in week 10, with their own model.", ""]
     lines += ["## By edge size", "", *_edge_rows(bt.singles, bt.level), ""]
+    lines += ["## By side", "", *_side_rows(bt.singles, bt.level), "",
+              "Picks that lean heavily to one side can come from one season's home record (the blend's intercept) "
+              "rather than from the model; compare with always betting the home team above.", ""]
     lines += ["## If my book's prices were worse", "",
               "2025's 3 PM prices are the free set's fair opening prices, with no bookmaker margin, so they're kinder "
               "than a real book's. The same seasons at worse prices:", "",
