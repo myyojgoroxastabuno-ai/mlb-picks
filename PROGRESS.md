@@ -1,8 +1,31 @@
 # Progress
 
-**Working now:** nobody. Claude's cloud session stopped after Phase 4, as Myyo asked, at 11:30 PM Mon 21 Dec, Manila.
+**Working now:** Claude (cloud session for Myyo), since 12:12 AM Tue 22 Dec, Manila
 
-## Current phase: Phase 4, the models, calibration, baselines and versioning
+## Current phase: Phase 5, the blend, betting rules, backtest and gate
+
+The full steps are in [phases/phase-5.md](phases/phase-5.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
+
+- [ ] 1. `odds.py`: implied probability (1 ÷ decimal odds), fair probabilities with the bookmaker’s margin (“vig”) removed, and American to decimal odds.
+- [ ] 2. `blend.py`: fit result \~ logit(market no-vig chance at 3 PM) + logit(model) on the development seasons with odds (2021–2025), and report the model’s weight with its 95% range (success criterion 3). The blended chance uses these weights, stored as settings.
+- [ ] 3. `edge.py`: edge = blended chance × decimal odds − 1. Example: 0.53 × 1.95 − 1 = 0.0335, a 3.35% edge. Minimum odds worth betting = (1 + edge threshold) ÷ blended chance. Example: 1.03 ÷ 0.53 = 1.94. Until I enter my book’s price, use the reference price made 3% worse (setting).
+- [ ] 4. `stakes.py`: fixed mode, 1% of the starting bankroll, rounded to the nearest 10 PHP and respecting the book’s minimum bet (setting). Kelly mode waits for version 2.
+- [ ] 5. `rules.py`: choose the day’s picks: edge at least 3%, best edges first, at most 3; two picks on one game only if each is strong alone; total stakes at most 6% of the bankroll; no pick if a starting pitcher is unknown, the health check failed or the system is paused. Then the price checks: the 3 leans with the biggest edges that aren’t strong picks yet, each with its minimum odds. Then the parlay: on a day with 2 or more strong picks from different games, at most one, priced at the legs’ odds multiplied, with a 1% stake inside the 6% daily cap, tracked separately.
+- [ ] 6. `leans.py`: log every shadow lean (see the Brief’s money rules) with its 3 PM and closing no-vig chances, and its CLV.
+- [ ] 7. `risk.py`: track the bankroll, its drop from the start and the losing streak. 25% below the start pauses all picks; 5 losses in a row pause picks until I finish a self-review.
+- [ ] 8. `backtest.py`: replay each development season with odds day by day (picks, leans, stakes, results, bankroll). Price every bet at the 07:00 UTC price (the 2025 set’s opening price stands in for 2025) made 3% worse, and measure CLV against the closing price where we have one (2025). Report the parlay on its own. Compare with flat-betting baselines (always the home team, always the favorite). Report bets, win rate, profit in PHP and units, ROI, biggest drop, longest losing streak, CLV, and results by bet type and edge size. Add a luck check: a likely range for ROI (for example “ROI 4%, likely between −4% and +12%”), and explain why 150 bets can’t prove a strategy works and why CLV gives a faster, more reliable signal than profit.
+- [ ] 9. `gate.py`: the go-live gate from the Brief’s success criteria. It prints PASS or NOT YET, and for each bar the number, its 95% range and the bar itself. Profit is shown with its range but never decides. On NOT YET, it points to the stop-and-rethink checklist in Part C. I make the final call.
+- [ ] 10. The final exam: `python manage.py train --final` trains on 2015–2025, then runs the model, the blend and the backtest once on 2026 and reports the results as they are. After that, nothing is tuned again until the paper test ends.
+
+**Done when** (copied from the phase file)
+
+- [ ] The blend report gives the model’s weight with its 95% range (success criterion 3), in plain words.
+- [ ] A plain-language backtest report exists for every season with odds, compared with the baselines and, for 2025, the closing odds.
+- [ ] The 2026 final exam ran once, and its results are reported as they are.
+- [ ] `python manage.py gate` works on backtest data.
+- [ ] **Partner check:** the worked examples match a calculator, and the stop rules fire at exactly 25% and 5 losses.
+
+## Phase 4, the models: moneyline built, waiting for the laptop checks; totals in week 10
 
 The full steps are in [phases/phase-4.md](phases/phase-4.md). Steps 1 to 6 (moneyline) are built, run on the real history in the cloud and pushed (PR #3). Step 7 (totals) is planned for week 10, after Phase 7.
 
@@ -60,9 +83,9 @@ All 11 steps are built and pushed (see `LOG.md` and the git history). Its Done w
 ## Notes
 
 - **Paid odds month: waiting.** On Dec 21 Myyo chose to paper-test first ("Lets paper money it first"), so The Odds API's paid month isn't bought. Phase 2 builds its download but doesn't run it, and until then only 2025 has past odds (see `docs/decisions.md`). **Reminder:** once the paper test shows promise (shadow leans' CLV above zero after about 4 weeks), raise the paid month with Myyo again; Myyo said yes to that reminder.
-- Myyo asked for Phases 2 to 7 to be built in the cloud session ("do as much phases as you can"), then on Dec 21 said "Stop at phase 4, or until usage ends". The cloud session stopped after Phase 4's moneyline steps. PR #2 (Phases 2, 3 and the start of 4) was merged on Dec 21; the rest of Phase 4 is on PR #3, same branch `claude/project-thread-copzuw`. Phase 5 starts when Myyo says so.
+- Myyo asked for Phases 2 to 7 to be built in the cloud session ("do as much phases as you can"), then on Dec 21 said "Stop at phase 4, or until usage ends", and at 12:11 AM on Dec 22 "Continue where you left off": Phase 5 is being built in the cloud. PR #2 (Phases 2, 3 and the start of 4) was merged on Dec 21; the rest of Phase 4 and Phase 5 are on PR #3, same branch `claude/project-thread-copzuw`.
 - **Phase 4's first result** (`reports/model_report_ml-20261221-1.md`): the logistic regression is the model (log loss 0.6748; LightGBM 0.6754; Elo with starters 0.6755; always-home 0.6913). Success criterion 2 is not met: the gain over Elo with starters is +0.0007 a game, range -0.0004 to +0.0018. On 2025 the market's opening price (0.6773) was sharper than the model alone (0.6796), as expected; Phase 5's blend tests whether the model adds anything to the market (criterion 3). The sigmoid calibration slightly hurt in 5 of 7 seasons; the design stays as pre-registered, and any change is a new model with a decisions row first.
-- The 2026 final exam hasn't run. It runs once, at the end of Phase 5, with `python manage.py train --final` (built in Phase 5). Claude asked Myyo whether to run it in the cloud or leave it to the laptop; no answer yet.
+- The 2026 final exam hasn't run. It runs once, at the end of Phase 5, with `python manage.py train --final`. We have no 2026 odds until the paid month, so only its model part (the model against the baselines) can run now; Claude asked Myyo (a card in the thread, Dec 22) whether to run that part now and the market part once 2026 odds exist, all of it later, or leave it to the laptop.
 - The cloud session can reach Retrosheet, the MLB Stats API, Open-Meteo's Previous Runs API and Hugging Face (allowed on Dec 21), but not Telegram, The Odds API or Open-Meteo's regular forecast, so every Telegram and Odds API step is checked on the laptop. The weather health check and the live picks use the Previous Runs API's day-1 values (see `docs/decisions.md`).
 - Phase 1's code is built and tested on made-up samples in each source's real layout, and on real data: on Dec 21 the cloud session could reach Retrosheet and MLB (not the Chadwick register), ran the full backfill (all 28,102 games from 2015 to 2026, every season OK, stopped halfway and resumed cleanly, a third run finished in 3 seconds) and compared MLB's box scores with Retrosheet on 30 games. What that run found and fixed is in `docs/decisions.md` (the rows after "After the first real backfill"). The laptop still needs its own run, because the database isn't in Git.
 - Rows to double-check in `data/static/parks.csv`: Fort Bragg Field, London Stadium and Bristol Motor Speedway (see their notes).
