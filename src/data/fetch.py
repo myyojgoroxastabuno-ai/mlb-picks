@@ -14,7 +14,7 @@ import json
 import os
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -36,10 +36,11 @@ class FetchNetworkError(FetchError):
 
 @dataclass(frozen=True)
 class Reply:
-    """What a site sent back: the HTTP status (200 means OK) and the content."""
+    """What a site sent back: the HTTP status (200 means OK), the content and the headers."""
 
     status: int
     body: bytes
+    headers: Mapping[str, str] = field(default_factory=dict)  # like The Odds API's credit counters
 
 
 # A transport makes the actual web call: (url, query parameters, timeout) -> Reply
@@ -57,7 +58,19 @@ def requests_transport(url: str, params: Mapping[str, str] | None, timeout: floa
             f"Couldn't reach {urlsplit(url).netloc} ({type(err).__name__}). "
             "Check the internet connection and try again."
         ) from None
-    return Reply(response.status_code, response.content)
+    return Reply(response.status_code, response.content, {k.lower(): v for k, v in response.headers.items()})
+
+
+def _site_says(body: bytes, limit: int = 300) -> str:
+    """The reason a site gave in a JSON error reply, like {"message": "..."}, if it gave one."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    reason = data.get("message") or data.get("reason") or data.get("error")
+    return str(reason)[:limit].rstrip(".") if isinstance(reason, str) else ""
 
 
 def _retryable(status: int) -> bool:
@@ -86,6 +99,7 @@ class Fetcher:
         self._clock = clock if clock is not None else time.monotonic
         self._last_call: float | None = None
         self.calls = 0  # real web calls made, for reports and tests
+        self.last_headers: dict[str, str] = {}  # the headers of the last real call's reply, names in lower case
 
     @classmethod
     def from_config(cls, config: Config, transport: Transport | None = None) -> Fetcher:
@@ -167,17 +181,20 @@ class Fetcher:
                 reply = None
             finally:
                 self._last_call = self._clock()
+            if reply is not None:
+                self.last_headers = {k.lower(): v for k, v in reply.headers.items()}
             if reply is not None and reply.status == 200:
                 return reply.body
             if reply is not None and not _retryable(reply.status):
+                said = _site_says(reply.body)
                 if reply.status == 404:
                     raise FetchError(f"{url} wasn't found on {site} (HTTP 404). The site may have moved the file.")
-                if reply.status == 403:
+                if reply.status == 403 and not said:
                     raise FetchError(
                         f"{site} refused the download (HTTP 403). If this happens in a cloud session, "
                         "the site may need to be allowed in its network settings."
                     )
-                raise FetchError(f"{site} refused {url} (HTTP {reply.status}).")
+                raise FetchError(f"{site} refused {url} (HTTP {reply.status}){': ' + said if said else ''}.")
             if attempt == self.retries:
                 status = f"HTTP {reply.status}" if reply is not None else "no connection"
                 raise FetchError(f"{site} kept failing ({status}) after {self.retries + 1} tries. Try again later.")
