@@ -18,6 +18,29 @@ live_db = "data/live.db"        # this season: games, picks, leans, bets, odds a
 live_db_max_mb = 50             # keep live.db under 50 MB so it can move to the cloud later
 logs_dir = "logs"               # one plain-English log file per day, named by the Manila date
 
+[history]
+first_season = 2015             # the backfill starts with this season
+last_season = 2026              # the newest season Retrosheet has published (2026 came out Dec 14, 2026)
+
+[sources]
+retrosheet_season_url = "https://www.retrosheet.org/downloads/{season}/{season}csvs.zip"  # one season of Retrosheet's CSV files
+retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip"  # every postseason game, used if a season's file has none
+mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
+chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
+
+[downloads]
+raw_dir = "data/raw"            # every download is kept here, so nothing downloads twice
+pause_seconds = 1.0             # wait at least this many seconds between two calls to the same site
+retries = 3                     # extra tries after a network hiccup or a busy site
+timeout_seconds = 60            # give up on one call after this many seconds
+
+[data_checks]
+regular_season_games = 2430     # a normal season has 2,430 regular-season games (30 teams x 162 / 2)
+season_2020_games = 898         # the shortened 2020 season had 898 regular-season games
+max_games_short = 4             # up to 4 fewer is fine (rain-outs never made up); the report names them
+max_games_over = 2              # up to 2 more is fine (tiebreaker games, like 2018's two)
+neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site
+
 [time]
 display_timezone = "Asia/Manila"    # times shown to me (UTC+8, no daylight saving)
 us_timezone = "America/New_York"    # US Eastern; a game's US baseball date uses its ballpark's zone when known

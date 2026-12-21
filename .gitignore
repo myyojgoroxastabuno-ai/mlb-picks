@@ -2,8 +2,10 @@
 config/secrets.toml
 
 # Made on each laptop and never committed. The leading / means the top-level folder only,
-# so src/data/ (our data-source code) is still committed.
-/data/
+# so src/data/ (our data-source code) is still committed. data/static/ holds small files
+# we write by hand, like data/static/parks.csv, so it is committed too.
+/data/*
+!/data/static/
 /logs/
 /.venv/
 

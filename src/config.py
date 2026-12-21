@@ -228,9 +228,28 @@ def check_settings(settings: Settings) -> None:
         "success.min_logged_prices", "success.incident_free_days", "success.live_clv_window_bets",
         "odds_api.monthly_credit_budget",
         "success.final_exam_season", "model.first_season", "model.max_tuning_settings",
-        "model.challenger_window_games",
+        "model.challenger_window_games", "history.first_season", "history.last_season", "downloads.retries",
+        "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
+        "data_checks.neutral_site_max_games",
     ):
         count(name)
+    for name in ("data_checks.max_games_short", "data_checks.max_games_over"):
+        value = settings.get_path(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            problems.append(f"{name} = {value!r} should be a whole number of at least 0")
+    pause = settings.downloads.pause_seconds
+    if isinstance(pause, bool) or not isinstance(pause, (int, float)) or pause < 0.5:
+        problems.append(f"downloads.pause_seconds = {pause!r} should be at least 0.5, to stay polite to the sites")
+    for name in ("sources.retrosheet_season_url", "sources.retrosheet_postseason_url", "sources.mlb_api_url",
+                 "sources.chadwick_people_url"):
+        url = settings.get_path(name)
+        if not isinstance(url, str) or not url.startswith("https://"):
+            problems.append(f"{name} should be a web address starting with https://")
+    retro_url, people_url = settings.sources.retrosheet_season_url, settings.sources.chadwick_people_url
+    if isinstance(retro_url, str) and "{season}" not in retro_url:
+        problems.append("sources.retrosheet_season_url needs {season} where the year goes")
+    if isinstance(people_url, str) and "{part}" not in people_url:
+        problems.append("sources.chadwick_people_url needs {part} where the file's part (0-9 or a-f) goes")
     choice("project.mode", {"paper", "live"})
     choice("money.staking", {"fixed", "kelly"})
     if not problems:  # these compare values that passed the checks above
@@ -243,6 +262,8 @@ def check_settings(settings: Settings) -> None:
             problems.append("money.parlay.min_legs should be at least 2: a parlay joins two or more picks")
         if money.parlay.stake_share > money.max_daily_stake_share:
             problems.append("money.parlay.stake_share is bigger than the daily cap money.max_daily_stake_share")
+        if settings.history.first_season > settings.history.last_season:
+            problems.append("history.first_season is after history.last_season")
         seasons = settings.success.dev_seasons
         if not seasons or not all(isinstance(s, int) for s in seasons):
             problems.append("success.dev_seasons should be a list of years, like [2019, 2021]")

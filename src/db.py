@@ -110,6 +110,8 @@ def open_databases(config: Config) -> Databases:
     live_path = config.path(paths.live_db)
     history = make_engine(history_path)
     live = make_engine(live_path)
+    import src.data.tables  # noqa: F401  (registers the history tables before they're created)
+
     HistoryBase.metadata.create_all(history)  # adds missing tables, never changes existing ones
     LiveBase.metadata.create_all(live)
     return Databases(history, live, history_path, live_path)

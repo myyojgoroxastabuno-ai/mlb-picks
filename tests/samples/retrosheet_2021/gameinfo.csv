@@ -1,0 +1,7 @@
+gid,visteam,hometeam,site,date,number,starttime,daynight,innings,tiebreaker,usedh,htbf,timeofgame,attendance,fieldcond,precip,sky,temp,winddir,windspeed,oscorer,forfeit,suspend,umphome,ump1b,ump2b,ump3b,umplf,umprf,wp,lp,save,gametype,vruns,hruns,wteam,lteam,line,batteries,lineups,box,pbp,season
+NYA202104010,BOS,NYA,NYC21,20210401,0,7:05PM,N,,,1,,180,30000,,,,70,,,,,,,,,,,,,,,regular,3,5,,,y,y,y,y,y,2021
+SLN202105051,CHN,SLN,STL10,20210505,1,7:05PM,D,7,,,,180,30000,,,,70,,,,,,,,,,,,,,,regular,2,1,,,y,y,y,y,y,2021
+SLN202105052,CHN,SLN,STL10,20210505,2,7:05PM,N,7,,,,180,30000,,,,70,,,,,,,,,,,,,,,regular,4,5,,,y,y,y,y,y,2021
+ANA202106010,SEA,ANA,ANA01,20210601,0,7:05PM,N,,,1,,180,30000,,,,70,,,,,20210602,,,,,,,,,,regular,2,6,,,y,y,y,y,y,2021
+NLS202107130,ALS,NLS,DEN02,20210713,0,7:05PM,N,,,1,,180,30000,,,,70,,,,,,,,,,,,,,,allstar,3,1,,,y,y,y,y,y,2021
+HOU202110260,ATL,HOU,HOU03,20211026,0,7:05PM,N,,,1,,180,30000,,,,70,,,,,,,,,,,,,,,worldseries,6,2,,,y,y,y,y,y,2021

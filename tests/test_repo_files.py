@@ -28,7 +28,10 @@ def ignored(path: str) -> bool:
 @needs_git
 @pytest.mark.parametrize(
     "path",
-    ["config/secrets.toml", "data/mlb.db", "data/live.db", "logs/2027-04-01.log", ".venv/pyvenv.cfg"],
+    [
+        "config/secrets.toml", "data/mlb.db", "data/live.db", "data/raw/retrosheet/2021csvs.zip",
+        "logs/2027-04-01.log", ".venv/pyvenv.cfg",
+    ],
 )
 def test_secrets_and_local_files_stay_off_github(path: str) -> None:
     assert ignored(path), f"{path} would be committed"
@@ -42,7 +45,10 @@ def test_secrets_and_local_files_stay_off_github(path: str) -> None:
         "config/secrets.example.toml",
         "src/data/__init__.py",  # our data-source code shares the name data/ with the ignored data folder
         "src/data/retrosheet.py",
+        "data/static/teams.csv",  # small files we write by hand live in data/static/ and are committed
+        "data/static/parks.csv",
         "tests/samples/telegram_getupdates.json",
+        "tests/samples/retrosheet_2021/gameinfo.csv",
     ],
 )
 def test_project_files_are_committed(path: str) -> None:

@@ -119,6 +119,12 @@ def test_misspelled_environment_variable_is_reported(config):
         ("PS5_SUCCESS_MIN_SEASONS_WON", "7", "more than the number of success.dev_seasons"),
         ("PS5_MONEY_PARLAY_MIN_LEGS", "1", "money.parlay.min_legs should be at least 2"),
         ("PS5_MONEY_PARLAY_STAKE_SHARE", "0.1", "money.parlay.stake_share is bigger than the daily cap"),
+        ("PS5_DOWNLOADS_PAUSE_SECONDS", "0.1", "should be at least 0.5, to stay polite"),
+        ("PS5_SOURCES_MLB_API_URL", "http://statsapi.mlb.com/api/v1", "sources.mlb_api_url should be a web address"),
+        ("PS5_SOURCES_RETROSHEET_SEASON_URL", "https://example.org/2021.zip", "needs {season}"),
+        ("PS5_SOURCES_CHADWICK_PEOPLE_URL", "https://example.org/people.csv", "needs {part}"),
+        ("PS5_HISTORY_FIRST_SEASON", "2030", "history.first_season is after history.last_season"),
+        ("PS5_DATA_CHECKS_MAX_GAMES_SHORT", "-1", "data_checks.max_games_short = -1"),
     ],
 )
 def test_settings_that_break_the_money_rules_are_refused(project, variable, value, complaint):
