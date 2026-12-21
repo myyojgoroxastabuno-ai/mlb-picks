@@ -59,3 +59,30 @@ def test_code_for_prefers_the_code_retrosheet_really_used(teams: TeamCodes) -> N
 def test_a_missing_file_explains_how_to_get_it_back(tmp_path: Path) -> None:
     with pytest.raises(UnknownTeamError, match=f"git checkout {TEAMS_FILE}"):
         TeamCodes.load(tmp_path)
+
+
+@pytest.mark.parametrize("name, team_id", [
+    ("St.Louis Cardinals", 138),  # the free 2025 odds set's spelling
+    ("St. Louis Cardinals", 138),
+    ("Athletics", 133),
+    ("Oakland Athletics", 133),
+    ("Cleveland Indians", 114),  # an old name still works
+    ("Cleveland Guardians", 114),
+    ("LA Angels", 108),  # an ending only one team has
+    ("Boston Red Sox", 111),
+    ("chicago white sox", 145),
+    ("Toronto Blue Jays", 141),
+])
+def test_odds_sources_team_names_turn_into_mlb_team_ids(teams: TeamCodes, name: str, team_id: int) -> None:
+    from src.data.teams import TeamNames
+
+    assert TeamNames(teams).team_id(name) == team_id
+
+
+def test_a_name_that_fits_no_team_or_two_teams_gives_none(teams: TeamCodes) -> None:
+    from src.data.teams import TeamNames
+
+    names = TeamNames(teams)
+    assert names.team_id("Sox") is None  # Red Sox or White Sox?
+    assert names.team_id("Springfield Isotopes") is None
+    assert names.team_id("") is None

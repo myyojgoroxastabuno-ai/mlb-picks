@@ -99,3 +99,47 @@ class TeamCodes:
         if not rows:
             raise UnknownTeamError(f"MLB team ID {team_id} isn't in {TEAMS_FILE}. Add a row for it.")
         return rows[0].retro_code  # with two possible codes, the one listed first in the file
+
+
+def name_key(name: str) -> str:
+    """A team name with only its letters, in lower case: 'St.Louis Cardinals' -> 'stlouiscardinals'."""
+    return "".join(ch for ch in name.lower() if ch.isalpha())
+
+
+class TeamNames:
+    """Finds MLB team IDs from the names odds sources use, like 'St.Louis Cardinals' or 'Athletics'.
+
+    A name matches a team's full name in data/static/teams.csv (any season, so 'Cleveland
+    Indians' still works), ignoring spaces, dots and case. Otherwise its last one or two
+    words are tried, when they belong to only one team ('LA Angels' -> 'angels'; but 'Sox'
+    alone fits two teams, so it never matches).
+    """
+
+    def __init__(self, codes: TeamCodes) -> None:
+        self.full: dict[str, int] = {}
+        endings: dict[str, set[int]] = {}
+        for row in codes.rows:
+            self.full[name_key(row.name)] = row.team_id
+            words = row.name.split()
+            for size in range(1, len(words)):
+                endings.setdefault(name_key(" ".join(words[-size:])), set()).add(row.team_id)
+        self.endings = {key: next(iter(ids)) for key, ids in endings.items() if len(ids) == 1}
+
+    @classmethod
+    def load(cls, root: Path) -> TeamNames:
+        return cls(TeamCodes.load(root))
+
+    def team_id(self, name: str) -> int | None:
+        """The MLB team ID for a name, or None if it fits no team (or more than one)."""
+        key = name_key(name or "")
+        if not key:
+            return None
+        if key in self.full:
+            return self.full[key]
+        words = name.split()
+        for size in (2, 1):
+            if len(words) >= size:
+                ending = name_key(" ".join(words[-size:]))
+                if ending in self.endings:
+                    return self.endings[ending]
+        return None

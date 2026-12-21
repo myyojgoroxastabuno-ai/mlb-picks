@@ -27,6 +27,9 @@ retrosheet_season_url = "https://www.retrosheet.org/downloads/{season}/{season}c
 retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip"  # every postseason game, used if a season's file has none
 mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
 chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
+open_meteo_previous_runs_url = "https://previous-runs-api.open-meteo.com/v1/forecast"  # forecasts by how far ahead they were made, past and today
+free_odds_2025_url = "https://huggingface.co/datasets/minmaxxxer/mlb-closing-odds-2025/resolve/main/mlb_2025_closing_odds.csv"  # the free 2025 odds set (CC BY 4.0)
+odds_api_url = "https://api.the-odds-api.com/v4"  # The Odds API: live odds, and past odds on a paid plan
 
 [downloads]
 raw_dir = "data/raw"            # every download is kept here, so nothing downloads twice
@@ -42,11 +45,52 @@ max_games_over = 2              # up to 2 more is fine (tiebreaker games, like 2
 neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site;
                                 # a park where a team played this many home games in a season is one of its home parks
 
+[weather]
+first_season = 2024            # Open-Meteo's archive of day-ahead forecasts starts in January 2024; earlier games get none
+game_hours = 3                 # rain is added up over the first 3 hours from first pitch
+dome_temperature_c = 22.0      # a dome's neutral weather: about 72 F inside,
+dome_humidity_pct = 50         # 50% humidity, no wind and no rain
+
 [time]
 display_timezone = "Asia/Manila"    # times shown to me (UTC+8, no daylight saving)
 us_timezone = "America/New_York"    # US Eastern; a game's US baseball date uses its ballpark's zone when known
 # The prediction moment (07:00 UTC = 3 PM Manila) is the Prediction contract, so it lives
 # in src/timeutil.py as a fixed rule, not here as a setting.
+
+[features]
+# Phase 3: the numbers the model learns from, each made only from games finished on earlier US dates.
+recent_starts = 5              # a starter's recent form: his last 5 starts
+opener_max_outs = 6            # an opener: his last 5 appearances averaged under 2 innings (6 outs)
+max_rest_days = 30             # a pitcher's days of rest above this show as 30 (a season's first start, an injury)
+little_data_bf = 150           # a starter who faced fewer batters than this, this season and last together, is flagged "little data"
+game_score_starts = 10         # a starter's rolling game score is weighted like an average of his last ~10 starts
+rotation_starts = 30           # a team's rotation game score: like an average of its last ~30 starts
+bullpen_days = 30              # bullpen quality, and who its top relievers are: the last 30 days
+top_relievers = 3              # tiredness: how many of the 3 relievers with the most relief innings pitched yesterday
+offense_days = 60              # team hitting against the opposing starter's throwing hand: the last 60 days
+run_diff_games = [10, 30]      # run difference over the last 10 and 30 games
+max_team_rest_days = 5         # a team's days since its last game above this show as 5
+park_seasons = 3               # the park factor uses this season so far and the 2 before
+rain_cap_mm = 10.0             # forecast rain above 10 mm (over 3 hours) counts as 10: a few forecasts are extreme
+early_season_days = 45         # "early season": a season's first 45 days
+late_season_month = 9          # "late season": from September on, and the postseason
+
+[features.shrink]
+# Each number is blended with what we knew before (last season, or the league): at this much of
+# this season's data, the two count equally. Bigger means slower to trust this season's numbers.
+starter_bf = 200               # starters' strikeout, walk and home-run rates: 200 batters faced (about 8 starts)
+bullpen_bf = 300               # bullpens: 300 batters faced (about 3 weeks)
+team_pa = 600                  # team hitting: 600 plate appearances (about 16 games)
+team_games = 20                # team form (run difference, home and road records, Pythagorean): 20 games
+park_games = 150               # park factor, pulled toward neutral (1.00): 150 games at that park
+league_bf = 20000              # league averages lean on last season's until 20,000 batters (about 2 weeks) are known
+last_season_carry = 0.5        # last season's team numbers count half, the rest is the league average
+
+[features.elo]
+k = 4.0                        # how far one game moves a team's rating
+home_field = 24.0              # home field advantage, in rating points (none at a neutral site)
+season_carry = 0.67            # between seasons each team keeps 2/3 of its distance from the average, 1500
+margin_of_victory = true       # bigger wins move ratings more, a little less when the favorite wins
 
 [bankroll]
 starting_php = 10000            # starting bankroll in PHP; the Brief allows 7,000 to 12,000
@@ -77,6 +121,15 @@ stake_share = 0.01              # about 1% of the bankroll, counted inside the 6
 
 [odds_api]
 monthly_credit_budget = 400     # Phase 6: stay under 400 of the free plan's 500 credits a month
+sport = "baseball_mlb"          # The Odds API's name for MLB
+history_credit_limit = 20000   # the paid month's 20,000 credits: the past-odds download stops before going over
+history_seasons = [2021, 2022, 2023, 2024, 2026]  # the paid month's seasons (2025 comes from the free set)
+history_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Pinnacle plus 9 more: 10 books cost one region
+coverage_check_dates = 5       # the free coverage check looks at this many dates, 1 credit each
+
+[health]
+low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month
+late_games_allowed = 2         # yesterday's games still not final at 3 PM: more than this means MLB's data is stale
 
 [blend]
 # The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)

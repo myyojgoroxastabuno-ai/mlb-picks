@@ -4,7 +4,8 @@
     python manage.py game 745444           (MLB's game ID, gamePk)
 
 It prints the score, runs by inning, the starting pitchers and both starting lineups,
-with a link to the same game on mlb.com. Phase 1's partner check uses it.
+with a link to the same game on mlb.com. Phase 1's partner check uses it. From Phase 2 it
+also shows the day-ahead weather and the stored odds, for Phase 2's partner check.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.data.errors import DataError
-from src.data.tables import POSITIONS, Game, Linescore, LineupSlot, Player, Team, Venue
+from src.data.tables import POSITIONS, Game, Linescore, LineupSlot, OddsLine, Player, Team, Venue, Weather
 from src.timeutil import format_manila
 
 GAME_TYPE_WORDS = {"R": "regular season", "F": "wild card series", "D": "division series",
@@ -84,6 +85,57 @@ def describe_game(session: Session, key: str) -> str:
         lines += ["", f"{name} lineup:"]
         lines += [f"  {s.batting_order}. {who(s.player_id)} ({POSITIONS.get(s.position or 0, '?')})"
                   for s in slots if s.team_id == team_id] or ["  not stored"]
+    lines += weather_lines(session, game.game_id)
+    lines += odds_lines(session, game, teams)
     if game.game_pk:
         lines += ["", f"Compare with mlb.com: https://www.mlb.com/gameday/{game.game_pk}"]
     return "\n".join(lines)
+
+
+def weather_lines(session: Session, game_id: str) -> list[str]:
+    """The day-ahead weather, if the game has any (games from 2024 on)."""
+    row = session.get(Weather, game_id)
+    if row is None:
+        return []
+    if row.roof == "closed":
+        return ["", "Weather: under a dome (neutral values)"]
+    parts = []
+    if row.temperature_c is not None:
+        parts.append(f"{row.temperature_c:.1f} °C")
+    if row.wind_kmh is not None:
+        wind = f"wind {row.wind_kmh:.0f} km/h"
+        if row.wind_from_deg is not None:
+            wind += f" from {row.wind_from_deg:.0f}°"
+        if row.wind_out_kmh is not None:
+            wind += f" ({abs(row.wind_out_kmh):.1f} km/h blowing {'out' if row.wind_out_kmh >= 0 else 'in'})"
+        parts.append(wind)
+    if row.humidity_pct is not None:
+        parts.append(f"humidity {row.humidity_pct:.0f}%")
+    if row.precip_mm is not None:
+        parts.append(f"rain {row.precip_mm:.1f} mm")
+    roof = " (retractable roof, open or closed unknown)" if row.roof == "unknown" else ""
+    return ["", f"Weather forecast {row.lead_hours} hours ahead{roof}: " + ", ".join(parts)]
+
+
+def odds_lines(session: Session, game: Game, teams: dict[int, str]) -> list[str]:
+    """The stored odds, one line per source, book and moment, prices as decimal odds."""
+    rows = list(session.scalars(select(OddsLine).where(OddsLine.game_id == game.game_id)
+                                .order_by(OddsLine.source, OddsLine.book, OddsLine.kind, OddsLine.market)))
+    if not rows:
+        return []
+    grouped: dict[tuple[str, str, str], list[OddsLine]] = {}
+    for row in rows:
+        grouped.setdefault((row.source, row.book, row.kind), []).append(row)
+    lines = ["", "Odds (decimal; consensus prices have the margin taken out):"]
+    for (source, book, kind), items in grouped.items():
+        parts = []
+        moneyline = sorted((r for r in items if r.market == "moneyline"), key=lambda r: r.team_id != game.away_team_id)
+        if moneyline:
+            parts.append(" / ".join(f"{teams.get(r.team_id or 0, r.team_id)} {r.price:.2f}" for r in moneyline
+                                    if r.price is not None))
+        totals = sorted((r for r in items if r.market == "total"), key=lambda r: r.outcome != "over")
+        if totals:
+            priced = [f"{r.outcome} {r.price:.2f}" for r in totals if r.price is not None]
+            parts.append(f"total {totals[0].line:g}" + (f" ({', '.join(priced)})" if priced else ""))
+        lines.append(f"  {source}, {book}, {kind}: " + "; ".join(parts))
+    return lines

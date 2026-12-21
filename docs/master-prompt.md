@@ -609,7 +609,7 @@ The dashed line marks the scheduled Opening Day. If the lockout moves it, the pa
 - [ ] Week 0, Dec 21–27: Git, Claude Code, the repo, the exported master-prompt.md, a Telegram bot and an Odds API key ([How to use these prompts](#m93x0jb0bht.61638)).
 - [ ] Week 1, Dec 28–Jan 3: Phase 0, setup.
 - [ ] Week 2, Jan 4–10: Phase 1, game history.
-- [ ] Week 3, Jan 11–17: Phase 2, weather, odds history and data health, with the paid odds month.
+- [ ] Week 3, Jan 11–17: Phase 2, weather, odds history and data health. On Dec 21 we chose to paper-test before buying the paid odds month, so Phase 2 uses the free 2025 odds only.
 - [ ] Week 4, Jan 18–24: Phase 3, features.
 - [ ] Week 5, Jan 25–31: Phase 4, the moneyline model and baselines.
 - [ ] Week 6, Feb 1–7: Phase 5, the blend, betting rules, backtest and gate: the first real verdict, then the 2026 final exam.
@@ -619,6 +619,7 @@ The dashed line marks the scheduled Opening Day. If the lockout moves it, the pa
 - [ ] Buffer, Mar 8–23: finish leftovers and fix bugs. Replays here only check the software; nothing counts toward the paper test.
 - [ ] Opening Day, Mar 24–25: the 8-week paper test starts with the first real regular-season games. Version 1 must be done by then.
 - [ ] During the paper test, if you want them: version 2 pieces (Phases 8 to 10), none of which may change the frozen model.
+- [ ] During the paper test, once it shows promise (the shadow leans' CLV above zero after about 4 weeks): decide whether to buy the paid odds month (about $30) to test the blend and the backtest on 2021–2024 and 2026 too. It adds evidence for the gate and next season's blend; it can't change the frozen model.
 - [ ] Around May 19: the paper test ends; run the strict go-live gate, then the stop-and-rethink list or the checklist below.
 
 **If the lockout moves Opening Day.** MLB owners locked out the players on Dec 2, 2026, and talks were set to resume after New Year’s ([CBS Sports](https://www.cbssports.com/mlb/news/mlb-cba-negotiations-timeline-2026/)). Opening Day is scheduled for Mar 24 (one game) and Mar 25 (full slate) ([2027 season](https://en.wikipedia.org/wiki/2027_Major_League_Baseball_season)). If it slips, use the extra time to finish the build, then wait: the paper test starts with the first real regular-season game, with no spring-training or past-game stand-ins, and the gate moves back by the same amount. After the 2022 lockout the season opened Apr 7 after a short spring training, so expect starting pitchers to go shorter in the first weeks.

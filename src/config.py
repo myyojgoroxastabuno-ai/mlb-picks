@@ -230,10 +230,28 @@ def check_settings(settings: Settings) -> None:
         "success.final_exam_season", "model.first_season", "model.max_tuning_settings",
         "model.challenger_window_games", "history.first_season", "history.last_season", "downloads.retries",
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
-        "data_checks.neutral_site_max_games",
+        "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
+        "weather.dome_humidity_pct", "odds_api.history_credit_limit", "odds_api.coverage_check_dates",
+        "health.low_odds_credits", "features.recent_starts", "features.opener_max_outs",
+        "features.max_rest_days", "features.little_data_bf", "features.game_score_starts", "features.rotation_starts",
+        "features.bullpen_days", "features.top_relievers", "features.offense_days", "features.max_team_rest_days",
+        "features.park_seasons", "features.early_season_days", "features.late_season_month",
     ):
         count(name)
-    for name in ("data_checks.max_games_short", "data_checks.max_games_over"):
+    for name in ("features.shrink.starter_bf", "features.shrink.bullpen_bf", "features.shrink.team_pa",
+                 "features.shrink.team_games", "features.shrink.park_games", "features.shrink.league_bf",
+                 "features.rain_cap_mm", "features.elo.k", "features.elo.home_field"):
+        value = settings.get_path(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            problems.append(f"{name} = {value!r} should be a number of at least 0")
+    share("features.shrink.last_season_carry", allow_zero=True)
+    share("features.elo.season_carry", allow_zero=True)
+    windows = settings.features.run_diff_games
+    if not windows or not all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in windows):
+        problems.append("features.run_diff_games should be a list of game counts, like [10, 30]")
+    if not isinstance(settings.features.elo.margin_of_victory, bool):
+        problems.append("features.elo.margin_of_victory should be true or false")
+    for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed"):
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             problems.append(f"{name} = {value!r} should be a whole number of at least 0")
@@ -241,7 +259,8 @@ def check_settings(settings: Settings) -> None:
     if isinstance(pause, bool) or not isinstance(pause, (int, float)) or pause < 0.5:
         problems.append(f"downloads.pause_seconds = {pause!r} should be at least 0.5, to stay polite to the sites")
     for name in ("sources.retrosheet_season_url", "sources.retrosheet_postseason_url", "sources.mlb_api_url",
-                 "sources.chadwick_people_url"):
+                 "sources.chadwick_people_url", "sources.open_meteo_previous_runs_url", "sources.free_odds_2025_url",
+                 "sources.odds_api_url"):
         url = settings.get_path(name)
         if not isinstance(url, str) or not url.startswith("https://"):
             problems.append(f"{name} should be a web address starting with https://")
@@ -250,6 +269,15 @@ def check_settings(settings: Settings) -> None:
         problems.append("sources.retrosheet_season_url needs {season} where the year goes")
     if isinstance(people_url, str) and "{part}" not in people_url:
         problems.append("sources.chadwick_people_url needs {part} where the file's part (0-9 or a-f) goes")
+    dome = settings.weather.dome_temperature_c
+    if isinstance(dome, bool) or not isinstance(dome, (int, float)) or not 10 <= dome <= 35:
+        problems.append(f"weather.dome_temperature_c = {dome!r} should be a room temperature in Celsius, like 22")
+    books = settings.odds_api.history_bookmakers
+    if not books or not all(isinstance(b, str) and b for b in books):
+        problems.append("odds_api.history_bookmakers should be a list of bookmaker keys, like [\"pinnacle\"]")
+    seasons_wanted = settings.odds_api.history_seasons
+    if not all(isinstance(s, int) and not isinstance(s, bool) for s in seasons_wanted):
+        problems.append("odds_api.history_seasons should be a list of years, like [2021, 2022]")
     choice("project.mode", {"paper", "live"})
     choice("money.staking", {"fixed", "kelly"})
     if not problems:  # these compare values that passed the checks above
@@ -264,6 +292,8 @@ def check_settings(settings: Settings) -> None:
             problems.append("money.parlay.stake_share is bigger than the daily cap money.max_daily_stake_share")
         if settings.history.first_season > settings.history.last_season:
             problems.append("history.first_season is after history.last_season")
+        if not 1 <= settings.features.late_season_month <= 12:
+            problems.append("features.late_season_month should be a month number, 1 to 12")
         seasons = settings.success.dev_seasons
         if not seasons or not all(isinstance(s, int) for s in seasons):
             problems.append("success.dev_seasons should be a list of years, like [2019, 2021]")

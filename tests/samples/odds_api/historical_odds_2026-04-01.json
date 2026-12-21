@@ -1,0 +1,209 @@
+{
+ "timestamp": "2026-04-01T06:55:39Z",
+ "previous_timestamp": "2026-04-01T06:50:39Z",
+ "next_timestamp": "2026-04-01T07:00:39Z",
+ "data": [
+  {
+   "id": "ev0001",
+   "sport_key": "baseball_mlb",
+   "sport_title": "MLB",
+   "commence_time": "2026-04-01T23:05:00Z",
+   "home_team": "New York Yankees",
+   "away_team": "Boston Red Sox",
+   "bookmakers": [
+    {
+     "key": "pinnacle",
+     "title": "Pinnacle",
+     "last_update": "2026-04-01T06:54:12Z",
+     "markets": [
+      {
+       "key": "h2h",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "Boston Red Sox",
+         "price": 2.32
+        },
+        {
+         "name": "New York Yankees",
+         "price": 1.66
+        }
+       ]
+      },
+      {
+       "key": "totals",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "Over",
+         "price": 1.95,
+         "point": 8.5
+        },
+        {
+         "name": "Under",
+         "price": 1.87,
+         "point": 8.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "key": "draftkings",
+     "title": "DraftKings",
+     "last_update": "2026-04-01T06:50:02Z",
+     "markets": [
+      {
+       "key": "h2h",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "Boston Red Sox",
+         "price": 2.25
+        },
+        {
+         "name": "New York Yankees",
+         "price": 1.65
+        }
+       ]
+      },
+      {
+       "key": "totals",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "Over",
+         "price": 1.91,
+         "point": 8.5
+        },
+        {
+         "name": "Under",
+         "price": 1.91,
+         "point": 8.5
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev0002",
+   "sport_key": "baseball_mlb",
+   "sport_title": "MLB",
+   "commence_time": "2026-04-02T00:10:00Z",
+   "home_team": "Chicago Cubs",
+   "away_team": "St. Louis Cardinals",
+   "bookmakers": [
+    {
+     "key": "pinnacle",
+     "title": "Pinnacle",
+     "last_update": "2026-04-01T06:54:12Z",
+     "markets": [
+      {
+       "key": "h2h",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "St. Louis Cardinals",
+         "price": 2.1
+        },
+        {
+         "name": "Chicago Cubs",
+         "price": 1.8
+        }
+       ]
+      },
+      {
+       "key": "totals",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "Over",
+         "price": 0.9,
+         "point": 7.5
+        },
+        {
+         "name": "Under",
+         "price": 1.87,
+         "point": 7.5
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev0003",
+   "sport_key": "baseball_mlb",
+   "sport_title": "MLB",
+   "commence_time": "2026-04-02T17:05:00Z",
+   "home_team": "Boston Red Sox",
+   "away_team": "New York Yankees",
+   "bookmakers": [
+    {
+     "key": "pinnacle",
+     "title": "Pinnacle",
+     "last_update": "2026-04-01T06:54:12Z",
+     "markets": [
+      {
+       "key": "h2h",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "New York Yankees",
+         "price": 1.9
+        },
+        {
+         "name": "Boston Red Sox",
+         "price": 1.95
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev0004",
+   "sport_key": "baseball_mlb",
+   "sport_title": "MLB",
+   "commence_time": "2026-04-01T06:00:00Z",
+   "home_team": "Los Angeles Dodgers",
+   "away_team": "San Diego Padres",
+   "bookmakers": [
+    {
+     "key": "pinnacle",
+     "title": "Pinnacle",
+     "last_update": "2026-04-01T06:54:12Z",
+     "markets": [
+      {
+       "key": "h2h",
+       "last_update": "2026-04-01T06:54:12Z",
+       "outcomes": [
+        {
+         "name": "San Diego Padres",
+         "price": 3.5
+        },
+        {
+         "name": "Los Angeles Dodgers",
+         "price": 1.3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev0005",
+   "sport_key": "baseball_mlb",
+   "sport_title": "MLB",
+   "commence_time": "2026-04-01T20:10:00Z",
+   "home_team": "Springfield Isotopes",
+   "away_team": "Boston Red Sox",
+   "bookmakers": []
+  }
+ ]
+}

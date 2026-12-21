@@ -33,6 +33,7 @@ from sqlalchemy import (
     func,
     insert,
     select,
+    update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -290,6 +291,65 @@ class IdMap(HistoryBase):
     mlb_played_last: Mapped[int | None] = mapped_column(Integer)
 
 
+class Weather(HistoryBase):
+    """The day-ahead forecast for one game's first pitch, as it was known before the prediction moment.
+
+    Only games from settings weather.first_season (2024) have a row: Open-Meteo's archive of
+    past forecasts starts in January 2024, so an earlier game has no row, which the model
+    treats as missing (never as zeros).
+    """
+
+    __tablename__ = "weather"
+
+    game_id: Mapped[str] = mapped_column(String(12), ForeignKey("games.game_id"), primary_key=True)
+    venue_id: Mapped[int] = mapped_column(Integer)
+    roof: Mapped[str] = mapped_column(String(8))  # open, closed (a dome) or unknown (a retractable roof)
+    forecast_for_utc: Mapped[datetime] = mapped_column(UTCDateTime)  # the hour the values describe: first pitch
+    lead_hours: Mapped[int | None] = mapped_column(Integer)  # made this many hours before that hour; empty for domes
+    temperature_c: Mapped[float | None] = mapped_column(Float)
+    humidity_pct: Mapped[float | None] = mapped_column(Float)
+    wind_kmh: Mapped[float | None] = mapped_column(Float)  # wind speed 10 m above the ground
+    wind_from_deg: Mapped[float | None] = mapped_column(Float)  # where the wind comes from: 0 north, 90 east
+    wind_out_kmh: Mapped[float | None] = mapped_column(Float)  # the part blowing toward center field; below 0 = in
+    precip_mm: Mapped[float | None] = mapped_column(Float)  # rain forecast over the game's first hours
+    source: Mapped[str] = mapped_column(String(20))  # open-meteo, or dome for the neutral indoor values
+
+
+class OddsLine(HistoryBase):
+    """One past price: a game, a market, a side, a book and the moment (opening, 3 PM or closing).
+
+    Moneyline rows name the team the price backs (team_id), so a game whose home team
+    a source lists differently from us still reads right. Totals rows say over or under
+    and carry the line, like 8.5.
+    """
+
+    __tablename__ = "odds_history"
+    __table_args__ = (
+        UniqueConstraint("source", "event_id", "market", "outcome", "book", "kind"),
+        Index("ix_odds_history_game", "game_id", "market", "kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(20))  # free_2025 (Hugging Face) or odds_api
+    event_id: Mapped[str] = mapped_column(String(40))  # the source's own game ID
+    season: Mapped[int] = mapped_column(Integer, index=True)
+    us_date: Mapped[date] = mapped_column(Date)  # the game's date as the source gives it (US Eastern)
+    start_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # first pitch as the source gives it
+    home_team: Mapped[str] = mapped_column(String(40))  # the source's team names, to check links by eye
+    away_team: Mapped[str] = mapped_column(String(40))
+    game_id: Mapped[str | None] = mapped_column(String(12), ForeignKey("games.game_id"))  # our game, once linked
+    market: Mapped[str] = mapped_column(String(10))  # moneyline or total
+    outcome: Mapped[str] = mapped_column(String(5))  # moneyline: home or away as the source lists; total: over or under
+    team_id: Mapped[int | None] = mapped_column(Integer)  # moneyline: the MLB team this price backs
+    line: Mapped[float | None] = mapped_column(Float)  # total: the line, like 8.5
+    book: Mapped[str] = mapped_column(String(30))  # a bookmaker, like pinnacle, or consensus
+    price: Mapped[float | None] = mapped_column(Float)  # decimal odds; empty when the source gives only the line
+    fair: Mapped[bool] = mapped_column(Boolean)  # true when the book's margin is already taken out
+    kind: Mapped[str] = mapped_column(String(8))  # opening, 3pm or closing
+    taken_at_utc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # when the price was seen, if the source says
+    books: Mapped[int | None] = mapped_column(Integer)  # how many bookmakers went into a consensus price
+
+
 class Load(HistoryBase):
     """What the backfill has finished, so a stopped backfill carries on where it left off."""
 
@@ -385,10 +445,13 @@ def replace_season(session: Session, rows: GameRows) -> None:
 
     Run it inside one transaction (with session.begin():) so a stop halfway leaves the
     old season untouched. Loading the same season twice never adds duplicates. Links to
-    MLB's game IDs belong to the old rows, so that season's later backfill parts are
-    marked as not done.
+    MLB's game IDs belong to the old rows, so that season's later backfill parts (and
+    backfill-extra's weather and odds links) are marked as not done; the season's weather
+    rows go, and its odds rows stay but lose their link to a game until relinked.
     """
     season_games = select(Game.game_id).where(Game.season == rows.season)
+    session.execute(delete(Weather).where(Weather.game_id.in_(season_games)))
+    session.execute(update(OddsLine).where(OddsLine.game_id.in_(season_games)).values(game_id=None))
     for model in SEASON_TABLES[:-1]:
         session.execute(delete(model).where(model.game_id.in_(season_games)))
     session.execute(delete(Game).where(Game.season == rows.season))

@@ -130,3 +130,17 @@ def test_settings_build_a_fetcher_for_the_project(config):
     fetcher = Fetcher.from_config(config)
     assert fetcher.cache_dir == config.root / "data" / "raw"
     assert fetcher.pause_seconds >= 0.5 and fetcher.retries == 3
+
+
+def test_the_last_replys_headers_are_kept_with_lower_case_names(tmp_path):
+    web = FakeWeb(Reply(200, b"{}", {"X-Requests-Remaining": "480", "X-Requests-Used": "20"}))
+    fetcher = make_fetcher(tmp_path, web)
+    fetcher.get("https://example.org/odds")
+    assert fetcher.last_headers == {"x-requests-remaining": "480", "x-requests-used": "20"}
+
+
+def test_a_refusal_says_the_reason_the_site_gave(tmp_path):
+    web = FakeWeb(Reply(401, b'{"message": "API key is not valid.", "error_code": "INVALID_KEY"}'))
+    fetcher = make_fetcher(tmp_path, web)
+    with pytest.raises(FetchError, match=r"HTTP 401\): API key is not valid\.$"):
+        fetcher.get("https://example.org/odds")

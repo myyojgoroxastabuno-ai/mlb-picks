@@ -6,6 +6,10 @@
     python manage.py chat-id    list the chats that messaged the bot, to find my chat ID
     python manage.py backfill   fill data/mlb.db with every game from 2015 on (--from, --to, --redo)
     python manage.py game ID    show one stored game, like NYA202404010, to compare with mlb.com
+    python manage.py backfill-extra   add day-ahead weather and past odds (--redo, --paid-odds)
+    python manage.py odds-check       ask The Odds API which past games it lists (about 5 credits)
+    python manage.py health           check every data source; alerts on Telegram (--test-alert)
+    python manage.py build-features   build the model's inputs for every game (--from, --to, --date, --game)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -182,6 +186,133 @@ def cmd_game(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backfill_extra(args: argparse.Namespace) -> int:
+    from src.data.backfill_extra import run_extra
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    log = get_logger("backfill-extra")
+    if args.paid_odds:
+        log.info("With --paid-odds: The Odds API's past snapshots use the paid plan's credits "
+                 "(about 20 a day; the counter stops before odds_api.history_credit_limit).")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backfill-extra", for_date=args.date, redact=config.secrets.redact) as run:
+            result = run_extra(config, dbs, args.date or manila_today(), redo=args.redo, paid_odds=args.paid_odds)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("backfill-extra finished: %s. Report: %s", result.summary(), result.report_path)
+    return 0
+
+
+def cmd_odds_check(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.fetch import Fetcher
+    from src.data.odds_api import OddsApi, check_dates, coverage_check, render_check
+    from src.data.teams import TeamNames
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    settings = config.settings.odds_api
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "odds-check", redact=config.secrets.redact) as run, Session(dbs.history) as session:
+            api = OddsApi.from_config(config, Fetcher.from_config(config))
+            dates = check_dates(session, settings.history_seasons, settings.coverage_check_dates)
+            lines = coverage_check(api, session, TeamNames.load(config.root), dates)
+            text = render_check(lines, api.counter.describe())
+            run.message = f"{sum(x.matched for x in lines)} of {sum(x.ours for x in lines)} games listed"
+    finally:
+        dbs.dispose()
+    reports = config.path("reports")
+    reports.mkdir(parents=True, exist_ok=True)
+    path = reports / f"odds_check_{manila_today():%Y-%m-%d}.md"
+    path.write_text(text, encoding="utf-8")
+    print(text)
+    get_logger("odds-check").info("Saved in %s. Show it to Claude before buying the paid month.", path)
+    return 0
+
+
+def cmd_health(args: argparse.Namespace) -> int:
+    from src.bot.send import send_message
+    from src.data.health import default_checks, practice_alert, render, run_health
+    from src.db import job_run, open_databases
+    from src.timeutil import format_manila, now_utc, slate_date
+
+    config = load()
+    if args.test_alert:
+        send_message(config, practice_alert())
+        print("Sent a practice alert to your Telegram. Nothing is broken, and picks are unaffected.")
+        return 0
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "health", redact=config.secrets.redact) as run:
+            checks = default_checks(config, dbs.history, dbs.live_path, slate_date())
+            result = run_health(dbs.live, checks, send=lambda text: send_message(config, text))
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    print(render(result, f"{format_manila(now_utc())}, Manila"))
+    return 1 if result.failed else 0
+
+
+def cmd_build_features(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.show import find_game
+    from src.db import job_run, open_databases
+    from src.features.build import Names, build, build_day, day_table, game_detail, leakage_check
+    from src.features.timeline import load_history
+    from src.logs import get_logger
+
+    config = load()
+    log = get_logger("build-features")
+    dbs = open_databases(config)
+    try:
+        if args.game or args.date:
+            if args.game:
+                with Session(dbs.history) as session:
+                    found = find_game(session, args.game)
+                    day, game_id = found.us_date, found.game_id
+            else:
+                day, game_id = args.date, None
+            results, lookups = load_history(dbs.history)
+            rows = build_day(config, results, lookups, day)
+            names = Names.load(dbs.history)
+            if game_id is None:
+                print(day_table(day, rows, names))
+            else:
+                game, values = next((g, v) for g, v in rows if g.game_id == game_id)
+                print(game_detail(game, values, names, results, config.settings.features.recent_starts))
+            return 0
+        if args.check_leakage:
+            with job_run(dbs.live, "leakage-check", redact=config.secrets.redact) as run:
+                check = leakage_check(config, dbs.history, args.check_leakage)
+                run.message = check.summary()
+            print(f"Leakage check: {check.summary()}.")
+            for problem in check.problems:
+                print(f"  {problem}")
+            return 1 if check.problems else 0
+        history = config.settings.history
+        first = args.first if args.first is not None else history.first_season
+        last = args.last if args.last is not None else history.last_season
+        log.info("Building features for %s to %s: each game only sees games finished on earlier US dates.",
+                 first, last)
+        with job_run(dbs.live, "build-features", redact=config.secrets.redact) as run:
+            result = build(config, dbs.history, first, last)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("Features built: %s.", result.summary())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -211,6 +342,43 @@ def build_parser() -> argparse.ArgumentParser:
     game = commands.add_parser("game", help="show one stored game (score, starters, lineups) to compare with mlb.com")
     game.add_argument("game", help="our game ID, like NYA202404010, or MLB's game number, like 745444")
     game.set_defaults(func=cmd_game)
+    extra = commands.add_parser(
+        "backfill-extra", help="add day-ahead weather (2024 on) and past odds; carries on after a stop",
+        description="Add Open-Meteo's day-ahead weather for every game from 2024 and the free 2025 odds set, link "
+                    "the odds to our games and write a coverage report in reports/. Needs the backfill first.",
+    )
+    extra.add_argument("--redo", action="store_true", help="build every part again from the saved downloads")
+    extra.add_argument("--paid-odds", action="store_true",
+                       help="also download The Odds API's past snapshots (needs the paid month; uses credits)")
+    extra.add_argument("--date", type=date_arg, help="act as if today were this date (YYYY-MM-DD)")
+    extra.set_defaults(func=cmd_backfill_extra)
+    check = commands.add_parser(
+        "odds-check", help="ask The Odds API which past games it lists at 3 PM (about 5 credits)",
+        description="The free coverage check: one 1-credit call per date asks The Odds API which games it listed at "
+                    "07:00 UTC, and compares them with our games. Run it before buying the paid month.",
+    )
+    check.set_defaults(func=cmd_odds_check)
+    health = commands.add_parser(
+        "health", help="check every data source; a broken one alerts Telegram and turns its picks off",
+        description="Check that each data source answers, is fresh and looks normal. A broken source sends a plain "
+                    "Telegram alert and turns off the picks that need it until a later check finds it working.",
+    )
+    health.add_argument("--test-alert", action="store_true",
+                        help="send a practice alert to Telegram, to see that alerts reach your phone")
+    health.set_defaults(func=cmd_health)
+    features = commands.add_parser(
+        "build-features", help="build the model's inputs (features) for every stored game; --date shows one day",
+        description="Build one row of features per game, each made only from games finished on earlier US dates, "
+                    "with its labels, into the features table of data/mlb.db. Needs the backfill first.",
+    )
+    features.add_argument("--from", dest="first", type=season_arg, help="first season (default: settings)")
+    features.add_argument("--to", dest="last", type=season_arg, help="last season (default: settings)")
+    features.add_argument("--date", type=date_arg, help="show one day's games and features as a table (YYYY-MM-DD)")
+    features.add_argument("--game", help="show every feature of one game, like NYA202607040, with its starters' "
+                                         "last 5 starts")
+    features.add_argument("--check-leakage", type=int, metavar="N",
+                          help="rebuild N random stored games from only what was known at the time; all must match")
+    features.set_defaults(func=cmd_build_features)
     return parser
 
 

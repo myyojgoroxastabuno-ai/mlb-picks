@@ -2,6 +2,18 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-21 (late night), Claude (cloud session for Myyo)
+
+- Done: Phase 3 steps 1 to 8, one commit each: the date-by-date walk that keeps the future out, shrinkage with as-of league averages, six feature groups (starters, bullpens, team hitting by hand, team form with Elo, park and weather, context) and `python manage.py build-features` with `--date`, `--game` and `--check-leakage`. In the cloud: features for all 28,102 games in 19 seconds, and 12 random real games rebuilt exactly from only what was known then. 411 tests pass.
+- Next: Phase 4 (the model), in the same session and pull request. On the laptop: `python manage.py build-features` after the backfills, then the Phase 3 partner checks in the README.
+- Problems: our sources keep no pitch counts, so batters faced stands in for them (see `docs/decisions.md`).
+
+## 2026-12-21 (night), Claude (cloud session for Myyo)
+
+- Done: Phase 2 steps 1 to 5, one commit each, plus the README, decisions, data dictionary and partner checks. In the cloud, `backfill-extra` filled day-ahead weather for all 7,418 games of 2024–2026 and loaded and linked the free 2025 odds set (19,816 rows, all 2,477 games). As a sanity check, the 2025 market's closing home chance averaged 53.2% against 54.3% actual. The Odds API download is built and tested with fakes, not run: Myyo chose to paper-test before buying the paid month. 360 tests pass.
+- Next: Phase 3 (features), in the same session and pull request. On the laptop: `python manage.py backfill-extra`, `python manage.py health --test-alert` and the Phase 2 partner checks in the README.
+- Problems: Open-Meteo's archive has no rain chance, so we keep the rain amount instead. 75 games have over 10 mm of forecast rain (up to 113 mm); Phase 3 caps it. A warning that turned into a failure didn't stop picks; fixed and tested.
+
 ## 2026-12-21 (evening), Claude (cloud session for Myyo)
 
 - Done: Phase 1 steps 1 to 8, one commit each, then a real-data check in the cloud: the full backfill loaded all 28,102 games from 2015 to 2026 with every season OK, and MLB's box scores matched Retrosheet on 30 games apart from four known gaps. Fixed what it found (moved games' home team, Toronto's 2021 home parks, legit 7-inning games, pitchers who never batted, suspended games' dates and parks) and filled 14 parks in `data/static/parks.csv`. 281 tests pass. All on the same branch and pull request.
