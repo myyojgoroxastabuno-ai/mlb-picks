@@ -153,3 +153,26 @@ def test_with_no_odds_at_all_the_report_says_so(config: Config) -> None:
     bt = run_backtest(games, [2025], config.settings, "v")
     assert bt.runs == {} and bt.waiting == [2025]
     assert "nothing to replay" in render(bt, config.settings, "now", {})
+
+
+def test_the_baselines_leans_use_the_same_rule_as_the_models(config: Config) -> None:
+    from src.betting.backtest import lean_clvs
+
+    games = fake_games(n=2400, seasons=(2025,), close_drift=0.5)
+    games.baselines["elo_sp"] = games.market + 0.02  # a baseline that always likes the home side a little
+    bt = run_backtest(games, [2025], config.settings, "v", what_if=())
+    model_leans = [x.clv for x in bt.leans if x.clv is not None]
+    assert bt.lean_comparison["model"].count == len(model_leans)
+    assert bt.lean_comparison["model"].mean == pytest.approx(np.mean(model_leans))
+    elo = lean_clvs(games.baselines["elo_sp"], games.market, games.market_close, 0.01)
+    assert len(elo) == 2400 and bt.lean_comparison["elo_sp"].count == 2400
+    text = render(bt, config.settings, "now", {})
+    assert "| Elo with starters | 2,400 |" in text
+
+
+def test_numbers_never_show_a_minus_zero() -> None:
+    from src.betting.backtest_report import pct, points
+
+    assert pct(-0.00001, 2) == "+0.00%"
+    assert points(-0.000001) == "+0.00"
+    assert pct(float("nan")) == "\u2013"

@@ -135,10 +135,11 @@ late_games_allowed = 2         # yesterday's games still not final at 3 PM: more
 [blend]
 # The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)
 #                               + model_weight x logit(model chance)).
-# Phase 5 fits these on past seasons with odds; refit only between seasons.
-intercept = 0.0                 # the blend's starting point
-market_weight = 1.0             # weight on the market's no-vig chance at 3 PM
-model_weight = 0.0              # weight on the model; 0 until Phase 5 fits it, so the market alone decides
+# Fitted by python manage.py blend --save on every development season with odds (2025 until the
+# paid month; see reports/blend_<version>.md); refit only between seasons, never during the paper test.
+intercept = 0.0765              # the blend's starting point
+market_weight = 0.7036          # weight on the market's no-vig chance at 3 PM
+model_weight = 0.2295           # weight on the model (0 would leave the market alone deciding)
 min_games = 1000                # the blend is fitted only on at least 1,000 games with odds; with fewer it stays the market
 
 [paper_test]

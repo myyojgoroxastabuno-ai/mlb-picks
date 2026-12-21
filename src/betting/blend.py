@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import csv
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -142,14 +142,19 @@ class Games:
     home_price: np.ndarray  # the reference decimal price at 3 PM for each side; NaN where there is none
     away_price: np.ndarray
     first_pitch: np.ndarray  # datetime64[s] in UTC; NaT when not known
+    baselines: dict[str, np.ndarray] = field(default_factory=dict)  # name -> walk-forward chance, for comparison
 
     def take(self, mask: np.ndarray) -> Games:
         mask = np.asarray(mask, dtype=bool)
-        parts = {}
+        parts: dict[str, Any] = {}
         for f in fields(self):
             value = getattr(self, f.name)
-            parts[f.name] = [v for v, keep in zip(value, mask, strict=True) if keep] if isinstance(value, list) \
-                else value[mask]
+            if isinstance(value, list):
+                parts[f.name] = [v for v, keep in zip(value, mask, strict=True) if keep]
+            elif isinstance(value, dict):
+                parts[f.name] = {name: column[mask] for name, column in value.items()}
+            else:
+                parts[f.name] = value[mask]
         return Games(**parts)
 
     def with_odds(self) -> Games:
@@ -170,8 +175,12 @@ def empty_like(n: int, dtype: str = "float") -> np.ndarray:
     return np.full(n, np.nan) if dtype == "float" else np.full(n, np.datetime64("NaT", "s"), dtype="datetime64[s]")
 
 
+BASELINES = ("elo_sp", "pythagorean", "home")  # walk-forward baselines kept for comparing leans
+
+
 def read_walk_forward(path: Path, learner: str) -> Games:
-    """The walk-forward file of a saved model: its own (calibrated) chance for every game, without the market."""
+    """The walk-forward file of a saved model: its own (calibrated) chance for every game, without the market,
+    plus the baselines' chances where the file has them."""
     if not path.exists():
         raise BlendError(f"{path} is missing. Train a model first with python manage.py train.")
     with path.open(encoding="utf-8", newline="") as handle:
@@ -188,6 +197,8 @@ def read_walk_forward(path: Path, learner: str) -> Games:
         counted=np.array([r["counted"] == "1" for r in rows]),
         market=empty_like(n), market_close=empty_like(n), home_price=empty_like(n), away_price=empty_like(n),
         first_pitch=empty_like(n, "time"),
+        baselines={name: np.array([float(r[name]) if r[name] else np.nan for r in rows])
+                   for name in BASELINES if name in rows[0] and name != learner},
     )
 
 
@@ -204,7 +215,7 @@ def attach_odds(games: Games, market: dict[str, float], market_close: dict[str, 
     return Games(games.game_ids, games.seasons, games.dates, games.y, games.model, games.counted,
                  column(market), column(market_close),
                  column({g: p["home"] for g, p in prices.items() if "home" in p}),
-                 column({g: p["away"] for g, p in prices.items() if "away" in p}), pitch)
+                 column({g: p["away"] for g, p in prices.items() if "away" in p}), pitch, games.baselines)
 
 
 # ---------------------------------------------------------------- success criterion 3

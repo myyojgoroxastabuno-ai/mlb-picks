@@ -91,9 +91,15 @@ class GateResult:
         lines.append("")
         if self.verdict == PASS:
             lines.append("Every bar passed. You make the final call: real money only if you agree after reading this.")
-        else:
-            failed = ", ".join(f"({b.key})" for b in self.bars if not b.passed)
-            lines.append(f"NOT YET: {failed} did not pass. {RETHINK} You make the final call.")
+            return "\n".join(lines) + "\n"
+        failed = " and ".join(f"({b.key})" for b in self.bars if b.passed is False)
+        unmeasured = " and ".join(f"({b.key})" for b in self.bars if b.passed is None)
+        if failed:
+            lines.append(f"NOT YET: {failed} did not pass. {RETHINK}")
+        if unmeasured:
+            lines.append(f"NOT YET: {unmeasured} can't be measured on this data; only the paper test can pass "
+                         "the gate.")
+        lines.append("You make the final call.")
         return "\n".join(lines) + "\n"
 
 
@@ -122,7 +128,8 @@ def evaluate(data: GateData, settings: Any) -> GateResult:
     on_time = None if data.on_time_days is None else data.on_time_days / max(data.game_days, 1)
     closes = data.games_with_close / max(data.games, 1)
     parts = [
-        f"on time {DASH if on_time is None else f'{on_time:.0%}'} of {data.game_days} game days",
+        f"on-time runs can't be measured here ({data.game_days} game days)" if on_time is None else
+        f"on time on {on_time:.0%} of {data.game_days} game days",
         f"closing prices for {closes:.0%} of {data.games:,} games",
         "data incidents in the last 14 days: " + ("can't measure here" if data.incidents is None
                                                   else f"{data.incidents}"),

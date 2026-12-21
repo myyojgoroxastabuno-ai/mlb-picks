@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from datetime import date
 from html import escape
 
 import numpy as np
@@ -15,9 +16,17 @@ from src.model.report import AXIS, GRID, INK, INK_2, SERIES, SURFACE
 LUCK_BETS = 150  # the phase's example: what 150 bets can and can't show
 
 
+BASELINE_NAMES = {"model": "The model", "elo_sp": "Elo with starters", "pythagorean": "Pythagorean",
+                  "home": "Always the home team (its training home rate)"}
+IN_A_SENTENCE = {"elo_sp": "Elo with starters", "pythagorean": "the Pythagorean baseline",
+                 "home": "the always-home baseline"}
+
+
 def pct(value: float, digits: int = 1, sign: bool = True) -> str:
     if value is None or not math.isfinite(value):
         return DASH
+    if round(value, digits + 2) == 0:
+        value = 0.0  # never show -0.00%
     return f"{value:+.{digits}%}" if sign else f"{value:.{digits}%}"
 
 
@@ -29,7 +38,9 @@ def span(r: Range, digits: int = 1) -> str:
 
 def points(value: float) -> str:
     """A chance difference in percentage points: 0.0123 -> +1.23."""
-    return DASH if value is None or not math.isfinite(value) else f"{value * 100:+.2f}"
+    if value is None or not math.isfinite(value):
+        return DASH
+    return f"{0.0 if round(value * 100, 2) == 0 else value * 100:+.2f}"
 
 
 def php(value: float) -> str:
@@ -73,12 +84,15 @@ def bankroll_svg(run: SeasonRun) -> str:
         tick += step
     parts.append(f'<line x1="{left}" x2="{left + pw}" y1="{top + ph}" y2="{top + ph}" stroke="{AXIS}" '
                  'stroke-width="1"/>')
-    seen: set[int] = set()
+    starts: list[tuple[int, date]] = []
     for i, day in enumerate(run.days):
-        if day.month not in seen:
-            seen.add(day.month)
-            parts.append(f'<text x="{x(i):.1f}" y="{top + ph + 18}" font-size="12" fill="{INK_2}" '
-                         f'text-anchor="middle">{day:%b}</text>')
+        if not starts or (day.year, day.month) != (starts[-1][1].year, starts[-1][1].month):
+            starts.append((i, day))
+    for k, (i, day) in enumerate(starts):
+        if k + 1 < len(starts) and x(starts[k + 1][0]) - x(i) < 30:
+            continue  # a month with only a few game days (like March) would overlap the next month's name
+        parts.append(f'<text x="{x(i):.1f}" y="{top + ph + 18}" font-size="12" fill="{INK_2}" '
+                     f'text-anchor="middle">{day:%b}</text>')
     for level, name in ((run.start, f"Start: {run.start:,.0f}"), (stop, f"Stop 1: {stop:,.0f}")):
         parts.append(f'<line x1="{left}" x2="{left + pw}" y1="{y(level):.1f}" y2="{y(level):.1f}" stroke="{INK_2}" '
                      'stroke-width="1.5" stroke-dasharray="6 4"/>')
@@ -124,12 +138,14 @@ def _luck(bt: Backtest) -> list[str]:
     return [
         "## The luck check", "",
         f"A single bet's result swings a lot: it wins about {sd_units:.2f} units more or less than average ({basis}). "
-        f"Over {LUCK_BETS} bets those swings still leave ROI's likely range about {roi_half:.0%} wide on each side, "
+        f"Over {LUCK_BETS} bets those swings still leave ROI's likely range about {roi_half * 100:.0f} points either "
+        "side, "
         f"so \"ROI +4%\" from {LUCK_BETS} bets really means \"somewhere between {0.04 - roi_half:+.0%} and "
         f"{0.04 + roi_half:+.0%}\". A real 3% edge and no edge at all look the same. To tell a 3% edge from zero by "
         f"profit alone takes about {roi_bets:,.0f} bets, years of our pick rate.", "",
         f"CLV moves far less from bet to bet: about {sd_clv:.1%} (measured on every game's closing price this "
-        f"backtest). Over {LUCK_BETS} bets its likely range is about {clv_half:.2%} wide on each side, and about "
+        f"backtest). Over {LUCK_BETS} bets its likely range is about {clv_half * 100:.2f} points either side, and "
+        "about "
         f"{clv_bets:,.0f} bets tell an average CLV of +1% from zero. That's why the go-live gate judges CLV, not "
         "profit: beating the closing price is what a real edge looks like, and it shows long before profit can.", "",
     ]
@@ -159,6 +175,26 @@ def _lean_rows(bt: Backtest) -> list[str]:
         rows.append(f"| {season} | {len(run.leans):,} | {points(r.mean)} | {points(r.low)} to {points(r.high)} | "
                     f"{(clvs > 0).mean():.0%} |")
     return rows
+
+
+def _lean_comparison(bt: Backtest) -> list[str]:
+    """The same lean rule on the simpler baselines' walk-forward chances: an early price can be easy to beat."""
+    others = {k: v for k, v in bt.lean_comparison.items() if k != "model"}
+    if not others:
+        return []
+    rows = ["For comparison, the same rule on the simpler baselines' walk-forward chances, over the same games:", "",
+            "| Whose leans | Leans | Average CLV (points) | 95% range |", "|---|---|---|---|"]
+    for name, r in bt.lean_comparison.items():
+        cells = f"{points(r.mean)} | {points(r.low)} to {points(r.high)}" if r.count else f"{DASH} | {DASH}"
+        rows.append(f"| {BASELINE_NAMES.get(name, name)} | {r.count:,} | {cells} |")
+    model = bt.lean_comparison.get("model")
+    best = max(others.items(), key=lambda kv: kv[1].mean if kv[1].count else -math.inf)
+    if model is not None and model.count and best[1].count and best[1].mean > 0:
+        rows += ["", f"Even the leans of {IN_A_SENTENCE.get(best[0], best[0])} gained {points(best[1].mean)} points: "
+                 "an early price (here the opening line) is easier to beat than a later one, so the model's own "
+                 f"{points(model.mean)} counts only as far as it beats the baselines. The paper test's 3 PM prices "
+                 "are the real test."]
+    return [*rows, ""]
 
 
 def _edge_rows(singles: Sequence[Bet], level: float) -> list[str]:
@@ -199,8 +235,10 @@ def _plain_words(bt: Backtest) -> list[str]:
                     f"{php(s.profit)} PHP ({s.units:+.1f} units of {run.singles[0].stake} PHP), an ROI of "
                     f"{pct(s.roi.mean)}, likely between {pct(s.roi.low)} and {pct(s.roi.high)}.")
             if s.clv.count:
-                text += (f" Its picks beat the closing price by {pct(s.clv.mean, 2)} on average (likely between "
-                         f"{pct(s.clv.low, 2)} and {pct(s.clv.high, 2)}).")
+                beat = ("beat the closing price on average" if s.clv.mean > 0 else
+                        "didn't beat the closing price on average")
+                text += (f" Its picks {beat}: their CLV was {pct(s.clv.mean, 2)}, likely between "
+                         f"{pct(s.clv.low, 2)} and {pct(s.clv.high, 2)}.")
         else:
             text = (f"In {season} the system would have made **no strong picks**: no side reached a 3% edge at the "
                     "price we could get. \"No picks today\" is a good result, and a season of them means the blend "
@@ -254,7 +292,7 @@ def render(bt: Backtest, settings: object, when: str, charts: dict[int, str]) ->
               f"Every game where the model's own chance beat the market's 3 PM no-vig chance by "
               f"{money.lean_min_gap * 100:.0f} point or more. CLV: the side's closing no-vig chance minus its 3 PM "
               "one, in percentage points. Go-live bar (a) needs the average above zero with its whole 95% range above "
-              "zero.", "", *_lean_rows(bt), ""]
+              "zero.", "", *_lean_rows(bt), "", *_lean_comparison(bt)]
     every = summarize(bt.singles, bt.level)
     homes = [b for r in bt.runs.values() for b in r.baselines.get("home", [])]
     favorites = [b for r in bt.runs.values() for b in r.baselines.get("favorite", [])]

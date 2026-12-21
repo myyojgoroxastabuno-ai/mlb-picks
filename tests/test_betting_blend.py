@@ -143,6 +143,8 @@ def test_the_walk_forward_file_gives_the_models_chances(tmp_path: Path) -> None:
     assert games.y.tolist() == [1.0, 0.0]
     assert games.counted.tolist() == [True, False]
     assert np.isnan(games.market).all()  # the market comes fresh from the odds table
+    assert games.baselines["home"].tolist() == [0.54, 0.54]  # baselines ride along for comparison
+    assert "lightgbm" not in games.baselines
     with pytest.raises(BlendError, match="no lightgbm_raw column"):
         read_walk_forward(path, "lightgbm_raw")
     with pytest.raises(BlendError, match="missing"):
@@ -183,9 +185,10 @@ def test_saving_the_weights_changes_only_the_three_numbers(tmp_path: Path) -> No
     for old, new in changed:
         assert old.split("#")[1] == new.split("#")[1]  # each comment kept as it was
         assert old.index("#") == new.index("#")  # and still lined up
-    # saving again with the market-only weights gives the original file back
-    save_weights(path, BlendWeights(0.0, 1.0, 0.0))
-    assert tomllib.loads(path.read_text(encoding="utf-8"))["blend"] == tomllib.loads(original)["blend"]
+    # saving the original numbers again gives the original file back, comments and all
+    blend = tomllib.loads(original)["blend"]
+    save_weights(path, BlendWeights(blend["intercept"], blend["market_weight"], blend["model_weight"]))
+    assert path.read_text(encoding="utf-8") == original
 
 
 def test_saving_needs_a_blend_section(tmp_path: Path) -> None:

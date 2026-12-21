@@ -298,6 +298,14 @@ def favored_side_calibration(games: Games) -> Calibration:
     return Calibration(n, float(chance.mean()) if n else float("nan"), float(won.mean()) if n else float("nan"))
 
 
+def lean_clvs(chance: np.ndarray, market: np.ndarray, close: np.ndarray, min_gap: float) -> np.ndarray:
+    """The CLV of every lean a set of home-team chances would make: the same rule as find_leans, on arrays."""
+    ok = ~np.isnan(chance) & ~np.isnan(market) & ~np.isnan(close)
+    home = ok & (chance - market >= min_gap - 1e-9)
+    away = ok & ((1 - chance) - (1 - market) >= min_gap - 1e-9)
+    return np.concatenate([(close - market)[home], (market - close)[away]])
+
+
 @dataclass
 class Backtest:
     """Every replayed season, plus what-if replays at worse prices."""
@@ -308,6 +316,7 @@ class Backtest:
     worse: dict[float, dict[int, SeasonRun]]  # worse_by -> season -> replay, for "if prices were worse"
     calibration: Calibration
     level: float
+    lean_comparison: dict[str, Range] = field(default_factory=dict)  # "model" and each baseline -> lean CLV
 
     @property
     def singles(self) -> list[Bet]:
@@ -332,5 +341,7 @@ def run_backtest(games: Games, seasons: Sequence[int], settings: Any, version: s
     worse = {w: {s: replay_season(games, s, settings, w) for s in replayable} for w in what_if
              if w != settings.money.reference_odds_worse_by}
     counted = games.take(np.isin(games.seasons, replayable) & games.counted)
-    return Backtest(version, runs, waiting, worse, favored_side_calibration(counted),
-                    settings.success.confidence_level)
+    level, gap = settings.success.confidence_level, settings.money.lean_min_gap
+    comparison = {name: bootstrap_mean(lean_clvs(chance, counted.market, counted.market_close, gap), level)
+                  for name, chance in {"model": counted.model, **counted.baselines}.items()}
+    return Backtest(version, runs, waiting, worse, favored_side_calibration(counted), level, comparison)

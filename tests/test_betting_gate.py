@@ -67,4 +67,10 @@ def test_a_backtest_can_only_rehearse(config: Config) -> None:
     result = evaluate(passing(book_clvs=None, on_time_days=None, incidents=None), config.settings)
     assert result.verdict == NOT_YET
     assert [b.mark for b in result.bars] == ["pass", "can't measure here", "pass", "can't measure here"]
-    assert "a backtest has no prices typed in from my book" in result.render()
+    text = result.render()
+    assert "a backtest has no prices typed in from my book" in text
+    assert "NOT YET: (b) and (d) can't be measured on this data; only the paper test can pass the gate." in text
+    assert "did not pass" not in text  # nothing measured failed
+    both = evaluate(passing(book_clvs=None, incidents=None, on_time_days=None,
+                            calibration=Calibration(720, 0.62, 0.55)), config.settings).render()
+    assert "NOT YET: (c) did not pass." in both and "(b) and (d) can't be measured" in both
