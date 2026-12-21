@@ -64,7 +64,7 @@ def save_walk_forward(path: Path, wf: WalkForward) -> None:
     """Every walk-forward chance, one row per game: Phase 5's blend and backtest read these."""
     names = list(wf.runs[0].chances)
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
+        writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(["game_id", "season", "us_date", "counted", "home_win", *names, "lightgbm_raw",
                          "logistic_raw"])
         for run in wf.runs:

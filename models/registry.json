@@ -1,0 +1,83 @@
+{
+  "models": [
+    {
+      "version": "ml-20261221-1",
+      "market": "moneyline",
+      "learner": "logistic",
+      "status": "candidate",
+      "created_utc": "2026-12-21T14:53:10+00:00",
+      "feature_version": "461935f3d470",
+      "inputs": [
+        "elo",
+        "sp_game_score",
+        "sp_k_rate_season",
+        "sp_bb_rate_season",
+        "sp_hr_rate_season",
+        "bp_fip_30d",
+        "bp_bf_3d",
+        "off_woba_vs_hand_60d",
+        "run_diff_l30",
+        "pythag"
+      ],
+      "trained_seasons": [
+        2016,
+        2025
+      ],
+      "trained_through": "2025-11-01",
+      "tuned_on": 2025,
+      "calibrated_on": 2025,
+      "setting": {
+        "penalty": 1000.0
+      },
+      "calibration": "Sigmoid calibration fitted on 2,477 games: it keeps the spread of chances as it was, and moves a raw 50% to 51.5%.",
+      "walk_forward": {
+        "winner": "logistic",
+        "pooled_log_loss": {
+          "lightgbm": 0.67542,
+          "logistic": 0.67478,
+          "home": 0.69128,
+          "pythagorean": 0.67777,
+          "elo_sp": 0.67548,
+          "market": 0.67731,
+          "market_close": 0.67624
+        },
+        "criterion_2": {
+          "passed": false,
+          "gain": 0.00071,
+          "low": -0.00042,
+          "high": 0.00184,
+          "games": 14822,
+          "seasons_won": 4,
+          "seasons": 6,
+          "needed": 4
+        },
+        "seasons": [
+          2019,
+          2020,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ],
+        "counted": [
+          2019,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ]
+      },
+      "report": "reports/model_report_ml-20261221-1.md",
+      "final_exam": null,
+      "events": [
+        {
+          "at": "2026-12-21T14:53:10+00:00",
+          "event": "trained",
+          "note": "logistic, trained on 2016-2025"
+        }
+      ]
+    }
+  ]
+}

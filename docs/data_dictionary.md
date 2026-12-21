@@ -62,6 +62,25 @@ Key: `id`. A source has at most one open row (empty `closed_at`) at a time.
 | `closed_at` | date and time, UTC, may be empty | When a check found it working again. Empty while it's still broken. | `2027-04-03 08:00:04` |
 | `detail` | text | What broke, in plain words, as the alert said it. | `it didn't answer: HTTP 503` |
 
+### predictions (live.db, Phase 4)
+
+One row is: one model's chance for one game, as it was made.
+Filled by: `src/model/predict.py` (`log_predictions`), from Phase 6's daily job at 3 PM Manila.
+Key: `id`. One row per game, market, model version and kind; a repeat run keeps the first record.
+After the paper test, a challenger model must beat these logged 3 PM chances on the latest 1,000 finished games before `python manage.py promote` accepts it.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `1204` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `model_version` | text | The saved model that made it, as in `models/registry.json`. | `ml-20261221-1` |
+| `home_chance` | decimal | The home team's chance to win, after calibration. | `0.5612` |
+| `kind` | text | `3pm` for the daily run, `replay` for a `--date` rerun. | `3pm` |
+| `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:12` |
+| `reasons` | text (JSON), may be empty | The 2 or 3 reasons for each side: `{"home": [...], "away": [...]}`. | `{"home": ["Elo gives the home team a 57% chance", ...]}` |
+
 ## mlb.db
 
 Filled by `python manage.py backfill` (Phase 1) from Retrosheet, the MLB Stats API and the Chadwick register; the code for every table is in `src/data/tables.py`. MLB's box scores fill the same tables for this season's games, so nothing later needs to know where a game came from.

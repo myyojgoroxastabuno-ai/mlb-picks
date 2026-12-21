@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-21 (11:30 PM), Claude (cloud session for Myyo)
+
+- Done: Phase 4 steps 1 to 6 (moneyline): the locked dataset, metrics with a paired bootstrap, sigmoid calibration, the baselines and the logistic regression, walk-forward training with every range checked in code, reasons from SHAP values, saved models with `promote` and `rollback`, `predict --date`, and the model report with reliability charts. Ran on the real history in the cloud: the logistic regression won (0.6748 against LightGBM's 0.6754) and is saved as candidate `ml-20261221-1`; success criterion 2 is not met (gain over Elo with starters +0.0007, range -0.0004 to +0.0018). 491 tests pass.
+- Next: Myyo reads `reports/model_report_ml-20261221-1.md` and asks about anything unclear; the Phase 4 partner checks in the README; Phase 5 (blend, rules, backtest, gate and the one-time 2026 exam) when Myyo says. Myyo asked to stop after Phase 4.
+- Problems: PR #2 was merged while Phase 4 was half done, so the branch was replayed onto `main` and the rest is on PR #3. Calibration slightly hurt on real data (5 of 7 seasons); kept as designed, noted in `docs/decisions.md`.
+
 ## 2026-12-21 (late night), Claude (cloud session for Myyo)
 
 - Done: Phase 3 steps 1 to 8, one commit each: the date-by-date walk that keeps the future out, shrinkage with as-of league averages, six feature groups (starters, bullpens, team hitting by hand, team form with Elo, park and weather, context) and `python manage.py build-features` with `--date`, `--game` and `--check-leakage`. In the cloud: features for all 28,102 games in 19 seconds, and 12 random real games rebuilt exactly from only what was known then. 411 tests pass.

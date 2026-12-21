@@ -14,8 +14,17 @@ from html import escape
 
 import numpy as np
 
-from src.model.metrics import WORDS, brier, calibration_error, log_loss, log_losses, paired_bootstrap, reliability
-from src.model.train import Candidate, WalkForward, label
+from src.model.baselines import INPUTS
+from src.model.metrics import (
+    WORDS,
+    brier,
+    calibration_error,
+    log_loss,
+    log_losses,
+    paired_bootstrap,
+    reliability,
+)
+from src.model.train import GBM, Candidate, WalkForward, label
 
 BASELINES = ("home", "pythagorean", "elo_sp", "logistic", "lightgbm")
 MONTHS = {3: "April", 4: "April", 5: "May", 6: "June", 7: "July", 8: "August", 9: "September", 10: "October",
@@ -81,8 +90,8 @@ def _gain_cell(y: np.ndarray, model: np.ndarray, base: np.ndarray, level: float,
 # ---------------------------------------------------------------- the chart
 
 
-def reliability_svg(title: str, series: Sequence[tuple[str, np.ndarray, np.ndarray]], low: float = 0.25,
-                    high: float = 0.75, bins: int = 20, min_games: int = 50) -> str:
+def reliability_svg(title: str, series: Sequence[tuple[str, np.ndarray, np.ndarray]], low: float = 0.2,
+                    high: float = 0.8, bins: int = 20, min_games: int = 50) -> str:
     """A static reliability chart: each group of similar chances at (average chance, how often it happened).
 
     series: (name, outcomes, chances) for up to 2 models. The dashed diagonal is a perfectly honest model.
@@ -121,14 +130,12 @@ def reliability_svg(title: str, series: Sequence[tuple[str, np.ndarray, np.ndarr
                  f'stroke-width="1"/>')
     parts.append(f'<line x1="{left}" x2="{left}" y1="{top}" y2="{top + ph}" stroke="{AXIS}" stroke-width="1"/>')
     parts.append(f'<text x="{left + pw / 2}" y="{height - 18}" font-size="12" fill="{INK_2}" '
-                 f'text-anchor="middle">Chance the model gave the home team</text>')
+                 f'text-anchor="middle">Chance given to the home team</text>')
     parts.append(f'<text x="18" y="{top + ph / 2}" font-size="12" fill="{INK_2}" text-anchor="middle" '
                  f'transform="rotate(-90 18 {top + ph / 2})">How often the home team won</text>')
     # the reference line: a perfectly honest model
     parts.append(f'<line x1="{x(low):.1f}" y1="{y(low):.1f}" x2="{x(high):.1f}" y2="{y(high):.1f}" '
                  f'stroke="{INK_2}" stroke-width="1.5" stroke-dasharray="6 4"/>')
-    parts.append(f'<text x="{x(high) - 6:.1f}" y="{y(high) + 16:.1f}" font-size="12" fill="{INK_2}" '
-                 f'text-anchor="end">Perfectly honest</text>')
     # the legend, one row above the plot
     lx = left
     for (name, _, _), color in zip(series, SERIES, strict=False):
@@ -137,6 +144,10 @@ def reliability_svg(title: str, series: Sequence[tuple[str, np.ndarray, np.ndarr
         parts.append(f'<circle cx="{lx + 11}" cy="50" r="4" fill="{color}" stroke="{SURFACE}" stroke-width="2"/>')
         parts.append(f'<text x="{lx + 30}" y="54" font-size="12" fill="{INK}">{escape(name)}</text>')
         lx += 40 + 7 * len(name)
+    # the diagonal's name goes in the legend row: on the plot it would sit on top of the points
+    parts.append(f'<line x1="{lx}" x2="{lx + 22}" y1="50" y2="50" stroke="{INK_2}" stroke-width="1.5" '
+                 f'stroke-dasharray="6 4"/>')
+    parts.append(f'<text x="{lx + 30}" y="54" font-size="12" fill="{INK}">Perfectly honest</text>')
     for (_, outcomes, chances), color in zip(series, SERIES, strict=False):
         has = ~np.isnan(chances)
         groups = [g for g in reliability(outcomes[has], chances[has], bins) if g[2] >= min_games
@@ -186,7 +197,7 @@ def render(version: str, wf: WalkForward, candidate: Candidate, settings: object
              if winner == "lightgbm" else
              "LightGBM didn't beat the logistic regression, so the logistic regression is the model (the Brief).")
     lines += [keep, ""]
-    verdict = "**met**" if c2.passed else "**not met**"
+    verdict = "met" if c2.passed else "not met"
     lines += [
         f"**Success criterion 2 (moneyline) is {verdict} on the development seasons.** It needs a lower log loss "
         f"than Elo with a starting-pitcher adjustment over all counted games, with the 95% range above zero, and in "
@@ -328,6 +339,14 @@ def render(version: str, wf: WalkForward, candidate: Candidate, settings: object
                      f"{brier(y, cal):.4f}", r.tuned[winner].calibrator.describe()])
     lines += table(["Season", "Log loss before", "Log loss after", "Brier before", "Brier after", "The correction"],
                    rows)
+    worse = sum(log_loss(r.test.home_win, r.chances[winner]) > log_loss(r.test.home_win, r.raw[winner])
+                for r in wf.runs)
+    before = log_loss(p.y, np.concatenate([r.raw[winner] for r in wf.counted]))
+    lines += ["", f"Over the counted seasons the log loss is {ll(before)} before the correction and "
+              f"{ll(wf.pooled[winner])} after. The correction made it worse in {worse} of {len(wf.runs)} seasons."
+              + (" The model was already close to honest, so the correction, fitted on one season, mostly carried "
+                 "that season's noise (like its home-field level) into the next. It stays as designed: changing it "
+                 "now would mean choosing on these test results." if worse > len(wf.runs) / 2 else "")]
     lines += ["", "Reliability numbers behind the chart (counted seasons, groups of 5 points):", ""]
     rows = []
     for low, high, n, mean_p, actual in reliability(p.y, p.chances[winner], 20):
@@ -359,18 +378,21 @@ def render(version: str, wf: WalkForward, candidate: Candidate, settings: object
     lines += ["## The candidate model for live picks", "",
               f"- {label(candidate.learner)}, trained on {min(w.train)} to {max(w.train)}, tuned and calibrated on "
               f"{w.tune}, older seasons weighted {s.model.season_decay} per season back.",
-              f"- {candidate.model.describe()}",
+              f"- {candidate.model.describe() if isinstance(candidate.model, GBM) else 'Weights below.'}",
               f"- {candidate.calibrator.describe()}",
               "- Status: candidate. It becomes live with `python manage.py promote <version>` before the paper test, "
               "and stays frozen for the whole paper test.", ""]
-    importance = getattr(candidate.model, "importance", None)
-    if importance is not None:
+    model = candidate.model
+    if isinstance(model, GBM):
         lines += ["What it leans on most (share of the total improvement its trees made):", ""]
-        lines += table(["Input", "Share"], [[name, pct(share)] for name, share in importance(15)])
-        lines.append("")
+        lines += table(["Input", "Share"], [[name, pct(share)] for name, share in model.importance(15)])
     else:
-        lines += ["Its weights (on inputs scaled to the same spread):", ""]
-        lines += [f"- {candidate.model.describe()}", ""]
+        lines += ["Its weights, on inputs scaled to the same spread (so they compare): a positive weight means a "
+                  "bigger home-minus-away number raises the home team's chance.", ""]
+        order = np.argsort(-np.abs(model.coef))
+        lines += table(["Input", "Weight"], [[INPUTS[model.inputs[i]].words, f"{model.coef[i]:+.3f}"]
+                                             for i in order])
+    lines.append("")
     lines += ["## Honest notes", "",
               "- Criterion 2's last part (not worse than Elo + starters on 2026) waits for the final exam, which runs "
               "once and is reported as it is.",
