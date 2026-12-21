@@ -223,6 +223,7 @@ def check_settings(settings: Settings) -> None:
     for name in (
         "bankroll.starting_php", "paths.live_db_max_mb", "money.max_picks_per_day", "money.max_picks_per_game",
         "money.price_checks_per_day", "money.stops.max_losing_streak", "money.parlay.max_per_day",
+        "money.parlay.min_legs",
         "paper_test.weeks", "success.replay_days", "success.min_seasons_won", "success.totals_min_seasons_won",
         "success.min_logged_prices", "success.incident_free_days", "success.live_clv_window_bets",
         "odds_api.monthly_credit_budget",
@@ -238,6 +239,10 @@ def check_settings(settings: Settings) -> None:
             problems.append("money.kelly_min_stake_share is bigger than money.kelly_max_stake_share")
         if money.fixed_stake_share > money.max_daily_stake_share:
             problems.append("money.fixed_stake_share is bigger than the daily cap money.max_daily_stake_share")
+        if money.parlay.min_legs < 2:
+            problems.append("money.parlay.min_legs should be at least 2: a parlay joins two or more picks")
+        if money.parlay.stake_share > money.max_daily_stake_share:
+            problems.append("money.parlay.stake_share is bigger than the daily cap money.max_daily_stake_share")
         seasons = settings.success.dev_seasons
         if not seasons or not all(isinstance(s, int) for s in seasons):
             problems.append("success.dev_seasons should be a list of years, like [2019, 2021]")

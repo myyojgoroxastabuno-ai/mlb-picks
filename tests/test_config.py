@@ -32,7 +32,8 @@ def test_real_settings_file_loads_with_every_money_rule(config):
     assert money.stops.max_losing_streak == 5
     assert money.kelly_fraction == 0.25
     assert (money.kelly_min_stake_share, money.kelly_max_stake_share) == (0.01, 0.03)
-    assert money.parlay.enabled is False
+    assert money.parlay.enabled is True  # the parlay is part of version 1
+    assert (money.parlay.max_per_day, money.parlay.min_legs, money.parlay.stake_share) == (1, 2, 0.01)
     assert config.settings.paper_test.weeks == 8
     assert config.settings.project.mode == "paper"
 
@@ -78,11 +79,11 @@ def test_environment_variable_overrides_a_setting(project):
 
 def test_environment_overrides_keep_types_for_bools_lists_and_nested_sections(project):
     settings = load_settings(project, environ={
-        "PS5_MONEY_PARLAY_ENABLED": "yes",
+        "PS5_MONEY_PARLAY_ENABLED": "no",
         "PS5_MONEY_STOPS_MAX_DRAWDOWN": "0.2",
         "PS5_SUCCESS_DEV_SEASONS": "[2021, 2022, 2023, 2024]",
     })
-    assert settings.money.parlay.enabled is True
+    assert settings.money.parlay.enabled is False
     assert settings.money.stops.max_drawdown == 0.2
     assert settings.success.dev_seasons == [2021, 2022, 2023, 2024]
 
@@ -116,6 +117,8 @@ def test_misspelled_environment_variable_is_reported(config):
         ("PS5_SUCCESS_PICKS_DEADLINE_MANILA", "3:30 PM", "picks_deadline_manila"),
         ("PS5_TIME_DISPLAY_TIMEZONE", "Manila", "time.display_timezone"),
         ("PS5_SUCCESS_MIN_SEASONS_WON", "7", "more than the number of success.dev_seasons"),
+        ("PS5_MONEY_PARLAY_MIN_LEGS", "1", "money.parlay.min_legs should be at least 2"),
+        ("PS5_MONEY_PARLAY_STAKE_SHARE", "0.1", "money.parlay.stake_share is bigger than the daily cap"),
     ],
 )
 def test_settings_that_break_the_money_rules_are_refused(project, variable, value, complaint):

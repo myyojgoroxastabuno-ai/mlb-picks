@@ -15,7 +15,6 @@
 **Where I bet**
 
 - Only PAGCOR-licensed Philippine sportsbooks: ArenaPlus first; Betano and OKBet also offer MLB.
-- In Week 0, I ask ArenaPlus in writing whether college students may bet on sports. Without a clear yes, PS5 stays a paper-only project.
 - Reference odds come from The Odds API; I type in my book’s price myself with `/odds`. Never scrape betting sites.
 
 **Money rules (enforce them in code; every number is a setting)**
@@ -27,7 +26,7 @@
 - Price checks: each day, the 3 leans with the biggest edges that aren’t strong picks yet go to me with the lowest odds worth taking. If my book’s price clears it, my `/odds` reply makes the lean a strong pick.
 - Shadow leans: for every game and market, log the side where the model’s chance is at least 1 point above the market’s no-vig chance, with its 3 PM and closing no-vig chances. They are never sent as picks; they feed the go-live gate.
 - Stakes: fixed while testing (1% of the starting bankroll). After the gate passes, quarter Kelly (version 2), kept between 1% and 3% of the current bankroll and growing only if the stats support it.
-- Two bets on one game only if each is strong on its own. Parlays wait for version 2: then at most one a day (about 1%), from strong picks only, never with two legs from the same game, tracked separately.
+- Two bets on one game only if each is strong on its own. At most one parlay a day (about 1%), only from strong picks, never with two legs from the same game, tracked separately.
 - Pause all picks if the bankroll falls 25% below its starting amount. After 5 losses in a row, pause until I finish a self-review.
 - Warn me if I bet more, or more often, than suggested, or raise stakes right after a loss.
 

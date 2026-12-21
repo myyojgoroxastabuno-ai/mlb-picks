@@ -1,6 +1,6 @@
 **PHASE 10: MORE DATA, BET TYPES AND PLAYER PROPS**
 
-**Goal:** Add the version 2 pieces one at a time, each as a challenger that must pass the Brief’s success criteria before it changes a pick: richer data, more bet types and player props, then Kelly staking and the parlay once the go-live gate has passed.
+**Goal:** Add the version 2 pieces one at a time, each as a challenger that must pass the Brief’s success criteria before it changes a pick: richer data, more bet types and player props, then Kelly staking once the go-live gate has passed.
 
 **Inputs:** the version 1 system and its logged predictions. pybaseball for Statcast only: its last release was September 2023 and its FanGraphs functions are blocked, so wrap it to allow switching to Baseball Savant’s own CSV download. MLB Stats API lineups and transactions (injured-list moves). Odds for new markets and props from The Odds API, fetched per game so they cost more credits, or prices I enter myself.
 
@@ -27,11 +27,10 @@
 
 1. Shadow first: a challenger that passes its tests on past seasons runs next to the live model, logging its own 3 PM predictions and leans and sending nothing. It can replace the live model only after the paper test, and only if, over at least 8 weeks of shadow games, its log loss beats the live model’s and its leans pass bar (a) of the go-live gate.
 2. Kelly mode in `stakes.py`, only after the gate passes: quarter Kelly on the blended chance and my book’s price, kept between 1% and 3% of the current bankroll.
-3. The parlay, if I want it: at most one a day (about 1%), from strong picks only, never with two legs from the same game, tracked separately.
 
-**Outputs:** a report in `reports/` for each challenger against the live model; new bet types and props as shadow leans first, then as picks with their reasons in Telegram and on the dashboard; Kelly stakes and the parlay after the gate.
+**Outputs:** a report in `reports/` for each challenger against the live model; new bet types and props as shadow leans first, then as picks with their reasons in Telegram and on the dashboard; Kelly stakes after the gate.
 
-**Tests:** the leakage test on every new feature; a projected lineup is flagged and never treated as posted; 25 batters faced at a 28% strikeout rate gives about 7 expected strikeouts; a scratched player makes the pick void; the odds budget still holds with new markets and props on; a challenger can’t replace the live model during the paper test; Kelly stakes stay between 1% and 3%; a parlay never has two legs from one game.
+**Tests:** the leakage test on every new feature; a projected lineup is flagged and never treated as posted; 25 batters faced at a 28% strikeout rate gives about 7 expected strikeouts; a scratched player makes the pick void; the odds budget still holds with new markets and props on; a challenger can’t replace the live model during the paper test; Kelly stakes stay between 1% and 3%.
 
 **Done when**
 

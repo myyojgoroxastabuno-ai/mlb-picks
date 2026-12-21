@@ -31,6 +31,7 @@ The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticke
 - All 11 build steps are done and pushed, and 124 tests pass. Claude built them in a cloud session on the branch `claude/project-thread-copzuw`, which comes into `main` as a pull request. After it's merged, run `git pull` on the laptop and work through Done when above, starting with the README's beginner guide.
 - Not checked yet, because the cloud session can't reach Telegram or run the shortcuts: the doctor's Telegram line, `hello` arriving on the phone, and `/phase` and `/wrap-up`.
 - Phase 0 isn't marked finished until Myyo confirms every Done when line.
+- The master prompt changed on Dec 21 (parlays are in version 1; no ArenaPlus email). `docs/master-prompt.md`, `AGENTS.md`, the phase files and `[money.parlay]` in the settings now match it.
 
 ## Finished phases
 

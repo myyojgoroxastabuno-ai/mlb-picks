@@ -46,9 +46,10 @@ max_drawdown = 0.25             # pause all picks if the bankroll falls 25% belo
 max_losing_streak = 5           # after 5 losses in a row, pause until I finish a self-review
 
 [money.parlay]
-enabled = false                 # parlays wait for version 2
-max_per_day = 1                 # version 2: at most one parlay a day, from strong picks only
-stake_share = 0.01              # version 2: about 1% of the bankroll, tracked separately
+enabled = true                  # the daily parlay is part of version 1, tracked separately from single picks
+max_per_day = 1                 # at most one parlay a day, built only from strong picks
+min_legs = 2                    # only on days with 2 or more strong picks from different games; never 2 legs from one game
+stake_share = 0.01              # about 1% of the bankroll, counted inside the 6% daily cap
 
 [odds_api]
 monthly_credit_budget = 400     # Phase 6: stay under 400 of the free plan's 500 credits a month

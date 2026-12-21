@@ -13,7 +13,6 @@ This doc builds Project PS5, your MLB picks system, with Claude Code, one phase 
 3. Download the repo with `git clone https://github.com/myyojgoroxastabuno-ai/mlb-picks` and sign in to GitHub when asked. On github.com, add your partner under the repo’s Settings → Collaborators.
 4. Export this doc as Markdown (⋯ beside its name → Export → Markdown) and save the file in the mlb-picks folder as `master-prompt.md`. Phase 0 turns it into the Brief and the phase files.
 5. Create a Telegram bot with @BotFather and get a free key from [The Odds API](https://the-odds-api.com/). Keep the bot token and the key somewhere private until Phase 0.
-6. Email ArenaPlus support and ask in writing whether college students may bet on sports. Keep their reply. Without a clear yes, PS5 stays a paper-only project.
 
 **Each time you work**
 
@@ -79,7 +78,6 @@ Phase 0 saves this part as `AGENTS.md`, plus a one-line `CLAUDE.md` that loads i
 **Where I bet**
 
 - Only PAGCOR-licensed Philippine sportsbooks: ArenaPlus first; Betano and OKBet also offer MLB.
-- In Week 0, I ask ArenaPlus in writing whether college students may bet on sports. Without a clear yes, PS5 stays a paper-only project.
 - Reference odds come from The Odds API; I type in my book’s price myself with `/odds`. Never scrape betting sites.
 
 **Money rules (enforce them in code; every number is a setting)**
@@ -91,7 +89,7 @@ Phase 0 saves this part as `AGENTS.md`, plus a one-line `CLAUDE.md` that loads i
 - Price checks: each day, the 3 leans with the biggest edges that aren’t strong picks yet go to me with the lowest odds worth taking. If my book’s price clears it, my `/odds` reply makes the lean a strong pick.
 - Shadow leans: for every game and market, log the side where the model’s chance is at least 1 point above the market’s no-vig chance, with its 3 PM and closing no-vig chances. They are never sent as picks; they feed the go-live gate.
 - Stakes: fixed while testing (1% of the starting bankroll). After the gate passes, quarter Kelly (version 2), kept between 1% and 3% of the current bankroll and growing only if the stats support it.
-- Two bets on one game only if each is strong on its own. Parlays wait for version 2: then at most one a day (about 1%), from strong picks only, never with two legs from the same game, tracked separately.
+- Two bets on one game only if each is strong on its own. At most one parlay a day (about 1%), only from strong picks, never with two legs from the same game, tracked separately.
 - Pause all picks if the bankroll falls 25% below its starting amount. After 5 losses in a row, pause until I finish a self-review.
 - Warn me if I bet more, or more often, than suggested, or raise stakes right after a loss.
 
@@ -381,16 +379,16 @@ Phase 0 saves each prompt below as `phases/phase-N.md`, so to begin a phase you 
 2. `blend.py`: fit result \~ logit(market no-vig chance at 3 PM) + logit(model) on the development seasons with odds (2021–2025), and report the model’s weight with its 95% range (success criterion 3). The blended chance uses these weights, stored as settings.
 3. `edge.py`: edge = blended chance × decimal odds − 1. Example: 0.53 × 1.95 − 1 = 0.0335, a 3.35% edge. Minimum odds worth betting = (1 + edge threshold) ÷ blended chance. Example: 1.03 ÷ 0.53 = 1.94. Until I enter my book’s price, use the reference price made 3% worse (setting).
 4. `stakes.py`: fixed mode, 1% of the starting bankroll, rounded to the nearest 10 PHP and respecting the book’s minimum bet (setting). Kelly mode waits for version 2.
-5. `rules.py`: choose the day’s picks: edge at least 3%, best edges first, at most 3; two picks on one game only if each is strong alone; total stakes at most 6% of the bankroll; no pick if a starting pitcher is unknown, the health check failed or the system is paused. Then the price checks: the 3 leans with the biggest edges that aren’t strong picks yet, each with its minimum odds.
+5. `rules.py`: choose the day’s picks: edge at least 3%, best edges first, at most 3; two picks on one game only if each is strong alone; total stakes at most 6% of the bankroll; no pick if a starting pitcher is unknown, the health check failed or the system is paused. Then the price checks: the 3 leans with the biggest edges that aren’t strong picks yet, each with its minimum odds. Then the parlay: on a day with 2 or more strong picks from different games, at most one, priced at the legs’ odds multiplied, with a 1% stake inside the 6% daily cap, tracked separately.
 6. `leans.py`: log every shadow lean (see the Brief’s money rules) with its 3 PM and closing no-vig chances, and its CLV.
 7. `risk.py`: track the bankroll, its drop from the start and the losing streak. 25% below the start pauses all picks; 5 losses in a row pause picks until I finish a self-review.
-8. `backtest.py`: replay each development season with odds day by day (picks, leans, stakes, results, bankroll). Price every bet at the 07:00 UTC price (the 2025 set’s opening price stands in for 2025) made 3% worse, and measure CLV against the closing price where we have one (2025). Compare with flat-betting baselines (always the home team, always the favorite). Report bets, win rate, profit in PHP and units, ROI, biggest drop, longest losing streak, CLV, and results by bet type and edge size. Add a luck check: a likely range for ROI (for example “ROI 4%, likely between −4% and +12%”), and explain why 150 bets can’t prove a strategy works and why CLV gives a faster, more reliable signal than profit.
+8. `backtest.py`: replay each development season with odds day by day (picks, leans, stakes, results, bankroll). Price every bet at the 07:00 UTC price (the 2025 set’s opening price stands in for 2025) made 3% worse, and measure CLV against the closing price where we have one (2025). Report the parlay on its own. Compare with flat-betting baselines (always the home team, always the favorite). Report bets, win rate, profit in PHP and units, ROI, biggest drop, longest losing streak, CLV, and results by bet type and edge size. Add a luck check: a likely range for ROI (for example “ROI 4%, likely between −4% and +12%”), and explain why 150 bets can’t prove a strategy works and why CLV gives a faster, more reliable signal than profit.
 9. `gate.py`: the go-live gate from the Brief’s success criteria. It prints PASS or NOT YET, and for each bar the number, its 95% range and the bar itself. Profit is shown with its range but never decides. On NOT YET, it points to the stop-and-rethink checklist in Part C. I make the final call.
 10. The final exam: `python manage.py train --final` trains on 2015–2025, then runs the model, the blend and the backtest once on 2026 and reports the results as they are. After that, nothing is tuned again until the paper test ends.
 
 **Outputs:** `python manage.py backtest --from 2021 --to 2025`, writing `reports/backtest_<date>.md` with a bankroll chart and tables; the blend report with the model’s weight; `python manage.py train --final` for the 2026 exam; and `python manage.py gate`.
 
-**Tests:** edge, minimum odds and vig removal on the worked examples above; with a model weight of zero, the blend gives the market’s own chance; never more than 3 picks a day or a pick below the threshold; at most one lean per game and market; the 25% stop and the 5-loss pause trigger exactly when they should, and not before; a tiny fake season gives the expected profit and CLV; the gate says NOT YET when any bar fails.
+**Tests:** edge, minimum odds and vig removal on the worked examples above; with a model weight of zero, the blend gives the market’s own chance; never more than 3 picks a day or a pick below the threshold; at most one lean per game and market; at most one parlay a day, never with two legs from one game; the 25% stop and the 5-loss pause trigger exactly when they should, and not before; a tiny fake season gives the expected profit and CLV; the gate says NOT YET when any bar fails.
 
 **Done when**
 
@@ -446,7 +444,7 @@ Phase 0 saves each prompt below as `phases/phase-N.md`, so to begin a phase you 
 
 **Build** (in `src/bot/`; English, decimal odds, PHP and Manila time; show me a mock of each message and let me approve it before you build it)
 
-1. `messages.py`, every template in one place. The daily message at 3:00 PM: first the strong picks, each with the game and first pitch, bet type and side, reference odds and book, the lowest odds worth taking, the model’s, market’s and blended chances, edge, confidence (Low, Medium or High, from edge size and data completeness), stake in PHP and 2 or 3 plain reasons; then the price checks, each with the lowest odds worth taking and the `/odds` reply to send. On a day with neither: “No strong picks today. Skipping is part of the plan.”
+1. `messages.py`, every template in one place. The daily message at 3:00 PM: first the strong picks, each with the game and first pitch, bet type and side, reference odds and book, the lowest odds worth taking, the model’s, market’s and blended chances, edge, confidence (Low, Medium or High, from edge size and data completeness), stake in PHP and 2 or 3 plain reasons; then the price checks, each with the lowest odds worth taking and the `/odds` reply to send. Then the parlay, if any, marked as tracked separately. On a day with neither: “No strong picks today. Skipping is part of the plan.”
 2. The other five message types. Updates: “Pick 2 changed: the Red Sox starter was scratched. New edge 1.1%, so it’s no longer a strong pick. If you haven’t bet, skip it.” Postponements: “Game postponed. Pick 1 is cancelled. If you already bet, check your book’s rules; most void the bet.” Morning results: yesterday’s picks, bankroll and streak. Weekly summary (Monday, after the results job): record, profit with its likely range, CLV of picks and leans, results against the baselines, best and worst picks, skipped against placed picks, and how many book prices I’ve logged toward the gate. Alerts: a source broke, a job didn’t run, odds credits are low, or a stop rule fired, with the self-review questions.
 3. `commands.py`, answering only my chat ID and silently ignoring everyone else: `/today` (today’s picks and price checks with their latest status); `/odds <number> <odds>` (my book’s price: recompute edge and stake, log the price for the gate, and turn a price check into a strong pick if the edge reaches 3%); `/placed <pick> <odds> <stake>` (warn me if the odds are below the minimum); `/skip <pick> <reason>`; `/note <pick> <text>`; `/stats` (bankroll, record and CLV); and `/pause`, `/resume` and `/help`.
 4. `src/betting/behaviour.py`, the overbetting warnings: a stake above the suggestion, more than 3 bets in a day, total stakes above the daily cap, betting while paused, and raising stakes right after a loss (chasing).
@@ -477,7 +475,7 @@ After you bet, reply: /placed 1 1.96 100
 
 **Outputs:** six message types on my phone, the commands above, book prices, bet logs and notes in the database, overbetting warnings, and a finished launch check.
 
-**Tests:** templates render for 0, 1 and 3 picks, with and without price checks; /odds turns a price check into a pick only when the edge reaches 3%; commands parse, and bad input gets a friendly help reply; messages from other chat IDs are ignored; each overbetting warning fires in a fake scenario; long messages are split under Telegram’s 4,096-character limit.
+**Tests:** templates render for 0, 1 and 3 picks, with and without price checks and a parlay; /odds turns a price check into a pick only when the edge reaches 3%; commands parse, and bad input gets a friendly help reply; messages from other chat IDs are ignored; each overbetting warning fires in a fake scenario; long messages are split under Telegram’s 4,096-character limit.
 
 **Done when**
 
@@ -500,7 +498,7 @@ After you bet, reply: /placed 1 1.96 100
 **Build** (in `src/dashboard/`: `app.py`, one file per page in `pages/`, `theme.py`, and `queries.py` with every database read in one place; the dark theme in `.streamlit/config.toml`)
 
 1. Look: dark mode, clean and minimal like Notion (plenty of space, one simple font, thin borders, no clutter). Green for wins and profit, red for losses, and no other color unless it means something. PHP, decimal odds and Manila time everywhere. Columns stack on a phone. Footer: the data credits, active model version and last data update.
-2. Main page. Top: today’s picks and price checks as cards (pick, odds, minimum odds, edge, stake, confidence, and status: new, changed or cancelled), plus the win rate (all time and last 30 days). Middle: the bankroll chart over time with the 25% stop line drawn on it; paper and real money shown separately, and any parlay on its own line. Side panel, like a trading screen: odds movement for today’s picks since 3 PM, confidence, the last 10 results as green and red dots, the current streak, the distance to the stop line (for example “1,240 PHP above the stop line”) and pause status.
+2. Main page. Top: today’s picks and price checks as cards (pick, odds, minimum odds, edge, stake, confidence, and status: new, changed or cancelled), plus the win rate (all time and last 30 days). Middle: the bankroll chart over time with the 25% stop line drawn on it; paper and real money shown separately, and the parlay on its own line. Side panel, like a trading screen: odds movement for today’s picks since 3 PM, confidence, the last 10 results as green and red dots, the current streak, the distance to the stop line (for example “1,240 PHP above the stop line”) and pause status.
 3. Four more pages. Bet log: every pick and what I did (placed, skipped or extra), with filters, and a form that does exactly what the Telegram commands do. Performance: results by bet type, edge size and confidence; model against baselines; CLV over time for picks, leans and book prices; the go-live gate’s four bars as they stand; my gut against the model. Mistakes: losing picks with their “likely why” and my notes, plus the weekly reviews. Health: active model version, last retrain, reliability chart, data source status, odds credits left and recent job runs.
 4. Privacy without a password. On the laptop: to open it on my phone, use the same home Wi-Fi only (never public Wi-Fi) or a free private-network app such as Tailscale; explain the safer simple option. In the cloud (Phase 9): a private Streamlit Community Cloud app that only my email can view, with sign-in by Google or an emailed link. Free accounts get one private app.
 
@@ -560,7 +558,7 @@ After you bet, reply: /placed 1 1.96 100
 
 **PHASE 10: MORE DATA, BET TYPES AND PLAYER PROPS**
 
-**Goal:** Add the version 2 pieces one at a time, each as a challenger that must pass the Brief’s success criteria before it changes a pick: richer data, more bet types and player props, then Kelly staking and the parlay once the go-live gate has passed.
+**Goal:** Add the version 2 pieces one at a time, each as a challenger that must pass the Brief’s success criteria before it changes a pick: richer data, more bet types and player props, then Kelly staking once the go-live gate has passed.
 
 **Inputs:** the version 1 system and its logged predictions. pybaseball for Statcast only: its last release was September 2023 and its FanGraphs functions are blocked, so wrap it to allow switching to Baseball Savant’s own CSV download. MLB Stats API lineups and transactions (injured-list moves). Odds for new markets and props from The Odds API, fetched per game so they cost more credits, or prices I enter myself.
 
@@ -587,11 +585,10 @@ After you bet, reply: /placed 1 1.96 100
 
 1. Shadow first: a challenger that passes its tests on past seasons runs next to the live model, logging its own 3 PM predictions and leans and sending nothing. It can replace the live model only after the paper test, and only if, over at least 8 weeks of shadow games, its log loss beats the live model’s and its leans pass bar (a) of the go-live gate.
 2. Kelly mode in `stakes.py`, only after the gate passes: quarter Kelly on the blended chance and my book’s price, kept between 1% and 3% of the current bankroll.
-3. The parlay, if I want it: at most one a day (about 1%), from strong picks only, never with two legs from the same game, tracked separately.
 
-**Outputs:** a report in `reports/` for each challenger against the live model; new bet types and props as shadow leans first, then as picks with their reasons in Telegram and on the dashboard; Kelly stakes and the parlay after the gate.
+**Outputs:** a report in `reports/` for each challenger against the live model; new bet types and props as shadow leans first, then as picks with their reasons in Telegram and on the dashboard; Kelly stakes after the gate.
 
-**Tests:** the leakage test on every new feature; a projected lineup is flagged and never treated as posted; 25 batters faced at a 28% strikeout rate gives about 7 expected strikeouts; a scratched player makes the pick void; the odds budget still holds with new markets and props on; a challenger can’t replace the live model during the paper test; Kelly stakes stay between 1% and 3%; a parlay never has two legs from one game.
+**Tests:** the leakage test on every new feature; a projected lineup is flagged and never treated as posted; 25 batters faced at a 28% strikeout rate gives about 7 expected strikeouts; a scratched player makes the pick void; the odds budget still holds with new markets and props on; a challenger can’t replace the live model during the paper test; Kelly stakes stay between 1% and 3%.
 
 **Done when**
 
@@ -609,7 +606,7 @@ The dashed line marks the scheduled Opening Day. If the lockout moves it, the pa
 
 **Week by week** (targets; tick a line when its Done list is complete)
 
-- [ ] Week 0, Dec 21–27: Git, Claude Code, the repo, the exported master-prompt.md, a Telegram bot, an Odds API key and the email to ArenaPlus ([How to use these prompts](#m93x0jb0bht.61638)).
+- [ ] Week 0, Dec 21–27: Git, Claude Code, the repo, the exported master-prompt.md, a Telegram bot and an Odds API key ([How to use these prompts](#m93x0jb0bht.61638)).
 - [ ] Week 1, Dec 28–Jan 3: Phase 0, setup.
 - [ ] Week 2, Jan 4–10: Phase 1, game history.
 - [ ] Week 3, Jan 11–17: Phase 2, weather, odds history and data health, with the paid odds month.
@@ -641,7 +638,7 @@ Don’t extend the test or lower a bar (success criterion 7). Work down this lis
 **Before you bet real money**
 
 - [ ] The go-live gate says PASS on all four strict bars, and you agree after reading its reasons.
-- [ ] Your book answered in writing that college students may bet on sports (ArenaPlus, from your Week 0 email), and your account at that PAGCOR-licensed book is verified in your own name. PAGCOR’s charter bars students of any school, college or university from casino play, and PAGCOR has voided online winnings of barred bettors ([GMA News](https://www.gmanetwork.com/news/topstories/nation/955922/pagcor-p129-million-online-gambling-prizes-banned-bettors-voided/story)), so without that yes, stay on paper.
+- [ ] Your account at a PAGCOR-licensed book is verified in your own name, and you’ve read its terms on who may play. PAGCOR’s charter bars students of any school, college or university from casino play, and PAGCOR has voided online winnings of barred bettors ([GMA News](https://www.gmanetwork.com/news/topstories/nation/955922/pagcor-p129-million-online-gambling-prizes-banned-bettors-voided/story)), so check how your book’s terms treat that.
 - [ ] The bankroll is money you can lose without missing food, rent or tuition.
 - [ ] You set a deposit limit in your book account, if it offers one.
 - [ ] You know PAGCOR’s self-exclusion route (its National Database of Restricted Persons) if betting stops being fun ([Focus Gaming News](https://focusgn.com/asia-pacific/pagcor-consolidates-player-exclusion-rules-and-sets-24-hour-refund-requirement)).
