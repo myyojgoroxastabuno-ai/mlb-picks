@@ -15,6 +15,7 @@
     python manage.py predict --date D show one day's chances and reasons from the live model
     python manage.py blend            fit the blend of market and model, write its report (--save)
     python manage.py backtest         replay the seasons with odds day by day (--from, --to)
+    python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -471,6 +472,26 @@ def cmd_backtest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gate(args: argparse.Namespace) -> int:
+    from src.betting.jobs import gate_job
+    from src.db import job_run, open_databases
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "gate", redact=config.secrets.redact) as run:
+            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version)
+            run.message = f"{job.result.verdict} on {job.result.data.source}"
+    finally:
+        dbs.dispose()
+    print(job.note + "\n")
+    print(job.result.render())
+    print(f"Saved: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -583,6 +604,14 @@ def build_parser() -> argparse.ArgumentParser:
                                                                       "season)")
     backtest.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
     backtest.set_defaults(func=cmd_backtest)
+    gate = commands.add_parser(
+        "gate", help="the go-live gate: PASS or NOT YET, with each bar's number, range and bar",
+        description="Check the Brief's four strict go-live bars (lean CLV, CLV at my book's prices, honest chances, "
+                    "reliable runs). Until the paper test logs its data it rehearses on the backtest, where it says "
+                    "NOT YET by design. Profit is shown but never decides; you make the final call.",
+    )
+    gate.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    gate.set_defaults(func=cmd_gate)
     return parser
 
 

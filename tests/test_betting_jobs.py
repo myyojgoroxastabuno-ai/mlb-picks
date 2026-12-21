@@ -142,3 +142,20 @@ def test_the_backtest_command_runs_end_to_end(project, monkeypatch, capsys) -> N
     databases.dispose()
     assert manage.main(["backtest", "--from", "2021", "--to", "2025"]) == 0
     assert "reports/backtest_" in capsys.readouterr().out.replace("\\", "/")
+
+
+def test_the_gate_command_rehearses_on_the_backtest(project, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(manage, "ROOT", project)
+    config = load_config(project, environ={})
+    databases = open_databases(config)
+    games = fake_games(n=2400, seasons=(2025,), close_drift=0.5)
+    store_history(databases.history, games)
+    write_model(project, games)
+    databases.dispose()
+    assert manage.main(["gate"]) == 0
+    out = capsys.readouterr().out
+    assert "rehearsal on the backtest" in out
+    assert "Go-live gate on the 2025 backtest" in out and "NOT YET" in out
+    assert "(b) my book's prices beat the close: CAN'T MEASURE HERE" in out
+    saved = list((project / "reports").glob("gate_*.md"))
+    assert len(saved) == 1 and "NOT YET" in saved[0].read_text(encoding="utf-8")

@@ -34,6 +34,7 @@ from src.betting.blend import (
     render,
     save_weights,
 )
+from src.betting.gate import GateResult, evaluate, from_backtest
 from src.config import Config
 from src.data.odds_history import market_home_chances, market_prices
 from src.data.tables import Game
@@ -150,3 +151,30 @@ def backtest_job(config: Config, engine: Engine, registry: Registry, now: dateti
     report = reports / f"{stem}.md"
     report.write_text(render_backtest(bt, settings, f"{format_manila(now)}, Manila", charts), encoding="utf-8")
     return BacktestJob(entry, bt, report)
+
+
+@dataclass
+class GateJob:
+    result: GateResult
+    report: Path
+    note: str  # why it ran on a backtest, when it did
+
+
+def gate_job(config: Config, engine: Engine, registry: Registry, now: datetime,
+             version: str | None = None) -> GateJob:
+    """The go-live gate. Until the paper test logs its data (Phase 6), it rehearses on the backtest."""
+    settings = config.settings
+    start = settings.paper_test.start_date
+    note = ("The paper test hasn't started, so this is a rehearsal on the backtest." if not start else
+            f"The paper test started on {start}; the gate on its own data comes with Phase 6 (the daily jobs log it). "
+            "This is a rehearsal on the backtest.")
+    entry = choose(registry, version)
+    games = load_games(engine, registry, entry)
+    bt = run_backtest(games, backtest_seasons(config, None, None), settings, entry.version, what_if=())
+    result = evaluate(from_backtest(bt), settings)
+    reports = config.root / "reports"
+    reports.mkdir(exist_ok=True)
+    report = reports / f"gate_{to_manila(now).date().isoformat()}.md"
+    report.write_text(f"# Go-live gate: {result.verdict}\n\nRun {format_manila(now)}, Manila, with model "
+                      f"{entry.version}. {note}\n\n```text\n{result.render()}```\n", encoding="utf-8")
+    return GateJob(result, report, note)
