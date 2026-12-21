@@ -13,6 +13,7 @@
     python manage.py train            walk-forward test the models, save the better one, write its report
     python manage.py models           list the saved models; promote <version> and rollback change the live one
     python manage.py predict --date D show one day's chances and reasons from the live model
+    python manage.py blend            fit the blend of market and model, write its report (--save)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -423,6 +424,30 @@ def cmd_predict(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_blend(args: argparse.Namespace) -> int:
+    from src.betting.jobs import blend_job
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("blend")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "blend", redact=config.secrets.redact) as run:
+            job = blend_job(config, dbs.history, Registry.load(ROOT), now_utc(), save=args.save,
+                            version=args.version)
+            run.message = job.summary()
+    finally:
+        dbs.dispose()
+    log.info("%s.", job.summary())
+    print(f"\nReport: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    if not args.save:
+        print("Write these weights into config/settings.toml with: python manage.py blend --save")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -514,6 +539,15 @@ def build_parser() -> argparse.ArgumentParser:
     predict.add_argument("--date", type=date_arg, required=True, help="the US date of the games (YYYY-MM-DD)")
     predict.add_argument("--version", help="use this saved model instead of the live one")
     predict.set_defaults(func=cmd_predict)
+    blend = commands.add_parser(
+        "blend", help="fit the blend of the market's chance and the model's; report success criterion 3",
+        description="Fit outcome ~ logit(market's no-vig chance at 3 PM) + logit(model's chance) on every development "
+                    "game with odds, using the model's walk-forward chances, and write reports/blend_<version>.md. "
+                    "--save writes the weights into config/settings.toml (refused while the paper test runs).",
+    )
+    blend.add_argument("--save", action="store_true", help="write the fitted weights into config/settings.toml")
+    blend.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    blend.set_defaults(func=cmd_blend)
     return parser
 
 

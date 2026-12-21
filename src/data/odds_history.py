@@ -445,6 +445,40 @@ def market_home_chances(session: Session, seasons: Iterable[int], moment: str = 
     return out
 
 
+def market_prices(session: Session, seasons: Iterable[int], moment: str = "3pm") -> dict[str, dict[str, float]]:
+    """The reference price for each side of each priced game: the middle (median) bookmaker's decimal odds.
+
+    moment "3pm" uses the 3 PM prices, or the opening ones for a game that has no 3 PM price;
+    "closing" uses the closing prices. Unlike market_home_chances, each price keeps its
+    bookmaker's margin, as a bettor would see it. The free 2025 set has only fair prices (its
+    margin already taken out), so in 2025 the reference price is the fair price.
+    """
+    if moment not in MOMENTS:
+        raise OddsError(f"Unknown moment {moment!r}: use 3pm or closing.")
+    kinds = ("3pm", "opening") if moment == "3pm" else ("closing",)
+    query = (
+        select(OddsLine.game_id, OddsLine.kind, OddsLine.team_id, OddsLine.price, Game.home_team_id)
+        .join(Game, Game.game_id == OddsLine.game_id)
+        .where(OddsLine.market == "moneyline", OddsLine.kind.in_(kinds), OddsLine.season.in_(list(seasons)),
+               OddsLine.price.is_not(None))
+    )
+    found: dict[str, dict[str, dict[str, list[float]]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for game_id, kind, team_id, price, home_id in session.execute(query):
+        if price_ok(price):
+            found[game_id][kind]["home" if team_id == home_id else "away"].append(price)
+    out = {}
+    for game_id, by_kind in found.items():
+        kind = next(k for k in kinds if by_kind.get(k))
+        out[game_id] = {side: _median(prices) for side, prices in by_kind[kind].items()}
+    return out
+
+
+def _median(values: Sequence[float]) -> float:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return float(ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2)
+
+
 def odd_prices(session: Session) -> list[str]:
     """Stored prices outside 1.01 to 50, which no bookmaker offers: a sign of a broken source."""
     query = select(OddsLine.source, OddsLine.event_id, OddsLine.book, OddsLine.price).where(

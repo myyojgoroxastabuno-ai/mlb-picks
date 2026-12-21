@@ -223,7 +223,7 @@ def check_settings(settings: Settings) -> None:
     for name in (
         "bankroll.starting_php", "paths.live_db_max_mb", "money.max_picks_per_day", "money.max_picks_per_game",
         "money.price_checks_per_day", "money.stops.max_losing_streak", "money.parlay.max_per_day",
-        "money.parlay.min_legs",
+        "money.parlay.min_legs", "money.min_bet_php", "blend.min_games",
         "paper_test.weeks", "success.replay_days", "success.min_seasons_won", "success.totals_min_seasons_won",
         "success.min_logged_prices", "success.incident_free_days", "success.live_clv_window_bets",
         "odds_api.monthly_credit_budget",
@@ -244,6 +244,11 @@ def check_settings(settings: Settings) -> None:
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
             problems.append(f"{name} = {value!r} should be a number of at least 0")
+    for name in ("blend.intercept", "blend.market_weight", "blend.model_weight"):
+        value = settings.get_path(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or abs(value) > 100:
+            problems.append(f"{name} = {value!r} should be a number, like 0.25 "
+                            "(python manage.py blend --save writes it)")
     share("features.shrink.last_season_carry", allow_zero=True)
     share("features.elo.season_carry", allow_zero=True)
     windows = settings.features.run_diff_games
