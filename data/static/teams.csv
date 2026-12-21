@@ -1,0 +1,35 @@
+retro_code,team_id,league,first_season,last_season,name
+ANA,108,AL,2015,2026,Los Angeles Angels
+ARI,109,NL,2015,2026,Arizona Diamondbacks
+ATL,144,NL,2015,2026,Atlanta Braves
+BAL,110,AL,2015,2026,Baltimore Orioles
+BOS,111,AL,2015,2026,Boston Red Sox
+CHA,145,AL,2015,2026,Chicago White Sox
+CHN,112,NL,2015,2026,Chicago Cubs
+CIN,113,NL,2015,2026,Cincinnati Reds
+CLE,114,AL,2015,2021,Cleveland Indians
+CLE,114,AL,2022,2026,Cleveland Guardians
+COL,115,NL,2015,2026,Colorado Rockies
+DET,116,AL,2015,2026,Detroit Tigers
+HOU,117,AL,2015,2026,Houston Astros
+KCA,118,AL,2015,2026,Kansas City Royals
+LAN,119,NL,2015,2026,Los Angeles Dodgers
+MIA,146,NL,2015,2026,Miami Marlins
+MIL,158,NL,2015,2026,Milwaukee Brewers
+MIN,142,AL,2015,2026,Minnesota Twins
+NYA,147,AL,2015,2026,New York Yankees
+NYN,121,NL,2015,2026,New York Mets
+OAK,133,AL,2015,2024,Oakland Athletics
+OAK,133,AL,2025,2026,Athletics
+ATH,133,AL,2025,2026,Athletics
+SAC,133,AL,2025,2026,Athletics
+PHI,143,NL,2015,2026,Philadelphia Phillies
+PIT,134,NL,2015,2026,Pittsburgh Pirates
+SDN,135,NL,2015,2026,San Diego Padres
+SEA,136,AL,2015,2026,Seattle Mariners
+SFN,137,NL,2015,2026,San Francisco Giants
+SLN,138,NL,2015,2026,St. Louis Cardinals
+TBA,139,AL,2015,2026,Tampa Bay Rays
+TEX,140,AL,2015,2026,Texas Rangers
+TOR,141,AL,2015,2026,Toronto Blue Jays
+WAS,120,NL,2015,2026,Washington Nationals

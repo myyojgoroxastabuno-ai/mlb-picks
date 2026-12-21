@@ -1,0 +1,21 @@
+# Project PS5 packages, pinned to exact versions so both laptops run the same code.
+# Install or update them with:  .venv\Scripts\python -m pip install -r requirements.txt
+# Each phase adds the packages it needs here (LightGBM in Phase 4, Streamlit in version 2).
+
+# Used directly by the project
+SQLAlchemy==2.1.10          # the two SQLite databases
+requests==2.34.2            # web calls: Telegram now, data sources later
+tzdata==2026.6              # time zone rules; Windows needs this for Manila and US Eastern time
+colorama==0.4.6             # green and red lines in older Windows consoles
+pytest==9.2.0               # the tests
+
+# Needed by the packages above (pinned too, so nothing changes by surprise)
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+typing_extensions==4.16.0
+urllib3==2.8.1

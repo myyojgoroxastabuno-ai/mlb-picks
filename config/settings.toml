@@ -1,0 +1,113 @@
+# Project PS5 settings: every normal setting lives here, and secrets never do.
+# Each number from the Brief's money rules and success criteria has a one-line comment.
+# Shares are fractions: 0.03 means 3%.
+#
+# Change a success-criteria bar only with a dated entry in docs/decisions.md,
+# written before you see the results it affects.
+#
+# Any value can be overridden by an environment variable named PS5_ plus the
+# section and key in capitals, joined by underscores. Example:
+#   PS5_MONEY_MIN_EDGE=0.04  overrides  [money] min_edge
+
+[project]
+mode = "paper"                  # "paper" while testing; "live" only after the go-live gate passes and I agree
+
+[paths]
+history_db = "data/mlb.db"      # history: past seasons' games, players and odds
+live_db = "data/live.db"        # this season: games, picks, leans, bets, odds and job runs
+live_db_max_mb = 50             # keep live.db under 50 MB so it can move to the cloud later
+logs_dir = "logs"               # one plain-English log file per day, named by the Manila date
+
+[history]
+first_season = 2015             # the backfill starts with this season
+last_season = 2026              # the newest season Retrosheet has published (2026 came out Dec 14, 2026)
+
+[sources]
+retrosheet_season_url = "https://www.retrosheet.org/downloads/{season}/{season}csvs.zip"  # one season of Retrosheet's CSV files
+retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip"  # every postseason game, used if a season's file has none
+mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
+chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
+
+[downloads]
+raw_dir = "data/raw"            # every download is kept here, so nothing downloads twice
+pause_seconds = 1.0             # wait at least this many seconds between two calls to the same site
+retries = 3                     # extra tries after a network hiccup or a busy site
+timeout_seconds = 60            # give up on one call after this many seconds
+
+[data_checks]
+regular_season_games = 2430     # a normal season has 2,430 regular-season games (30 teams x 162 / 2)
+season_2020_games = 898         # the shortened 2020 season had 898 regular-season games
+max_games_short = 4             # up to 4 fewer is fine (rain-outs never made up); the report names them
+max_games_over = 2              # up to 2 more is fine (tiebreaker games, like 2018's two)
+neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site;
+                                # a park where a team played this many home games in a season is one of its home parks
+
+[time]
+display_timezone = "Asia/Manila"    # times shown to me (UTC+8, no daylight saving)
+us_timezone = "America/New_York"    # US Eastern; a game's US baseball date uses its ballpark's zone when known
+# The prediction moment (07:00 UTC = 3 PM Manila) is the Prediction contract, so it lives
+# in src/timeutil.py as a fixed rule, not here as a setting.
+
+[bankroll]
+starting_php = 10000            # starting bankroll in PHP; the Brief allows 7,000 to 12,000
+
+[money]
+min_edge = 0.03                 # a pick is strong only if its edge is at least 3%
+max_picks_per_day = 3           # at most 3 strong picks a day
+max_daily_stake_share = 0.06    # total stakes in one day at most 6% of the bankroll
+max_picks_per_game = 2          # two bets on one game only if each is strong on its own
+reference_odds_worse_by = 0.03  # until I type my book's price, use the reference decimal odds x (1 - 0.03)
+price_checks_per_day = 3        # the 3 leans with the biggest edges that aren't strong picks yet go to me as price checks
+lean_min_gap = 0.01             # shadow lean: the model's chance is at least 1 point above the market's no-vig chance
+staking = "fixed"               # "fixed" while testing; "kelly" only after the gate passes (version 2)
+fixed_stake_share = 0.01        # fixed stake: 1% of the starting bankroll
+kelly_fraction = 0.25           # version 2: quarter Kelly
+kelly_min_stake_share = 0.01    # version 2: a Kelly stake is at least 1% of the current bankroll
+kelly_max_stake_share = 0.03    # version 2: a Kelly stake is at most 3% of the current bankroll
+
+[money.stops]
+max_drawdown = 0.25             # pause all picks if the bankroll falls 25% below its starting amount
+max_losing_streak = 5           # after 5 losses in a row, pause until I finish a self-review
+
+[money.parlay]
+enabled = true                  # the daily parlay is part of version 1, tracked separately from single picks
+max_per_day = 1                 # at most one parlay a day, built only from strong picks
+min_legs = 2                    # only on days with 2 or more strong picks from different games; never 2 legs from one game
+stake_share = 0.01              # about 1% of the bankroll, counted inside the 6% daily cap
+
+[odds_api]
+monthly_credit_budget = 400     # Phase 6: stay under 400 of the free plan's 500 credits a month
+
+[blend]
+# The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)
+#                               + model_weight x logit(model chance)).
+# Phase 5 fits these on past seasons with odds; refit only between seasons.
+intercept = 0.0                 # the blend's starting point
+market_weight = 1.0             # weight on the market's no-vig chance at 3 PM
+model_weight = 0.0              # weight on the model; 0 until Phase 5 fits it, so the market alone decides
+
+[paper_test]
+weeks = 8                       # paper test length; a changed model starts a fresh 8-week test
+
+[success]
+# The Brief's success criteria, fixed before building.
+confidence_level = 0.95         # every "95% range" in the criteria
+replay_days = 7                 # 1. build: a 7-day replay before Opening Day
+picks_deadline_manila = "15:30" # 1 and 4d. picks or "no picks" by 3:30 PM Manila
+dev_seasons = [2019, 2021, 2022, 2023, 2024, 2025]  # 2. walk-forward test seasons (2020 is shown, not counted)
+final_exam_season = 2026        # 2. the final exam: run once, at the end of Phase 5, with --final
+min_seasons_won = 4             # 2. moneyline beats Elo with a starting-pitcher adjustment in at least 4 of 6 seasons
+totals_min_seasons_won = 4      # 2. totals: average miss beats league-average runs in at least 4 of 6 seasons
+min_logged_prices = 100         # 4b. CLV at my book's prices needs at least 100 logged prices
+max_calibration_gap = 0.03      # 4c. average predicted chance within 3 points of the actual rate
+min_on_time_share = 0.95        # 4d. picks or "no picks" by 3:30 PM on at least 95% of game days
+min_closing_price_share = 0.90  # 4d. closing prices for at least 90% of games
+incident_free_days = 14         # 4d. no data incidents in the last 2 weeks
+bug_check_profit = -0.15        # 6. profit is never a bar, but worse than -15% means look for a bug first
+live_clv_window_bets = 200      # 8. live: each month, CLV over the last 200 bets must stay above zero
+
+[model]
+first_season = 2015             # data starts with the 2015 season
+season_decay = 0.8              # older seasons count less: weight x 0.8 for each season back
+max_tuning_settings = 20        # tuning uses a fixed grid of at most 20 settings
+challenger_window_games = 1000  # after the paper test, a monthly challenger is judged on the latest 1,000 games

@@ -1,0 +1,272 @@
+"""Project PS5's one command file: every job runs through it.
+
+    python manage.py doctor     check the setup: one green or red line per part
+    python manage.py hello      send "Hello from Project PS5" to my Telegram
+    python manage.py test       run all the tests (extra words go to pytest, like -k config)
+    python manage.py chat-id    list the chats that messaged the bot, to find my chat ID
+    python manage.py backfill   fill data/mlb.db with every game from 2015 on (--from, --to, --redo)
+    python manage.py game ID    show one stored game, like NYA202404010, to compare with mlb.com
+
+You don't need to activate the virtual environment first: if a .venv folder exists,
+this file re-runs itself with the Python inside it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import subprocess
+import sys
+import traceback
+from datetime import date
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.config import Config
+
+ROOT = Path(__file__).resolve().parent
+NO_SWITCH = "PS5_NO_VENV_SWITCH"  # set to 1 to stop the automatic switch to .venv
+PIP_FIX = r".venv\Scripts\python -m pip install -r requirements.txt"
+
+
+def venv_python(root: Path = ROOT, windows: bool = os.name == "nt") -> Path:
+    r"""The project's own Python: .venv\Scripts\python.exe on Windows, .venv/bin/python elsewhere."""
+    return root / ".venv" / ("Scripts/python.exe" if windows else "bin/python")
+
+
+def venv_switch(argv: list[str], root: Path, prefix: str, environ: dict[str, str]) -> list[str] | None:
+    """The command that re-runs manage.py with the .venv Python, or None if no switch is needed."""
+    python = venv_python(root)
+    if environ.get(NO_SWITCH) or not python.exists():
+        return None  # switched off, or no .venv yet (the doctor explains how to make one)
+    if Path(prefix).resolve() == (root / ".venv").resolve():
+        return None  # already inside .venv
+    return [str(python), str(root / "manage.py"), *argv]
+
+
+def use_project_venv() -> None:
+    """Re-run this command with the .venv Python if another Python started it."""
+    command = venv_switch(sys.argv[1:], ROOT, sys.prefix, dict(os.environ))
+    if command is None:
+        return
+    try:
+        code = subprocess.call(command, env={**os.environ, NO_SWITCH: "1"})
+    except OSError:
+        print(
+            "The .venv folder seems broken. Delete it and make it again:\n"
+            "  Remove-Item -Recurse -Force .venv\n  py -V:3.12 -m venv .venv\n  " + PIP_FIX,
+            file=sys.stderr,
+        )
+        code = 1
+    raise SystemExit(code)
+
+
+def load() -> Config:
+    """Settings and secrets, plus today's log file."""
+    from src.config import load_config
+    from src.logs import setup_logging
+
+    config = load_config(ROOT)
+    setup_logging(config.path(config.settings.paths.logs_dir), redact=config.secrets.redact)
+    return config
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from src.doctor import main as doctor
+
+    return doctor(ROOT)
+
+
+def cmd_hello(args: argparse.Namespace) -> int:
+    from src.bot.send import send_message
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import format_manila, now_utc
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "hello", redact=config.secrets.redact) as run:
+            send_message(config, f"Hello from Project PS5\nSent {format_manila(now_utc())}, Manila time.")
+            run.message = "Sent the hello message"
+    finally:
+        dbs.dispose()
+    get_logger("hello").info("Sent \"Hello from Project PS5\". Check Telegram on your phone.")
+    return 0
+
+
+def cmd_test(args: argparse.Namespace) -> int:
+    return subprocess.call([sys.executable, "-m", "pytest", *args.pytest_args], cwd=ROOT)
+
+
+def cmd_chat_id(args: argparse.Namespace) -> int:
+    from src.bot.send import recent_chats
+
+    config = load()
+    chats = recent_chats(config.secrets.require("telegram.bot_token"))
+    if not chats:
+        print(
+            "No messages yet. In Telegram, open your bot and press Start (or send it 'hi'),\n"
+            "then run this again within 24 hours."
+        )
+        return 1
+    print("Chats that messaged your bot recently, newest first:\n")
+    for chat in chats:
+        print(f"  {chat.chat_id:>14}  {chat.kind:<10}  {chat.name}   last message: {chat.last_text!r}")
+    print(
+        "\nYour own chat is the 'private' one with your name. Put its number in config/secrets.toml:\n"
+        '  [telegram]\n  chat_id = "123456789"\n'
+        "Type it there yourself; never paste it, or the bot token, into Claude."
+    )
+    return 0
+
+
+def season_arg(text: str) -> int:
+    if not text.isdigit() or len(text) != 4:
+        raise argparse.ArgumentTypeError(f"'{text}' isn't a season; use a year like 2015")
+    return int(text)
+
+
+def date_arg(text: str) -> date:
+    from src.timeutil import parse_date
+
+    try:
+        return parse_date(text)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(str(err)) from None
+
+
+def cmd_backfill(args: argparse.Namespace) -> int:
+    from src.data.backfill import run_backfill
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    history = config.settings.history
+    first = args.first if args.first is not None else history.first_season
+    last = args.last if args.last is not None else history.last_season
+    today = args.date or manila_today()
+    log = get_logger("backfill")
+    log.info("Backfill of %s to %s%s. A stopped backfill carries on where it left off.",
+             first, last, " (again, with fresh downloads)" if args.redo else "")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backfill", for_date=args.date, redact=config.secrets.redact) as run:
+            result = run_backfill(config, dbs, first, last, today, redo=args.redo)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("Backfill finished: %s.", result.summary())
+    if result.problem_seasons:
+        log.warning("The checks found problems in %s. Open %s and fix or explain each one.",
+                    ", ".join(map(str, result.problem_seasons)), result.report_path)
+    return 0
+
+
+def cmd_game(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.show import describe_game
+    from src.db import open_databases
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        with Session(dbs.history) as session:
+            print(describe_game(session, args.game))
+    finally:
+        dbs.dispose()
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python manage.py",
+        description="Project PS5: MLB picks assistant. Pick a command below.",
+        epilog="Example: python manage.py doctor",
+    )
+    commands = parser.add_subparsers(title="commands", metavar="<command>")
+    doctor = commands.add_parser("doctor", help="check the setup: one green or red line per part")
+    doctor.set_defaults(func=cmd_doctor)
+    hello = commands.add_parser("hello", help='send "Hello from Project PS5" to my Telegram')
+    hello.set_defaults(func=cmd_hello)
+    test = commands.add_parser("test", help="run the tests; extra words go to pytest, like: test -k config")
+    test.set_defaults(func=cmd_test, pytest_args=[])
+    chat_id = commands.add_parser("chat-id", help="list the chats that messaged the bot, to find my chat ID")
+    chat_id.set_defaults(func=cmd_chat_id)
+    backfill = commands.add_parser(
+        "backfill", help="fill data/mlb.db with every game from 2015 on; carries on after a stop",
+        description="Download and store every MLB game, player and ballpark from Retrosheet, the MLB Stats API "
+                    "and the Chadwick register, then write a data report in reports/.",
+    )
+    backfill.add_argument("--from", dest="first", type=season_arg, help="first season (default: settings)")
+    backfill.add_argument("--to", dest="last", type=season_arg, help="last season (default: settings)")
+    backfill.add_argument("--redo", action="store_true",
+                          help="download and load these seasons again, like after a Retrosheet correction")
+    backfill.add_argument("--date", type=date_arg, help="act as if today were this date (YYYY-MM-DD)")
+    backfill.set_defaults(func=cmd_backfill)
+    game = commands.add_parser("game", help="show one stored game (score, starters, lineups) to compare with mlb.com")
+    game.add_argument("game", help="our game ID, like NYA202404010, or MLB's game number, like 745444")
+    game.set_defaults(func=cmd_game)
+    return parser
+
+
+def explain_error(err: BaseException, argv: list[str]) -> int:
+    """Print a plain-English message for expected problems, and the full details for anything else."""
+    from src.bot.send import TelegramError
+    from src.config import ConfigError
+    from src.data.errors import DataError
+    from src.logs import FILE_ONLY
+
+    expected = isinstance(err, (ConfigError, TelegramError, DataError))
+    log = logging.getLogger("ps5")
+    if log.handlers:  # once logging is set up, the problem also goes into today's log file
+        # an expected problem is printed below in plain words, so its log line skips the screen
+        log.error(
+            "%s failed: %s: %s", " ".join(argv) or "command", type(err).__name__, err,
+            extra=FILE_ONLY if expected else None,
+        )
+    if expected:
+        print(f"\n{err}", file=sys.stderr)
+    elif isinstance(err, ModuleNotFoundError):
+        print(f"\nA package is missing ({err.name}). Install the project's packages:\n  {PIP_FIX}", file=sys.stderr)
+    else:
+        traceback.print_exc()
+        print("\nSomething unexpected went wrong. Copy everything above into Claude.", file=sys.stderr)
+    return 1
+
+
+def utf8_output() -> None:
+    """Make printed text UTF-8 even when it's sent to a file, so Windows never chokes on a symbol."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+        if hasattr(stream, "reconfigure") and encoding != "utf8":
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def main(argv: list[str] | None = None) -> int:
+    utf8_output()
+    argv = sys.argv[1:] if argv is None else argv
+    parser = build_parser()
+    if argv[:1] == ["test"]:  # everything after "test" goes to pytest untouched, like -k config
+        args = argparse.Namespace(func=cmd_test, pytest_args=argv[1:])
+    else:
+        args = parser.parse_args(argv)
+    if not hasattr(args, "func"):
+        parser.print_help()
+        return 0
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        print("\nStopped.", file=sys.stderr)
+        return 130
+    except Exception as err:  # every error ends with a clear message, never a silent failure
+        return explain_error(err, argv)
+
+
+if __name__ == "__main__":
+    use_project_venv()
+    raise SystemExit(main())

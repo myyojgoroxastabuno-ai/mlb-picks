@@ -1,0 +1,40 @@
+{
+ "copyright": "Made-up sample in the MLB Stats API's layout, for tests.",
+ "people": [
+  {
+   "id": 900083,
+   "fullName": "Test Nya-A",
+   "firstName": "Testerino",
+   "useName": "Test",
+   "lastName": "Nya-A",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 900085,
+   "fullName": "Test Nya-C",
+   "firstName": "Test",
+   "lastName": "Nya-C",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 999001,
+   "fullName": "Test Sea-H",
+   "firstName": "Test",
+   "lastName": "Sea-H",
+   "batSide": {},
+   "pitchHand": {
+    "code": "R"
+   }
+  }
+ ]
+}

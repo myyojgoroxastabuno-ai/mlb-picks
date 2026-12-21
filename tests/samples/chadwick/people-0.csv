@@ -1,0 +1,8 @@
+key_uuid,key_person,key_retro,key_mlbam,key_bbref,key_bbref_minors,key_fangraphs,key_npb,key_sr_nfl,key_sr_nba,key_sr_nhl,key_wikidata,name_last,name_first,name_given,name_suffix,name_matrilineal,name_nick,birth_year,birth_month,birth_day,death_year,death_month,death_day,pro_played_first,pro_played_last,mlb_played_first,mlb_played_last,col_played_first,col_played_last,pro_managed_first,pro_managed_last,mlb_managed_first,mlb_managed_last,col_managed_first,col_managed_last,pro_umpired_first,pro_umpired_last,mlb_umpired_first,mlb_umpired_last
+aaaa0001-0000-0000-0000-000000000000,aaaa0001,testa001,900001,testa01,,12345,,,,,,Test-A,Test,,,,,,,,,,,2012,2026,2015,2026,,,,,,,,,,,,
+aaaa0002-0000-0000-0000-000000000000,aaaa0002,oldti001,,,,,,,,,,Oldtimer,Ed,,,,,,,,,,,,,1901,1910,,,,,,,,,,,,
+aaaa0003-0000-0000-0000-000000000000,aaaa0003,,800001,,,,,,,,,Minors,Mo,,,,,,,,,,,2024,2026,,,,,,,,,,,,,,
+aaaa0004-0000-0000-0000-000000000000,aaaa0004,,,,,,,FootFr00,,,,Football,Fred,,,,,,,,,,,,,,,,,,,,,,,,,,
+aaaa0005-0000-0000-0000-000000000000,aaaa0005,testb001,900001,,,,,,,,,Test-B,Test,,,,,,,,,,,,,2016,2019,,,,,,,,,,,,
+aaaa0006-0000-0000-0000-000000000000,aaaa0006,,900099,,,,,,,,,Rookie,Ray,,,,,,,,,,,,,2026,2026,,,,,,,,,,,,
+aaaa0007-0000-0000-0000-000000000000,aaaa0007,testa001,900007,,,,,,,,,Test-A,Copy,,,,,,,,,,,,,2015,2015,,,,,,,,,,,,

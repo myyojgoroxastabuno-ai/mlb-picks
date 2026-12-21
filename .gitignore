@@ -1,0 +1,29 @@
+# Secrets: never committed. The safe template is config/secrets.example.toml.
+config/secrets.toml
+
+# Made on each laptop and never committed. The leading / means the top-level folder only,
+# so src/data/ (our data-source code) is still committed. data/static/ holds small files
+# we write by hand, like data/static/parks.csv, so it is committed too.
+/data/*
+!/data/static/
+/logs/
+/.venv/
+
+# Python and test leftovers
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Personal Claude Code files (the shared settings are in .claude/settings.json)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editor and system files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

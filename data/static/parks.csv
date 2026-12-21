@@ -1,0 +1,25 @@
+# Ballpark facts we fill in by hand, read by src/data/parks.py. MLB's venue list comes first;
+# a value here wins over MLB's, and an empty cell changes nothing. Lines starting with # are notes.
+# venue_id: MLB's venue number. roof: open, retractable or dome. cf_bearing_deg: compass direction
+# from home plate to center field (0 = north, 90 = east). neutral: yes or no, to overrule the rule
+# that a park where no team played 10 games in a season is a one-off neutral site.
+# The data report lists every park MLB leaves a fact out for; add a row here for each.
+# Rows added after the first real backfill (Dec 21, 2026). Coordinates come from Wikipedia unless the note
+# says otherwise. Elevations come from the free AWS Terrain Tiles (registry.opendata.aws/terrain-tiles),
+# read at each park's coordinates; at Fenway, Coors, Chase and Truist they land within 35 feet of MLB's
+# own figures. A dome and a one-off site need no direction to center field (see docs/decisions.md).
+venue_id,name,latitude,longitude,elevation_ft,roof,cf_bearing_deg,time_zone,neutral,note
+16,,33.73528,-84.38944,,,,,,"Turner Field, the Braves' park in 2015-16: MLB's venue list has no coordinates."
+2397,,,,33,,,,,"Tokyo Dome."
+2535,,,,10,,,,,"Hiram Bithorn Stadium, San Juan."
+2701,,25.7185,-100.3158,1758,,,,,"Walmart Park, Monterrey (Estadio de Beisbol Monterrey until 2025): MLB's venue list has no coordinates."
+2735,,,,520,,,,,"Journey Bank Ballpark (Bowman Field), Williamsport: the Little League Classic."
+3949,,,,552,,,,,"Rickwood Field, Birmingham."
+5010,,35.1391,-78.9991,276,,,,,"Fort Bragg Field, 2016: its exact spot on the base isn't published, so these are the base's coordinates. Double-check."
+5150,,,,38,,,,,"Gocheok Sky Dome, Seoul."
+5340,,19.404,-99.0855,7342,,,,,"Estadio Alfredo Harp Helu, Mexico City: MLB's venue list has no coordinates. About 2,240 m up, so thin air."
+5355,,,,3013,,,,,"Las Vegas Ballpark, Summerlin."
+5365,,,,1057,,,,,"TD Ameritrade Park (now Charles Schwab Field), Omaha."
+5381,,51.5388,-0.0171,21,,,,,"London Stadium: MLB's coordinates point at central London; these are the stadium's (latlong.net). Double-check."
+5445,,,,994,,,,,"Field of Dreams, Dyersville."
+6130,,36.5156,-82.2569,1451,,,,,"Bristol Motor Speedway: MLB's coordinates point at southern Georgia; these are the track's. Double-check."

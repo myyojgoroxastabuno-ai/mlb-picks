@@ -1,0 +1,8 @@
+# Same line endings on both laptops and in the cloud: text files use LF everywhere,
+# so a file never shows as "every line changed" after a partner edits it on Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.db binary
+*.parquet binary
