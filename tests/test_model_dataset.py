@@ -87,3 +87,12 @@ def test_take_and_seasons_in_keep_rows_together():
     assert np.array_equal(part.X, data.X[10:], equal_nan=True)
     picked = data.take(np.array([0, 5]))
     assert picked.game_ids == [data.game_ids[0], data.game_ids[5]]
+
+
+def test_games_without_a_result_load_only_for_predicting(engine, config):
+    rows = feature_rows(2024, 3)
+    rows[2].update(home_runs=None, away_runs=None, home_win=None)  # not played yet
+    store_features(engine, rows)
+    assert len(load_dataset(engine, config.settings, [2024])) == 2
+    upcoming = load_dataset(engine, config.settings, [2024], results_only=False)
+    assert len(upcoming) == 3 and np.isnan(upcoming.home_win[2]) and np.isnan(upcoming.home_runs[2])

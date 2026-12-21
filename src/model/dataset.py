@@ -83,8 +83,11 @@ def _as_mask(mask: np.ndarray, n: int) -> np.ndarray:
 
 
 def load_dataset(engine: Engine, settings: Any, seasons: Sequence[int], market: str = MONEYLINE,
-                 final: bool = False) -> Dataset:
-    """The stored features of these seasons. Moneyline leaves out ties; totals leave out 7-inning games."""
+                 final: bool = False, results_only: bool = True) -> Dataset:
+    """The stored features of these seasons. Moneyline leaves out ties; totals leave out 7-inning games.
+
+    results_only=False keeps games without a result yet (for predicting them).
+    """
     exam = settings.success.final_exam_season
     wanted = sorted(set(seasons))
     if exam in wanted and not final:
@@ -101,9 +104,9 @@ def load_dataset(engine: Engine, settings: Any, seasons: Sequence[int], market: 
     with engine.connect() as connection:
         rows = list(connection.execute(query))
     if market == MONEYLINE:
-        rows = [r for r in rows if r.home_win is not None]
+        rows = [r for r in rows if r.home_win is not None or (not results_only and r.home_runs is None)]
     else:
-        rows = [r for r in rows if r.scheduled_innings == 9]
+        rows = [r for r in rows if r.scheduled_innings == 9 and (r.home_runs is not None or not results_only)]
     if not rows:
         raise NoFeaturesError(f"No features stored for {', '.join(map(str, wanted))}. "
                               "Run python manage.py build-features first.")
@@ -121,8 +124,8 @@ def load_dataset(engine: Engine, settings: Any, seasons: Sequence[int], market: 
         home_team=np.array([r.home_team_id for r in rows], dtype=int),
         X=np.array([[np.nan if v is None else v for v in r[n_fixed:]] for r in rows], dtype=float),
         home_win=np.array([np.nan if r.home_win is None else r.home_win for r in rows], dtype=float),
-        away_runs=np.array([r.away_runs for r in rows], dtype=float),
-        home_runs=np.array([r.home_runs for r in rows], dtype=float),
+        away_runs=np.array([np.nan if r.away_runs is None else r.away_runs for r in rows], dtype=float),
+        home_runs=np.array([np.nan if r.home_runs is None else r.home_runs for r in rows], dtype=float),
         scheduled_innings=np.array([r.scheduled_innings for r in rows], dtype=int),
         feature_version=versions.pop(),
     )

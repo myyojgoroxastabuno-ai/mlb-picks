@@ -72,7 +72,8 @@ def store_features(engine: Engine, rows: list[dict[str, Any]], version: str = "t
         if "home_win" not in row:
             values["home_win"] = (1 if values["home_runs"] > values["away_runs"] else
                                   0 if values["home_runs"] < values["away_runs"] else None)
-        values["total_runs"] = values["away_runs"] + values["home_runs"]
+        values["total_runs"] = (None if values["home_runs"] is None
+                                else values["away_runs"] + values["home_runs"])
         full.append(values)
     with engine.begin() as connection:
         connection.execute(insert(features_table), full)
@@ -88,3 +89,27 @@ def feature_rows(season: int, count: int, start: date | None = None, **changes: 
         row.update(changes)
         rows.append(row)
     return rows
+
+
+SMALL_GRID = {
+    "PS5_MODEL_LIGHTGBM_NUM_LEAVES": "[3, 5]",
+    "PS5_MODEL_LIGHTGBM_ROUNDS": "[20, 40]",
+    "PS5_MODEL_LIGHTGBM_MIN_DATA_IN_LEAF": "[20]",
+    "PS5_MODEL_LIGHTGBM_LAMBDA_L2": "[1.0]",
+    "PS5_MODEL_LIGHTGBM_LEARNING_RATE": "0.1",
+    "PS5_MODEL_LOGISTIC_PENALTIES": "[1.0, 100.0]",
+}
+
+
+def store_dataset(engine: Engine, data: Dataset) -> None:
+    """Put a made-up Dataset into a features table, as build-features would."""
+    rows = []
+    for i, game_id in enumerate(data.game_ids):
+        row: dict[str, Any] = {name: (None if np.isnan(v) else float(v)) for name, v in zip(data.columns, data.X[i],
+                                                                                          strict=True)}
+        row.update(game_id=game_id, season=int(data.seasons[i]), us_date=data.dates[i].astype(object),
+                   away_team_id=int(data.away_team[i]), home_team_id=int(data.home_team[i]),
+                   home_win=int(data.home_win[i]), away_runs=int(data.away_runs[i]),
+                   home_runs=int(data.home_runs[i]))
+        rows.append(row)
+    store_features(engine, rows, version=data.feature_version)
