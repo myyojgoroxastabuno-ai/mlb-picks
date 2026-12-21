@@ -106,7 +106,7 @@ def predict_day(engine: Engine, settings: object, registry: Registry, day: date,
                 version: str | None = None) -> tuple[Entry, list[GamePrediction]]:
     entry = choose(registry, version)
     try:
-        data = day_data(engine, settings, day, registry.final_exam_done())
+        data = day_data(engine, settings, day, registry.final_exam_done(entry.market))
     except NoFeaturesError:
         return entry, []
     if not len(data):

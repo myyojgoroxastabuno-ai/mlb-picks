@@ -132,6 +132,11 @@ def test_the_exam_is_for_one_model_only(tmp_path) -> None:
     with pytest.raises(ExamError, match="runs once, for one model"):
         exam_entry(registry, "ml-20261222-1")
     assert exam_entry(registry, "ml-20261221-1") is first
+    assert registry.final_exam_done() and not registry.final_exam_done("total")
+    totals = fake_entry("tot-20270301-1")
+    totals.market = "total"  # totals (week 10) get their own exam
+    registry.entries.append(totals)
+    assert exam_entry(registry, None, "total") is totals
 
 
 def test_the_exam_needs_a_saved_model(tmp_path, monkeypatch, capsys) -> None:

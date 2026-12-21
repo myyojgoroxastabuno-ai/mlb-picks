@@ -67,10 +67,12 @@ class ModelExam:
                 f"{g.low:+.4f} to {g.high:+.4f}); criterion 2's 2026 part {'met' if self.not_worse else 'not met'}")
 
 
-def exam_entry(registry: Registry, version: str | None) -> Entry:
-    """The model the exam is for: the one asked for, else the live one, else the newest candidate."""
-    done = [e for e in registry.entries if e.final_exam and e.final_exam.get("model")]
-    entry = choose(registry, version)
+def exam_entry(registry: Registry, version: str | None, market: str = MONEYLINE) -> Entry:
+    """The model the exam is for: the one asked for, else the live one, else the newest candidate.
+
+    Each market (moneyline now, totals in week 10) has its own exam, for one model only."""
+    entry = choose(registry, version, market)
+    done = [e for e in registry.entries if e.market == entry.market and e.final_exam and e.final_exam.get("model")]
     if done and done[0].version != entry.version:
         raise ExamError(f"The final exam already ran, for {done[0].version}: it runs once, for one model. Its report "
                         f"is {done[0].final_exam['model']['report']}.")  # type: ignore[index]

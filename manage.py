@@ -413,7 +413,8 @@ def _challenger_check(config: Config, registry: object, version: str) -> object:
         if not seasons:
             return challenger_check({}, {}, {}, {}, date_type.fromisoformat(entry.trained_through),
                                     config.settings.model.challenger_window_games)
-        data = load_dataset(dbs.history, config.settings, seasons, entry.market, final=registry.final_exam_done())
+        data = load_dataset(dbs.history, config.settings, seasons, entry.market,
+                            final=registry.final_exam_done(entry.market))
         chances = load_model(registry, entry).chances(data)
     finally:
         dbs.dispose()
