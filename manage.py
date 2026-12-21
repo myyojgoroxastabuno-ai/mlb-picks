@@ -14,6 +14,7 @@
     python manage.py models           list the saved models; promote <version> and rollback change the live one
     python manage.py predict --date D show one day's chances and reasons from the live model
     python manage.py blend            fit the blend of market and model, write its report (--save)
+    python manage.py backtest         replay the seasons with odds day by day (--from, --to)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -448,6 +449,28 @@ def cmd_blend(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backtest(args: argparse.Namespace) -> int:
+    from src.betting.jobs import backtest_job
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("backtest")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backtest", redact=config.secrets.redact) as run:
+            job = backtest_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.first, args.last,
+                               args.version)
+            run.message = job.summary()
+    finally:
+        dbs.dispose()
+    log.info("%s.", job.summary())
+    print(f"\nReport: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -548,6 +571,18 @@ def build_parser() -> argparse.ArgumentParser:
     blend.add_argument("--save", action="store_true", help="write the fitted weights into config/settings.toml")
     blend.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
     blend.set_defaults(func=cmd_blend)
+    backtest = commands.add_parser(
+        "backtest", help="replay each development season with odds day by day, as if the system had been live",
+        description="Replay picks, price checks, leans, stakes, results and the bankroll day by day for each "
+                    "development season with odds, and write reports/backtest_<date>.md with bankroll charts and "
+                    "every bet in a CSV. Nothing is written to live.db.",
+    )
+    backtest.add_argument("--from", dest="first", type=season_arg, help="first season (default: the first "
+                                                                         "development season)")
+    backtest.add_argument("--to", dest="last", type=season_arg, help="last season (default: the last development "
+                                                                      "season)")
+    backtest.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    backtest.set_defaults(func=cmd_backtest)
     return parser
 
 

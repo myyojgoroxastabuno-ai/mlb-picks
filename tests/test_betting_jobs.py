@@ -103,3 +103,42 @@ def test_the_blend_command_without_a_model_explains(project, monkeypatch, capsys
     monkeypatch.setattr(manage, "ROOT", project)
     assert manage.main(["blend"]) == 1
     assert "python manage.py train" in capsys.readouterr().err
+
+
+def test_the_backtest_job_writes_its_report_chart_and_bets(config: Config, dbs: Databases) -> None:
+    from src.betting.jobs import backtest_job
+
+    games = fake_games(n=4800, weights=(0.0, 1.0, 1.0), seasons=(2024, 2025), close_drift=0.5)
+    store_history(dbs.history, games.take(games.seasons == 2025))  # odds for 2025 only, like now
+    registry = write_model(config.root, games)
+    job = backtest_job(config, dbs.history, registry, NOW)
+    reports = config.root / "reports"
+    assert job.report == reports / "backtest_2026-12-22.md"  # the Manila date: 2 AM on Dec 22
+    assert (reports / "backtest_2026-12-22_2025.svg").exists()
+    assert (reports / "backtest_2026-12-22_bets.csv").exists()
+    assert list(job.backtest.runs) == [2025] and 2024 in job.backtest.waiting
+    assert job.summary().startswith("Backtest for ml-20261221-1 on 2025: ")
+    assert "Waiting for odds (the paid month): 2019, 2021, 2022, 2023, 2024." in job.report.read_text(encoding="utf-8")
+
+
+def test_the_backtest_never_replays_the_final_exam(config: Config) -> None:
+    from src.betting.jobs import backtest_seasons
+
+    assert backtest_seasons(config, None, None) == [2019, 2021, 2022, 2023, 2024, 2025]
+    assert backtest_seasons(config, 2021, 2025) == [2021, 2022, 2023, 2024, 2025]
+    with pytest.raises(BlendError, match="final exam"):
+        backtest_seasons(config, 2025, 2026)
+    with pytest.raises(BlendError, match="No development season"):
+        backtest_seasons(config, 2016, 2018)
+
+
+def test_the_backtest_command_runs_end_to_end(project, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(manage, "ROOT", project)
+    config = load_config(project, environ={})
+    databases = open_databases(config)
+    games = fake_games(n=2400, seasons=(2025,))
+    store_history(databases.history, games)
+    write_model(project, games)
+    databases.dispose()
+    assert manage.main(["backtest", "--from", "2021", "--to", "2025"]) == 0
+    assert "reports/backtest_" in capsys.readouterr().out.replace("\\", "/")

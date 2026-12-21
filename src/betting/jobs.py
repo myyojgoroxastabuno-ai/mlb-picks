@@ -20,6 +20,9 @@ from pathlib import Path
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from src.betting.backtest import Backtest, run_backtest, summarize
+from src.betting.backtest_report import bankroll_svg, bets_csv
+from src.betting.backtest_report import render as render_backtest
 from src.betting.blend import (
     BlendError,
     BlendResult,
@@ -89,3 +92,61 @@ def blend_job(config: Config, engine: Engine, registry: Registry, now: datetime,
         saved = result.settings_weights
         save_weights(config.root / "config" / "settings.toml", saved)
     return BlendJob(entry, result, report, saved)
+
+
+@dataclass
+class BacktestJob:
+    entry: Entry
+    backtest: Backtest
+    report: Path
+
+    def summary(self) -> str:
+        bt = self.backtest
+        if not bt.runs:
+            return f"Backtest for {self.entry.version}: no development season has odds yet"
+        s = summarize(bt.singles, bt.level)
+        leans = [x.clv for x in bt.leans if x.clv is not None]
+        text = (f"Backtest for {self.entry.version} on {', '.join(map(str, bt.runs))}: {s.bets} strong picks, "
+                f"{s.won} won, profit {s.profit:+,.0f} PHP")
+        if s.bets:
+            text += f", ROI {s.roi.mean:+.1%} (likely {s.roi.low:+.1%} to {s.roi.high:+.1%})"
+        if leans:
+            text += f"; {len(bt.leans):,} shadow leans, average CLV {sum(leans) / len(leans) * 100:+.2f} points"
+        return text
+
+
+def backtest_seasons(config: Config, first: int | None, last: int | None) -> list[int]:
+    """The development seasons from first to last; 2026, the final exam, is never one of them."""
+    dev = sorted(config.settings.success.dev_seasons)
+    first = dev[0] if first is None else first
+    last = dev[-1] if last is None else last
+    exam = config.settings.success.final_exam_season
+    if first <= exam <= last:
+        raise BlendError(f"{exam} is the final exam: it's replayed only once, by python manage.py train --final, "
+                         "when its odds exist. Pick development seasons, like --from 2021 --to 2025.")
+    seasons = [s for s in dev if first <= s <= last]
+    if not seasons:
+        raise BlendError(f"No development season between {first} and {last}. They are {', '.join(map(str, dev))}.")
+    return seasons
+
+
+def backtest_job(config: Config, engine: Engine, registry: Registry, now: datetime, first: int | None = None,
+                 last: int | None = None, version: str | None = None) -> BacktestJob:
+    settings = config.settings
+    seasons = backtest_seasons(config, first, last)
+    entry = choose(registry, version)
+    games = load_games(engine, registry, entry)
+    bt = run_backtest(games, seasons, settings, entry.version)
+    reports = config.root / "reports"
+    reports.mkdir(exist_ok=True)
+    stem = f"backtest_{to_manila(now).date().isoformat()}"
+    charts = {}
+    for season, run in bt.runs.items():
+        name = f"{stem}_{season}.svg"
+        (reports / name).write_text(bankroll_svg(run), encoding="utf-8")
+        charts[season] = name
+    if bt.runs:
+        (reports / f"{stem}_bets.csv").write_text(bets_csv(bt), encoding="utf-8", newline="\n")
+    report = reports / f"{stem}.md"
+    report.write_text(render_backtest(bt, settings, f"{format_manila(now)}, Manila", charts), encoding="utf-8")
+    return BacktestJob(entry, bt, report)
