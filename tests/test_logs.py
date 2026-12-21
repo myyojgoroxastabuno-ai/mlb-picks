@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 from datetime import datetime
 
-from src.logs import get_logger, setup_logging
+from src.logs import FILE_ONLY, get_logger, setup_logging
 from src.timeutil import MANILA, UTC
 
 
@@ -83,3 +83,11 @@ def test_calling_setup_twice_does_not_double_lines(tmp_path):
     get_logger("x").info("once")
     assert screen.getvalue().count("once") == 1
     assert next(tmp_path.glob("*.log")).read_text(encoding="utf-8").count("once") == 1
+
+
+def test_file_only_lines_skip_the_screen(tmp_path):
+    screen = io.StringIO()
+    setup_logging(tmp_path, stream=screen)
+    get_logger("hello").error("hello failed: Telegram refused", extra=FILE_ONLY)
+    assert "Telegram refused" in next(tmp_path.glob("*.log")).read_text(encoding="utf-8")
+    assert screen.getvalue() == ""

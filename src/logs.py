@@ -22,6 +22,7 @@ from typing import TextIO
 from src.timeutil import MANILA, now_utc
 
 ROOT_LOGGER = "ps5"
+FILE_ONLY = {"file_only": True}  # log.error("...", extra=FILE_ONLY) writes to the file but not the screen
 
 
 def get_logger(name: str) -> logging.Logger:
@@ -52,6 +53,11 @@ class ConsoleFormatter(ManilaFormatter):
             clock, _, rest = line.partition("  ")
             line = f"{clock}  {record.levelname}: {rest}"
         return line
+
+
+def shown_on_screen(record: logging.LogRecord) -> bool:
+    """False for lines logged with extra=FILE_ONLY, which the screen already shows another way."""
+    return not getattr(record, "file_only", False)
 
 
 class RedactFilter(logging.Filter):
@@ -136,6 +142,7 @@ def setup_logging(
     if console:
         to_screen = logging.StreamHandler(stream or sys.stderr)
         to_screen.setFormatter(ConsoleFormatter())
+        to_screen.addFilter(shown_on_screen)
         handlers.append(to_screen)
     for handler in handlers:
         if redact is not None:

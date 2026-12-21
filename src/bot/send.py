@@ -82,12 +82,12 @@ class Telegram:
         token: str,
         chat_id: str,
         transport: Transport | None = None,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         self._token = token
         self.chat_id = str(chat_id)
         self._transport = transport or requests_transport
-        self._sleep = sleep
+        self._sleep = sleep if sleep is not None else time.sleep  # tests pass a fake that doesn't wait
 
     def __repr__(self) -> str:  # never shows the token
         return f"Telegram(chat_id={self.chat_id!r})"
