@@ -38,7 +38,8 @@ def test_a_hitters_park_from_home_and_road_games(config: Config) -> None:
     for n in range(30):  # team 2 at home in park 10: 12 runs a game; on the road: 8
         day = DAY - timedelta(days=2 * n + 2)
         results.append(result(info(f"H{n}", day, away=3, home=2, venue_id=10), 6, 6 if n % 2 else 7))
-        results.append(result(info(f"R{n}", day - timedelta(days=1), away=2, home=4, venue_id=99), 4, 4 if n % 2 else 5))
+        road = info(f"R{n}", day - timedelta(days=1), away=2, home=4, venue_id=99)
+        results.append(result(road, 4, 4 if n % 2 else 5))
     values = run(config, results, [info("T", DAY, away=5, home=2, venue_id=10)])["T"]
     home_rpg = sum(12 if n % 2 else 13 for n in range(30)) / 30
     road_rpg = sum(8 if n % 2 else 9 for n in range(30)) / 30
