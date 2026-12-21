@@ -22,14 +22,21 @@ You type the commands below in PowerShell, inside the `mlb-picks` folder. Each b
 py list
 ```
 
-If `py` isn't recognized, or 3.12 isn't in the list, install the Python install manager and then Python 3.12:
+If `py` isn't recognized, install the Python install manager first:
 
 ```powershell
 winget install 9NQ7512CXL7T
+```
+
+If winget asks you to agree to the Store's terms, type Y. (You can also get it from the Microsoft Store: search for "Python Install Manager".) Then close and reopen PowerShell.
+
+If 3.12 isn't in what `py list` shows, install it:
+
+```powershell
 py install 3.12
 ```
 
-(If winget asks you to agree to the Store's terms, type Y. You can also get the install manager from the Microsoft Store: search for "Python Install Manager".) Close and reopen PowerShell afterwards.
+If it offers to add a folder to your PATH, either answer is fine; we only use `py` and `python`.
 
 **The code.** If you haven't yet:
 
@@ -55,6 +62,8 @@ Secrets live in `config/secrets.toml`. Git ignores that file, so it never reache
 Copy-Item config\secrets.example.toml config\secrets.toml
 code config\secrets.toml
 ```
+
+(No VS Code? `notepad config\secrets.toml` works too.)
 
 Replace each `PASTE-...` value, keeping the double quotes:
 
