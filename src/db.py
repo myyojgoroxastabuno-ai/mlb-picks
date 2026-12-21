@@ -1,0 +1,166 @@
+"""The two SQLite databases, through SQLAlchemy.
+
+data/mlb.db holds history: past seasons' games, players and odds (filled from Phase 1).
+data/live.db holds this season: games, picks, leans, bets, odds and job runs. It stays
+small (under paths.live_db_max_mb) so it can move to the cloud in version 2.
+
+Times are stored in UTC. A UTCDateTime column refuses a time without a time zone, so a
+local time can never sneak in by mistake.
+"""
+
+from __future__ import annotations
+
+import socket
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Date, DateTime, Engine, Integer, String, Text, create_engine, event
+from sqlalchemy.engine import URL
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.types import TypeDecorator
+
+from src.config import Config
+from src.timeutil import UTC, now_utc
+
+MESSAGE_LIMIT = 2000  # job_runs.message keeps at most this many characters
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """A date and time stored in UTC. Only time-zone-aware values go in."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Any) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Store times with a time zone, like src.timeutil.now_utc(), never a bare local time.")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    def process_result_value(self, value: datetime | None, dialect: Any) -> datetime | None:
+        return None if value is None else value.replace(tzinfo=UTC)
+
+
+class HistoryBase(DeclarativeBase):
+    """Tables in data/mlb.db. Phase 1 adds games, players, ballparks and more."""
+
+
+class LiveBase(DeclarativeBase):
+    """Tables in data/live.db: this season's games, picks, leans, bets, odds and job runs."""
+
+
+class JobRun(LiveBase):
+    """One run of a command or scheduled job: what ran, when, where and how it went."""
+
+    __tablename__ = "job_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job: Mapped[str] = mapped_column(String(40), index=True)  # like "daily" or "hello"
+    for_date: Mapped[date | None] = mapped_column(Date, index=True)  # the US date it worked on, if any
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime)  # when it started, UTC
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # when it ended, UTC; empty while running
+    status: Mapped[str] = mapped_column(String(10))  # running, ok or failed
+    message: Mapped[str | None] = mapped_column(Text)  # a one-line summary, or the error
+    host: Mapped[str | None] = mapped_column(String(80))  # the computer that ran it
+
+    def __repr__(self) -> str:
+        return f"JobRun({self.job} {self.status} at {self.started_at:%Y-%m-%d %H:%M} UTC)"
+
+
+def _sqlite_settings(dbapi_connection: Any, _record: Any) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON")  # keep links between tables honest
+    cursor.execute("PRAGMA busy_timeout = 10000")  # wait up to 10 s if another job is writing
+    cursor.close()
+
+
+def make_engine(path: Path) -> Engine:
+    """Open (or create) one SQLite database file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(URL.create("sqlite", database=str(path)))  # URL.create copes with spaces in paths
+    event.listen(engine, "connect", _sqlite_settings)
+    return engine
+
+
+@dataclass(frozen=True)
+class Databases:
+    """The two open databases."""
+
+    history: Engine
+    live: Engine
+    history_path: Path
+    live_path: Path
+
+    def dispose(self) -> None:
+        """Close every connection, so the files can be copied or deleted."""
+        self.history.dispose()
+        self.live.dispose()
+
+
+def open_databases(config: Config) -> Databases:
+    """Open both databases, creating the files and any missing tables. Safe to run any time."""
+    paths = config.settings.paths
+    history_path = config.path(paths.history_db)
+    live_path = config.path(paths.live_db)
+    history = make_engine(history_path)
+    live = make_engine(live_path)
+    HistoryBase.metadata.create_all(history)  # adds missing tables, never changes existing ones
+    LiveBase.metadata.create_all(live)
+    return Databases(history, live, history_path, live_path)
+
+
+def size_mb(path: Path) -> float:
+    """A database file's size in megabytes, or 0 if it doesn't exist yet."""
+    path = Path(path)
+    return path.stat().st_size / 1_000_000 if path.exists() else 0.0
+
+
+@dataclass
+class RunNote:
+    """Handed to the code inside job_run(); set .message to a one-line summary."""
+
+    id: int
+    message: str | None = None
+
+
+def _finish(engine: Engine, run_id: int, status: str, message: str | None) -> None:
+    with Session(engine) as session:
+        run = session.get(JobRun, run_id)
+        if run is not None:
+            run.status = status
+            run.ended_at = now_utc()
+            run.message = message[:MESSAGE_LIMIT] if message else None
+            session.commit()
+
+
+@contextmanager
+def job_run(
+    engine: Engine,
+    job: str,
+    for_date: date | None = None,
+    redact: Callable[[str], str] | None = None,
+) -> Iterator[RunNote]:
+    """Record a job in job_runs: 'running' at the start, then 'ok' or 'failed' with the reason.
+
+        with job_run(dbs.live, "hello") as run:
+            ...do the work...
+            run.message = "Sent the hello message"
+    """
+    with Session(engine) as session:
+        row = JobRun(job=job, for_date=for_date, started_at=now_utc(), status="running", host=socket.gethostname()[:80])
+        session.add(row)
+        session.commit()
+        note = RunNote(row.id)
+    try:
+        yield note
+    except BaseException as err:  # also record Ctrl+C, then let it stop the program
+        text = "Stopped by hand (Ctrl+C)" if isinstance(err, KeyboardInterrupt) else f"{type(err).__name__}: {err}"
+        _finish(engine, note.id, "failed", redact(text) if redact else text)
+        raise
+    _finish(engine, note.id, "ok", redact(note.message) if (redact and note.message) else note.message)
