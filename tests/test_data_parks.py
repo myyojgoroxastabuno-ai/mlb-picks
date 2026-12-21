@@ -64,6 +64,20 @@ def test_the_data_report_lists_missing_facts(mlb: dict[int, dict]) -> None:
     assert parks.missing_facts(rows) == ["A One-Off Stadium (venue 5000): no elevation_ft, roof, cf_bearing_deg"]
 
 
+def test_a_dome_or_a_one_off_site_needs_no_direction_to_center_field() -> None:
+    park = {"name": "A Park", "latitude": 40.0, "longitude": -75.0, "elevation_ft": 20, "roof": "open",
+            "cf_bearing_deg": None, "time_zone": "America/New_York", "neutral": False}
+    rows = [{**park, "venue_id": 1}, {**park, "venue_id": 2, "roof": "dome"}, {**park, "venue_id": 3, "neutral": True}]
+    assert parks.missing_facts(rows) == ["A Park (venue 1): no cf_bearing_deg"]
+
+
+def test_the_committed_parks_file_reads_cleanly() -> None:
+    overrides = load_overrides(REPO)
+    assert overrides[5340]["elevation_ft"] > 7000  # Mexico City's thin air
+    assert all(-90 <= row.get("latitude", 0) <= 90 and -180 <= row.get("longitude", 0) <= 180
+               for row in overrides.values())
+
+
 @pytest.mark.parametrize(
     ("line", "complaint"),
     [

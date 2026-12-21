@@ -61,8 +61,8 @@ class FakeSites:
             ids = [int(i) for i in params["venueIds"].split(",")]
             venues = [{"id": i, "name": f"Park {i}", "fieldInfo": {"roofType": "Open"},
                        "timeZone": {"id": "America/New_York"},
-                       "location": {"defaultCoordinates": {"latitude": 40.0, "longitude": -75.0}, "elevation": 100,
-                                    **({} if i == 1 else {"azimuthAngle": 30.0})}} for i in ids]
+                       "location": {"defaultCoordinates": {"latitude": 40.0, "longitude": -75.0}, "azimuthAngle": 30.0,
+                                    **({} if i == 1 else {"elevation": 100})}} for i in ids]
             return Reply(200, json.dumps({"venues": venues}).encode())
         return Reply(404, b"")
 
@@ -104,7 +104,7 @@ def test_a_backfill_loads_links_and_reports(setup: tuple[Config, Databases, Fake
     report = result.report_path.read_text(encoding="utf-8")
     assert result.report_path == config.path("reports/data_report_2026-12-21.md")
     assert "| 2021 | 4 | 4 | 1 | 2 | 1 | 0 | 1 | 0 | 0 |" in report
-    assert "Park 1 (venue 1): no cf_bearing_deg" in report
+    assert "Park 1 (venue 1): no elevation_ft" in report
     assert "## 2021: notes from loading" in report and "seakt001 pitched twice" in report
     assert sites.count("chadwickbureau") == 16 and sites.count("2021csvs.zip") == 1
 

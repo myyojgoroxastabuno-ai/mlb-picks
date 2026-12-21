@@ -130,10 +130,10 @@ Start a phase in plan mode (press Shift+Tab until it says "plan mode on"). The f
 python manage.py backfill
 ```
 
-This fills `data/mlb.db` with every MLB game from 2015 to 2026: scores, runs by inning, starting pitchers, lineups, every player's batting and pitching line, and the ballparks. The first run downloads about 30 files (Retrosheet's 12 season files, the Chadwick register's 16 player files, MLB's schedules and ballparks), so give it 15 to 30 minutes. Downloads are kept in `data/raw/`, so nothing downloads twice.
+This fills `data/mlb.db` with every MLB game from 2015 to 2026: scores, runs by inning, starting pitchers, lineups, every player's batting and pitching line, and the ballparks. The first run downloads about 40 files, roughly 250 MB (Retrosheet's 12 season files, the Chadwick register's 16 player files, MLB's schedules and ballparks), so give it 5 to 30 minutes, depending on the connection, and keep about 500 MB free (the finished `data/mlb.db` is about 170 MB). Downloads are kept in `data/raw/`, so nothing downloads twice. A test run in the cloud on Dec 21, 2026 loaded all 28,102 games, and every season said OK.
 
 - If it stops (the Wi-Fi drops, the laptop sleeps, you press Ctrl+C), run the same command again. It carries on from where it stopped, and a second run never adds duplicates.
-- At the end it writes a data report, `reports/data_report_<date>.md`. Open it: the table should show about 2,430 regular-season games for each season (898 for 2020), and every season should say OK. Anything listed as a problem needs a look before Phase 2.
+- At the end it writes a data report, `reports/data_report_<date>.md`. Open it: the table should show about 2,430 regular-season games for each season (898 for 2020), and every season should say OK. A season one or two games short names the teams that played 161 (a rained-out game never made up) or 163 (a tiebreaker). Anything listed as a problem needs a look before Phase 2.
 - `python manage.py backfill --from 2024 --to 2024` loads one season. `--redo` downloads and loads the chosen seasons again, for when Retrosheet publishes corrections.
 - `python manage.py game NYA202404010` shows one stored game (score, runs by inning, starters, lineups) with its mlb.com link, to compare by eye.
 
@@ -234,8 +234,10 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - **IDs.** A game is known by a Retrosheet-style ID, like `NYA202404010` (home team, US date, game number), a player by his MLB ID, a team by its MLB team ID and a ballpark by its MLB venue ID. Every table and column is in [docs/data_dictionary.md](docs/data_dictionary.md).
 - **What's left out.** Spring training, exhibitions and All-Star games. Postponed games appear once, on the day they were made up. A suspended game keeps the day it began, and `completed_us_date` says when it finished, since its result isn't known before then.
 - **Official numbers.** Where Retrosheet lists its own count and the official one, we keep the official one, to match MLB's box scores.
-- **Checks.** About 2,430 regular-season games a season (898 in 2020), no team playing two games at once outside a doubleheader, runs by inning that add up, two starters and two full lineups per game, and 9 scheduled innings (7 for doubleheader games in 2020 and 2021). The data report lists every problem and note.
-- **Ballparks.** MLB gives each park's location, elevation, roof and the direction from home plate to center field. `data/static/parks.csv` fills any gap the report names. A park where no team played 10 games in a season is a one-off neutral site, and `games.neutral_site` marks every game away from its home team's usual park.
+- **Home team.** The team whose ballpark it is, as Retrosheet records it. In 36 games moved to the visitors' park (most of them in 2020), the visitors still batted last and MLB calls them the home team; we keep the park's team as home and set `home_bats_first`. Odds are matched to games by team names, never by which side is home.
+- **Checks.** About 2,430 regular-season games a season (898 in 2020), no team playing two games at once outside a doubleheader, runs by inning that add up, two starters and two full lineups per game, and 9 scheduled innings (7 in 2020 and 2021 for doubleheader games, and for a game played the day a suspended game between the same teams finished). The data report lists every problem and note, and explains each season's game count.
+- **Ballparks.** MLB gives each park's location, elevation, roof and the direction from home plate to center field. `data/static/parks.csv` fills the gaps (14 parks so far, with sources in its notes). A park where no team played 10 games in a season is a one-off neutral site, and `games.neutral_site` marks every game away from its home team's home parks: the one it used most that season, plus any with 10 or more home games (so Toronto's 2021 games in Dunedin and Buffalo are home games).
+- **MLB's box scores against Retrosheet.** On 30 real games every row matched except four known gaps, which Phase 6's parity test leaves out: double plays (MLB's box scores have none), runners left on base in extra innings (MLB counts the automatic runner), the last half-inning of a rain-shortened game, and day or night on suspended games.
 
 ### Logs
 
@@ -270,4 +272,5 @@ After `python manage.py backfill` has finished on one laptop:
 - The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 - Player IDs come from the [Chadwick Baseball Bureau](https://github.com/chadwickbureau/register) register, used under the Open Data Commons Attribution License.
 - Game IDs, schedules, teams, ballparks and this season's box scores come from the MLB Stats API, for individual, non-commercial use under [MLB Advanced Media's notice](http://gdx.mlb.com/components/copyright.txt).
+- A few ballpark elevations in `data/static/parks.csv` were read from the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), which combine public elevation data such as the USGS's.
 - Phase 2 adds the Open-Meteo credit here.

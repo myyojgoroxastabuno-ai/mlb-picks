@@ -84,17 +84,21 @@ def test_played_games_are_listed_once_on_the_day_they_began(played: dict[int, Sc
     assert suspended.first_pitch_utc == datetime(2021, 6, 2, 2, 7, tzinfo=UTC)  # when it began, not when it resumed
 
 
-def test_a_suspended_game_seen_after_it_ended_keeps_both_days() -> None:
-    """Afterwards MLB marks both listings Final, and both keep the first day as officialDate."""
+def test_a_suspended_game_seen_after_it_ended_keeps_its_first_days_facts() -> None:
+    """Afterwards MLB marks both listings Final, and both keep the first day as officialDate.
+    This one was also finished in another park, as DET201905190 was (begun in Detroit, ended in Oakland)."""
     data = load("schedule_2021.json")
     for day in data["dates"]:
         for game in day["games"]:
             if game["gamePk"] == 634004:
                 game["status"] = {"abstractGameState": "Final", "codedGameState": "F", "detailedState": "Final"}
+                if day["date"] == "2021-06-02":
+                    game["venue"] = {"id": 10, "name": "Oakland Coliseum"}
+                    game["doubleHeader"], game["gameNumber"] = "Y", 1
     (game,) = [g for g in played_games(parse_schedule(data)) if g.game_pk == 634004]
-    assert (game.us_date, game.completed_us_date, game.listed_on) == (date(2021, 6, 1), date(2021, 6, 2),
-                                                                      date(2021, 6, 2))
+    assert (game.us_date, game.completed_us_date, game.state) == (date(2021, 6, 1), date(2021, 6, 2), "final")
     assert (game.first_pitch_utc, game.day_night) == (datetime(2021, 6, 2, 2, 7, tzinfo=UTC), "night")
+    assert (game.venue_id, game.game_number, game.away_score, game.home_score) == (1, 0, 2, 6)
 
 
 def test_both_sources_give_the_same_rows_for_the_same_game(played: dict[int, ScheduledGame], retro: GameRows) -> None:

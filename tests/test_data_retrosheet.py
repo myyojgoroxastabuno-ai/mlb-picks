@@ -123,6 +123,18 @@ def test_official_numbers_are_kept_when_retrosheet_lists_two(season: GameRows) -
     assert len(kept) == 1 and kept[0]["h"] == int(official["b_h"])
 
 
+def test_a_batter_with_lines_for_both_teams_keeps_the_first(tmp_path: Path, teams: TeamCodes) -> None:
+    """Danny Jansen batted for Toronto and then Boston in one game, finished after his trade."""
+    def traded(columns: list[str], rows: Rows) -> tuple[list[str], Rows]:
+        first = next(r for r in rows if r["gid"] == "NYA202104010" and r["id"] == "bosat001")
+        return columns, [*rows, {**first, "team": "NYA", "b_lp": "9", "b_seq": "2", "vishome": "h"}]
+
+    season = read_season(make_retrosheet_zip(tmp_path, edit={"batting": traded}), 2021, teams, sample_player_ids())
+    lines = [b for b in season.batting_lines if b["retro_id"] == "bosat001" and b["game_id"] == "NYA202104010"]
+    assert len(lines) == 1 and lines[0]["team_id"] == 111
+    assert any("bosat001 has two batting lines" in p for p in season.problems)
+
+
 def test_a_pitcher_who_never_batted_gets_no_batting_line(season: GameRows) -> None:
     ids = sample_player_ids()
     boston_starter = ids["bosjt001"]  # listed in batting.csv with no lineup spot, as Retrosheet does

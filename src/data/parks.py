@@ -136,9 +136,10 @@ def build_venues(
 
     games_per_season: venue ID -> {season: games played there}, from the linked games.
     retro_codes: venue ID -> the Retrosheet park code its games carry.
+    A parks.csv row for a park that is neither in MLB's list nor in our games is skipped.
     """
     rows = []
-    for venue_id in sorted(set(mlb) | set(overrides) | set(games_per_season)):
+    for venue_id in sorted(set(mlb) | set(games_per_season)):
         facts = dict(mlb.get(venue_id) or {})
         mine = overrides.get(venue_id) or {}
         row: dict[str, Any] = {
@@ -160,10 +161,15 @@ def build_venues(
 
 
 def missing_facts(rows: Iterable[Mapping[str, Any]]) -> list[str]:
-    """One line per park that lacks a fact Phase 2 needs, for the data report."""
+    """One line per park that lacks a fact Phase 2 needs, for the data report.
+
+    A dome needs no direction to center field (no wind inside), and neither does a one-off
+    neutral site: its few games treat the wind as unknown, as games before 2024 do.
+    """
     lines = []
     for row in rows:
-        gaps = [fact for fact in FACTS if row.get(fact) is None]
+        needs_bearing = row.get("roof") != "dome" and not row.get("neutral")
+        gaps = [fact for fact in FACTS if row.get(fact) is None and (fact != "cf_bearing_deg" or needs_bearing)]
         if gaps:
             lines.append(f"{row['name']} (venue {row['venue_id']}): no {', '.join(gaps)}")
     return lines

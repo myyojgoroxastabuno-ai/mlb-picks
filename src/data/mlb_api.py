@@ -177,10 +177,12 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
 def played_games(entries: Iterable[ScheduledGame]) -> list[ScheduledGame]:
     """One entry per game that was played to the end, dated the day it began.
 
-    A suspended game keeps the day it began, as Retrosheet does, with that day's first
-    pitch, and completed_us_date says when it finished: the day of the listing where it
-    ended (MLB keeps the first day as the resumed listing's officialDate). Postponed and
-    cancelled listings are dropped: a postponed game shows up again on its makeup day.
+    A suspended game keeps what its first day's listing says, as Retrosheet does: the day,
+    first pitch, ballpark (some are finished in another park) and doubleheader number. Only
+    the result comes from the listing where it ended, and completed_us_date is that
+    listing's day (MLB keeps the first day as the resumed listing's officialDate).
+    Postponed and cancelled listings are dropped: a postponed game shows up again on its
+    makeup day.
     """
     def day(entry: ScheduledGame) -> date:
         return entry.listed_on or entry.us_date
@@ -198,7 +200,8 @@ def played_games(entries: Iterable[ScheduledGame]) -> list[ScheduledGame]:
         first = min(started, key=day)
         began = min([e.started_on or e.us_date for e in finals] + [day(e) for e in started])
         ended = day(last)
-        played.append(replace(last, us_date=began, first_pitch_utc=first.first_pitch_utc, day_night=first.day_night,
+        played.append(replace(first, state=last.state, status=last.status, away_score=last.away_score,
+                              home_score=last.home_score, us_date=began,
                               completed_us_date=ended if ended != began else None))
     return sorted(played, key=lambda g: (g.us_date, g.home_team_id, g.game_number, g.game_pk))
 

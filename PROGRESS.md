@@ -17,8 +17,8 @@ The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticke
 
 **Done when** (copied from the phase file)
 
-- [ ] The backfill finished for 2015 to 2026 and resumes cleanly after a stop.
-- [ ] The data report shows the expected games per season and explains any gap.
+- [ ] The backfill finished for 2015 to 2026 and resumes cleanly after a stop. (Done in the cloud on Dec 21; repeat on the laptop.)
+- [ ] The data report shows the expected games per season and explains any gap. (Every season OK in the cloud run; each gap names its teams.)
 - [ ] Partner check: three games we pick match mlb.com (score, starters, lineups), and the season counts match the checks above.
 
 ## Phase 0, setup: built, waiting for the laptop checks
@@ -35,7 +35,8 @@ All 11 steps are built and pushed (see `LOG.md` and the git history). Its Done w
 
 - Myyo asked for Phase 1 to be built in the cloud session too ("Create the code"), on the same branch, `claude/project-thread-copzuw`, before Phase 0's laptop checks.
 - This cloud session can't reach Telegram, Retrosheet or the MLB Stats API yet, so the real download runs on the laptop unless those sites get allowed here.
-- Phase 1's code is built and tested on made-up samples in each source's real layout. Its Done when list needs the first real `python manage.py backfill`, which may turn up details the samples couldn't (like Retrosheet's exact names for postseason game types); the backfill stops with a plain message naming anything new.
+- Phase 1's code is built and tested on made-up samples in each source's real layout, and on real data: on Dec 21 the cloud session could reach Retrosheet and MLB (not the Chadwick register), ran the full backfill (all 28,102 games from 2015 to 2026, every season OK, stopped halfway and resumed cleanly, a third run finished in 3 seconds) and compared MLB's box scores with Retrosheet on 30 games. What that run found and fixed is in `docs/decisions.md` (the rows after "After the first real backfill"). The laptop still needs its own run, because the database isn't in Git.
+- Rows to double-check in `data/static/parks.csv`: Fort Bragg Field, London Stadium and Bristol Motor Speedway (see their notes).
 - The master prompt changed on Dec 21 (parlays are in version 1; no ArenaPlus email). `docs/master-prompt.md`, `AGENTS.md`, the phase files and `[money.parlay]` in the settings match it.
 
 ## Finished phases

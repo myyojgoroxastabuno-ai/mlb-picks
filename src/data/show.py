@@ -62,6 +62,8 @@ def describe_game(session: Session, key: str) -> str:
     if game.venue_id is not None:
         venue = session.get(Venue, game.venue_id)
         lines.append(f"Ballpark: {venue.name if venue else 'venue ' + str(game.venue_id)}")
+    if game.home_bats_first:  # a game moved to the visitors' park, where they still batted last
+        lines.append(f"{home} batted first in its own park, so mlb.com lists {away} as the home team")
     innings = f"{game.innings_played} innings" if game.innings_played else "innings unknown"
     if game.scheduled_innings != 9:
         innings += f", scheduled for {game.scheduled_innings}"

@@ -74,7 +74,7 @@ Key: `game_id`. No two games share `us_date`, `home_team_id` and `game_number`, 
 | `game_type` | one letter | `R` regular season (tiebreaker games count here), `F` wild card series, `D` division series, `L` league championship series, `W` World Series, `P` a postseason game whose round isn't known yet. | `R` |
 | `away_team_id` | whole number | The visiting team's MLB team ID. | `111` |
 | `home_team_id` | whole number | The home team's MLB team ID: the team whose ballpark it is, as Retrosheet records it, or the team listed as home at a neutral site. In a few games moved to the visitors' park, MLB calls the other team home because it still batted last; we don't (see `home_bats_first`). So match odds to games by team, not by which side is home. | `147` |
-| `venue_id` | whole number, may be empty | The ballpark's MLB venue ID, from MLB's schedule. | `3313` |
+| `venue_id` | whole number, may be empty | The ballpark's MLB venue ID, from MLB's schedule. A suspended game finished in another park keeps the park where it began, as Retrosheet does. | `3313` |
 | `retro_park_id` | text, may be empty | Retrosheet's code for the ballpark. | `NYC21` |
 | `neutral_site` | yes/no, may be empty | Yes when the game wasn't at one of the home team's home parks that season, like a game in London or the 2020 postseason. A team's home parks are the one where it played the most home games and any with at least 10 (setting `data_checks.neutral_site_max_games`), so Toronto's 2021 games in Dunedin and Buffalo count as home games. | `no` |
 | `first_pitch_utc` | date and time, UTC, may be empty | The scheduled first pitch, from MLB's schedule. For the second game of a doubleheader MLB sometimes lists an estimate. | `2024-04-01 23:05:00` |
@@ -218,9 +218,9 @@ Key: `venue_id`.
 | `name` | text | The park's name. | `Fenway Park` |
 | `city`, `country` | text, may be empty | Where it is. | `Boston`, `USA` |
 | `latitude`, `longitude` | decimal numbers, may be empty | Its location, for weather forecasts. | `42.346456`, `-71.097441` |
-| `elevation_ft` | whole number, may be empty | Height above sea level, in feet. | `21` |
+| `elevation_ft` | whole number, may be empty | Height above sea level, in feet. From MLB, or from `data/static/parks.csv` for the parks MLB leaves out (Mexico City's is 7,342). | `21` |
 | `roof` | text, may be empty | `open`, `retractable` or `dome`. | `open` |
-| `cf_bearing_deg` | decimal number, may be empty | Compass direction from home plate to center field: 0 north, 90 east. With the wind direction it tells whether the wind blows out or in. | `45.0` |
+| `cf_bearing_deg` | decimal number, may be empty | Compass direction from home plate to center field: 0 north, 90 east. With the wind direction it tells whether the wind blows out or in. Empty for domes, which have no wind, and for most one-off sites, whose few games treat the wind as unknown. | `45.0` |
 | `time_zone` | text, may be empty | The park's time zone. | `America/New_York` |
 | `neutral` | yes/no | A one-off site: no team played 10 or more games there in any season (setting `data_checks.neutral_site_max_games`), unless `parks.csv` says otherwise. | `no` |
 | `source` | text | Where its facts came from: `mlb`, `static` (parks.csv), both joined with `+`, or `games` when only the games mention it. | `mlb` |

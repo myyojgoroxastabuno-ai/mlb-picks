@@ -422,8 +422,12 @@ def _read_batting(
         if not _int(line["b_lp"]):
             continue  # a pitcher who never came to bat: Retrosheet lists him with no lineup spot and no stats
         player_id = player(line["id"])
-        if player_id is None or (game["game_id"], player_id) in seen:
-            rows.problems.append(f"{game['game_id']}: batter {line['id']!r} listed twice or without an ID")
+        if player_id is None:
+            rows.problems.append(f"{game['game_id']}: a batter without an ID")
+            continue
+        if (game["game_id"], player_id) in seen:  # like Danny Jansen, who batted for both teams in BOS202406260
+            rows.problems.append(f"{game['game_id']}: batter {line['id'].strip()} has two batting lines (for both "
+                                 "teams, in a game finished after a trade?); only the first is kept")
             continue
         seen.add((game["game_id"], player_id))
         rows.batting_lines.append({
