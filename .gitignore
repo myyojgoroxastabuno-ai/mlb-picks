@@ -1,10 +1,11 @@
 # Secrets: never committed. The safe template is config/secrets.example.toml.
 config/secrets.toml
 
-# Made on each laptop and never committed
-data/
-logs/
-.venv/
+# Made on each laptop and never committed. The leading / means the top-level folder only,
+# so src/data/ (our data-source code) is still committed.
+/data/
+/logs/
+/.venv/
 
 # Python and test leftovers
 __pycache__/

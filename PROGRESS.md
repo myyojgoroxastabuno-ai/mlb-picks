@@ -9,7 +9,7 @@ The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticke
 - [x] 1. Split `master-prompt.md` into `AGENTS.md`, `phases/` and `docs/master-prompt.md`; add `CLAUDE.md`, `PROGRESS.md` and `LOG.md`. Note: Brief saved word for word as `AGENTS.md`; all 11 phase files checked against `docs/master-prompt.md`, the Dec 21 export.
 - [x] 2. `.claude/settings.json` denies reading `config/secrets.toml`. Note: denies Claude Code's Read and Edit tools on `config/secrets.toml`; our own code still reads it.
 - [x] 3. The `/phase` and `/wrap-up` shortcuts in `.claude/skills/`. Note: `/phase N` gets the number as `$ARGUMENTS` and reads `phases/phase-N.md`; both shortcuts run only when typed. Try them on the laptop.
-- [x] 4. Python 3.12, the folders, `.venv`, a pinned `requirements.txt` and `.gitignore`. Note: Python 3.12.3 here (README step 1 covers installing it on Windows); `.venv` made, all 14 pinned packages installed, `pip check` clean; Windows wheels exist for every pin.
+- [x] 4. Python 3.12, the folders, `.venv`, a pinned `requirements.txt` and `.gitignore`. Note: Python 3.12.3 here (README step 1 covers installing it on Windows); `.venv` made, all 14 pinned packages installed, `pip check` clean; Windows wheels exist for every pin. `.gitignore` ignores only the top-level `data/` and `logs/`, so `src/data/` is committed (`tests/test_repo_files.py` checks it).
 - [ ] 5. `src/config.py` with `config/settings.toml`, `config/secrets.example.toml` and environment overrides.
 - [ ] 6. `src/timeutil.py`: UTC, US Eastern and Manila time, the US baseball date and the prediction moment.
 - [ ] 7. `src/logs.py`: logs to the screen and to `logs/`, one file per day.
