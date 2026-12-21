@@ -1,0 +1,26 @@
+# Secrets: never committed. The safe template is config/secrets.example.toml.
+config/secrets.toml
+
+# Made on each laptop and never committed
+data/
+logs/
+.venv/
+
+# Python and test leftovers
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Personal Claude Code files (the shared settings are in .claude/settings.json)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editor and system files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
