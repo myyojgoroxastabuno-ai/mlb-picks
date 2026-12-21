@@ -16,7 +16,7 @@ from src.betting.odds import (
 def test_implied_chance_is_one_over_the_price():
     assert implied_chance(1.95) == pytest.approx(0.5128, abs=1e-4)
     assert implied_chance(2.50) == pytest.approx(0.40)
-    with pytest.raises(OddsError, match="1.01 to 50"):
+    with pytest.raises(OddsError, match=r"1\.01 to 50"):
         implied_chance(0.9)
 
 

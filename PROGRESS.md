@@ -6,7 +6,7 @@
 
 The full steps are in [phases/phase-5.md](phases/phase-5.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
 
-- [ ] 1. `odds.py`: implied probability (1 ÷ decimal odds), fair probabilities with the bookmaker’s margin (“vig”) removed, and American to decimal odds.
+- [x] 1. `odds.py`: implied probability (1 ÷ decimal odds), fair probabilities with the bookmaker’s margin (“vig”) removed, and American to decimal odds. Note: Implied chance, the bookmaker's margin, no-vig chances, American odds and the reference haircut, re-using Phase 2's formulas.
 - [ ] 2. `blend.py`: fit result \~ logit(market no-vig chance at 3 PM) + logit(model) on the development seasons with odds (2021–2025), and report the model’s weight with its 95% range (success criterion 3). The blended chance uses these weights, stored as settings.
 - [ ] 3. `edge.py`: edge = blended chance × decimal odds − 1. Example: 0.53 × 1.95 − 1 = 0.0335, a 3.35% edge. Minimum odds worth betting = (1 + edge threshold) ÷ blended chance. Example: 1.03 ÷ 0.53 = 1.94. Until I enter my book’s price, use the reference price made 3% worse (setting).
 - [ ] 4. `stakes.py`: fixed mode, 1% of the starting bankroll, rounded to the nearest 10 PHP and respecting the book’s minimum bet (setting). Kelly mode waits for version 2.
