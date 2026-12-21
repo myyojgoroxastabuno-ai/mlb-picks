@@ -14,7 +14,7 @@ The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticke
 - [x] 6. `src/timeutil.py`: UTC, US Eastern and Manila time, the US baseball date and the prediction moment. Note: the prediction moment is 07:00 UTC for every US date, checked across the March and November clock changes; a 7:10 PM New York game on 1 Apr is a 1 Apr game though it starts 2 Apr in Manila; 15 tests.
 - [x] 7. `src/logs.py`: logs to the screen and to `logs/`, one file per day. Note: plain lines on screen and in `logs/<Manila date>.log` with Manila times; a new file at Manila midnight; secrets replaced with `***`; 7 tests.
 - [x] 8. `src/db.py`: `data/mlb.db`, `data/live.db` and the `job_runs` table. Note: both files are created when missing (never wiped); `job_runs` has job, for_date, started_at, ended_at, status, message and host, since END is an SQL keyword; Ctrl+C is recorded as failed; 11 tests.
-- [ ] 9. `src/bot/send.py`: Telegram messages to my chat ID only, and how to find the chat ID.
+- [x] 9. `src/bot/send.py`: Telegram messages to my chat ID only, and how to find the chat ID. Note: sends only to the chat ID in secrets (there's no other target); retries when Telegram says slow down; splits long messages; `recent_chats()` finds the chat ID, and step 10 adds `python manage.py chat-id` for it; tests use a fake Telegram; 18 tests.
 - [ ] 10. `manage.py` with `doctor`, `hello` and `test`.
 - [ ] 11. `README.md`, and templates for `docs/decisions.md` and `docs/data_dictionary.md`.
 
