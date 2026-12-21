@@ -7,7 +7,7 @@
 The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
 
 - [x] 1. Split `master-prompt.md` into `AGENTS.md`, `phases/` and `docs/master-prompt.md`; add `CLAUDE.md`, `PROGRESS.md` and `LOG.md`. Note: Brief saved word for word as `AGENTS.md`; all 11 phase files checked against `docs/master-prompt.md`, the Dec 21 export.
-- [ ] 2. `.claude/settings.json` denies reading `config/secrets.toml`.
+- [x] 2. `.claude/settings.json` denies reading `config/secrets.toml`. Note: denies Claude Code's Read and Edit tools on `config/secrets.toml`; our own code still reads it.
 - [ ] 3. The `/phase` and `/wrap-up` shortcuts in `.claude/skills/`.
 - [ ] 4. Python 3.12, the folders, `.venv`, a pinned `requirements.txt` and `.gitignore`.
 - [ ] 5. `src/config.py` with `config/settings.toml`, `config/secrets.example.toml` and environment overrides.
