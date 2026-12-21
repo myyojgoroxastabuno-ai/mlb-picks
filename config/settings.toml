@@ -27,6 +27,9 @@ retrosheet_season_url = "https://www.retrosheet.org/downloads/{season}/{season}c
 retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip"  # every postseason game, used if a season's file has none
 mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
 chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
+open_meteo_previous_runs_url = "https://previous-runs-api.open-meteo.com/v1/forecast"  # past forecasts, by how far ahead they were made
+free_odds_2025_url = "https://huggingface.co/datasets/minmaxxxer/mlb-closing-odds-2025/resolve/main/mlb_2025_closing_odds.csv"  # the free 2025 odds set (CC BY 4.0)
+odds_api_url = "https://api.the-odds-api.com/v4"  # The Odds API: live odds, and past odds on a paid plan
 
 [downloads]
 raw_dir = "data/raw"            # every download is kept here, so nothing downloads twice
@@ -41,6 +44,12 @@ max_games_short = 4             # up to 4 fewer is fine (rain-outs never made up
 max_games_over = 2              # up to 2 more is fine (tiebreaker games, like 2018's two)
 neutral_site_max_games = 10     # a park hosting fewer games than this in every season is a one-off neutral site;
                                 # a park where a team played this many home games in a season is one of its home parks
+
+[weather]
+first_season = 2024            # Open-Meteo's archive of day-ahead forecasts starts in January 2024; earlier games get none
+game_hours = 3                 # rain is added up over the first 3 hours from first pitch
+dome_temperature_c = 22.0      # a dome's neutral weather: about 72 F inside,
+dome_humidity_pct = 50         # 50% humidity, no wind and no rain
 
 [time]
 display_timezone = "Asia/Manila"    # times shown to me (UTC+8, no daylight saving)
@@ -77,6 +86,11 @@ stake_share = 0.01              # about 1% of the bankroll, counted inside the 6
 
 [odds_api]
 monthly_credit_budget = 400     # Phase 6: stay under 400 of the free plan's 500 credits a month
+sport = "baseball_mlb"          # The Odds API's name for MLB
+history_credit_limit = 20000   # the paid month's 20,000 credits: the past-odds download stops before going over
+history_seasons = [2021, 2022, 2023, 2024, 2026]  # the paid month's seasons (2025 comes from the free set)
+history_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Pinnacle plus 9 more: 10 books cost one region
+coverage_check_dates = 5       # the free coverage check looks at this many dates, 1 credit each
 
 [blend]
 # The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)

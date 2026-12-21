@@ -125,6 +125,10 @@ def test_misspelled_environment_variable_is_reported(config):
         ("PS5_SOURCES_CHADWICK_PEOPLE_URL", "https://example.org/people.csv", "needs {part}"),
         ("PS5_HISTORY_FIRST_SEASON", "2030", "history.first_season is after history.last_season"),
         ("PS5_DATA_CHECKS_MAX_GAMES_SHORT", "-1", "data_checks.max_games_short = -1"),
+        ("PS5_WEATHER_DOME_TEMPERATURE_C", "72", "should be a room temperature in Celsius"),  # Fahrenheit by mistake
+        ("PS5_ODDS_API_HISTORY_BOOKMAKERS", "[]", "odds_api.history_bookmakers should be a list"),
+        ("PS5_ODDS_API_HISTORY_CREDIT_LIMIT", "0", "odds_api.history_credit_limit = 0"),
+        ("PS5_SOURCES_ODDS_API_URL", "http://api.the-odds-api.com/v4", "sources.odds_api_url should be a web"),
     ],
 )
 def test_settings_that_break_the_money_rules_are_refused(project, variable, value, complaint):

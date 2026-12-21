@@ -230,7 +230,8 @@ def check_settings(settings: Settings) -> None:
         "success.final_exam_season", "model.first_season", "model.max_tuning_settings",
         "model.challenger_window_games", "history.first_season", "history.last_season", "downloads.retries",
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
-        "data_checks.neutral_site_max_games",
+        "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
+        "weather.dome_humidity_pct", "odds_api.history_credit_limit", "odds_api.coverage_check_dates",
     ):
         count(name)
     for name in ("data_checks.max_games_short", "data_checks.max_games_over"):
@@ -241,7 +242,8 @@ def check_settings(settings: Settings) -> None:
     if isinstance(pause, bool) or not isinstance(pause, (int, float)) or pause < 0.5:
         problems.append(f"downloads.pause_seconds = {pause!r} should be at least 0.5, to stay polite to the sites")
     for name in ("sources.retrosheet_season_url", "sources.retrosheet_postseason_url", "sources.mlb_api_url",
-                 "sources.chadwick_people_url"):
+                 "sources.chadwick_people_url", "sources.open_meteo_previous_runs_url", "sources.free_odds_2025_url",
+                 "sources.odds_api_url"):
         url = settings.get_path(name)
         if not isinstance(url, str) or not url.startswith("https://"):
             problems.append(f"{name} should be a web address starting with https://")
@@ -250,6 +252,15 @@ def check_settings(settings: Settings) -> None:
         problems.append("sources.retrosheet_season_url needs {season} where the year goes")
     if isinstance(people_url, str) and "{part}" not in people_url:
         problems.append("sources.chadwick_people_url needs {part} where the file's part (0-9 or a-f) goes")
+    dome = settings.weather.dome_temperature_c
+    if isinstance(dome, bool) or not isinstance(dome, (int, float)) or not 10 <= dome <= 35:
+        problems.append(f"weather.dome_temperature_c = {dome!r} should be a room temperature in Celsius, like 22")
+    books = settings.odds_api.history_bookmakers
+    if not books or not all(isinstance(b, str) and b for b in books):
+        problems.append("odds_api.history_bookmakers should be a list of bookmaker keys, like [\"pinnacle\"]")
+    seasons_wanted = settings.odds_api.history_seasons
+    if not all(isinstance(s, int) and not isinstance(s, bool) for s in seasons_wanted):
+        problems.append("odds_api.history_seasons should be a list of years, like [2021, 2022]")
     choice("project.mode", {"paper", "live"})
     choice("money.staking", {"fixed", "kelly"})
     if not problems:  # these compare values that passed the checks above
