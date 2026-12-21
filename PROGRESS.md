@@ -6,7 +6,7 @@
 
 The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
 
-- [ ] 1. Each source's terms in `docs/decisions.md`; the Retrosheet notice and the Chadwick Bureau credit in the README.
+- [x] 1. Each source's terms in `docs/decisions.md`; the Retrosheet notice and the Chadwick Bureau credit in the README. Note: Retrosheet: free with its notice; MLB Stats API: individual, non-commercial, non-bulk use only, so we pause and cache; Chadwick register: ODC-By, credit it. The choice of Retrosheet's per-season CSV files, and MLB IDs inside our tables, are dated in `docs/decisions.md`.
 - [ ] 2. `src/data/retrosheet.py`: download and read 2015 to 2026, keeping game type and doubleheader number, cached in `data/raw/`.
 - [ ] 3. `src/data/mlb_api.py`: a polite MLB Stats API client with pauses, retries and a disk cache, turning box scores into the same tables.
 - [ ] 4. `src/data/players.py`: the player ID map from the Chadwick register.

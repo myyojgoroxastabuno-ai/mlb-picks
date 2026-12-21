@@ -218,4 +218,7 @@ If a `.venv` folder exists and `manage.py` was started by another Python, it re-
 
 ## Data credits
 
-Phases 1 and 2 add the credits our data sources require (Retrosheet, the Chadwick Bureau and Open-Meteo) here.
+- The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
+- Player IDs come from the [Chadwick Baseball Bureau](https://github.com/chadwickbureau/register) register, used under the Open Data Commons Attribution License.
+- Game IDs, schedules, teams, ballparks and this season's box scores come from the MLB Stats API, for individual, non-commercial use under [MLB Advanced Media's notice](http://gdx.mlb.com/components/copyright.txt).
+- Phase 2 adds the Open-Meteo credit here.
