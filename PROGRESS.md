@@ -1,6 +1,6 @@
 # Progress
 
-**Working now:** Claude (cloud session for Myyo), since 3:05 PM Mon 21 Dec, Manila
+**Working now:** nobody
 
 ## Current phase: Phase 0, setup and foundations
 
@@ -28,8 +28,9 @@ The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticke
 
 ## Notes
 
-- Phase 0 is being built by Claude in a cloud session, on the branch `claude/project-thread-copzuw`, and arrives as a pull request. After it's merged, run `git pull` on the laptop and work through Done when above.
-- The cloud session can't reach Telegram, so the doctor's Telegram line and `hello` can only be checked on the laptop.
+- All 11 build steps are done and pushed, and 124 tests pass. Claude built them in a cloud session on the branch `claude/project-thread-copzuw`, which comes into `main` as a pull request. After it's merged, run `git pull` on the laptop and work through Done when above, starting with the README's beginner guide.
+- Not checked yet, because the cloud session can't reach Telegram or run the shortcuts: the doctor's Telegram line, `hello` arriving on the phone, and `/phase` and `/wrap-up`.
+- Phase 0 isn't marked finished until Myyo confirms every Done when line.
 
 ## Finished phases
 
