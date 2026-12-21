@@ -365,10 +365,13 @@ class MlbApi:
             params["hydrate"] = hydrate
         return parse_schedule(self._get("schedule", cache_name, params, max_age_hours))
 
-    def season_schedule(self, season: int, today: date) -> list[ScheduledGame]:
-        """A whole season's schedule: kept for good once the season is over, else refreshed now and then."""
+    def season_schedule(self, season: int, today: date, fresh: bool = False) -> list[ScheduledGame]:
+        """A whole season's schedule: kept for good once the season is over, else refreshed now and then.
+
+        fresh=True asks MLB again whatever the saved copy's age.
+        """
         start, end = date(season, *SEASON_START), date(season, *SEASON_END)
-        max_age = None if today > end else LIVE_CACHE_HOURS
+        max_age = 0.0 if fresh else None if today > end else LIVE_CACHE_HOURS
         return self.schedule(start, end, f"schedule/{season}.json", max_age)
 
     def boxscore(self, game: ScheduledGame) -> dict[str, Any]:

@@ -46,7 +46,7 @@ def at_project(project, monkeypatch):
 def test_no_command_prints_the_help(capsys):
     assert manage.main([]) == 0
     out = capsys.readouterr().out
-    for command in ("doctor", "hello", "test", "chat-id"):
+    for command in ("doctor", "hello", "test", "chat-id", "backfill"):
         assert command in out
 
 

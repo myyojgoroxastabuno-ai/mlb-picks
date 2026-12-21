@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from src.config import Config
+from src.data.errors import DataError
 from src.data.fetch import Fetcher
 from src.data.tables import BATTING_STATS, PITCHING_STATS, GameRows
 from src.data.teams import TeamCodes, UnknownTeamError
@@ -70,7 +71,7 @@ NEEDED_COLUMNS = {
 CSV_HELP = "https://www.retrosheet.org/downloads/csvcontents.html"
 
 
-class RetrosheetFormatError(Exception):
+class RetrosheetFormatError(DataError):
     """Retrosheet's files aren't shaped the way this code expects. The message says what changed."""
 
 
@@ -81,19 +82,22 @@ def season_url(config: Config, season: int) -> str:
     return config.settings.sources.retrosheet_season_url.format(season=season)
 
 
-def download_season(fetcher: Fetcher, config: Config, season: int) -> Path:
-    """The season's zip file, downloaded once and then read from data/raw/retrosheet/."""
+def download_season(fetcher: Fetcher, config: Config, season: int, fresh: bool = False) -> Path:
+    """The season's zip file, downloaded once and then read from data/raw/retrosheet/.
+
+    fresh=True downloads it again, for a corrected Retrosheet release.
+    """
     name = f"retrosheet/{season}csvs.zip"
-    if not fetcher.is_cached(name):
-        fetcher.get(season_url(config, season), name)
+    if fresh or not fetcher.is_cached(name):
+        fetcher.get(season_url(config, season), name, max_age_hours=0)
     return fetcher.cached_path(name)
 
 
-def download_postseason(fetcher: Fetcher, config: Config) -> Path:
-    """Retrosheet's file of every postseason game, downloaded once."""
+def download_postseason(fetcher: Fetcher, config: Config, fresh: bool = False) -> Path:
+    """Retrosheet's file of every postseason game, downloaded once (or again with fresh=True)."""
     name = "retrosheet/postseason.zip"
-    if not fetcher.is_cached(name):
-        fetcher.get(config.settings.sources.retrosheet_postseason_url, name)
+    if fresh or not fetcher.is_cached(name):
+        fetcher.get(config.settings.sources.retrosheet_postseason_url, name, max_age_hours=0)
     return fetcher.cached_path(name)
 
 

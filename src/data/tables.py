@@ -302,6 +302,17 @@ class Load(HistoryBase):
     finished_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
+class LoadNote(HistoryBase):
+    """Odd things noticed while loading or linking a season, kept for the data report."""
+
+    __tablename__ = "load_notes"
+
+    season: Mapped[int] = mapped_column(Integer, primary_key=True)  # 0 for parts that cover every season
+    part: Mapped[str] = mapped_column(String(20), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)  # 1, 2, 3... in the order noticed
+    text: Mapped[str] = mapped_column(String(500))
+
+
 # The tables a season's games fill, children first, so a season can be cleared and loaded again
 SEASON_TABLES = (Linescore, TeamGame, BattingLine, PitchingLine, LineupSlot, Game)
 SQLITE_BATCH = 500  # rows per IN (...) list, well under SQLite's limit on query values
@@ -382,6 +393,7 @@ def replace_season(session: Session, rows: GameRows) -> None:
         session.execute(delete(model).where(model.game_id.in_(season_games)))
     session.execute(delete(Game).where(Game.season == rows.season))
     session.execute(delete(Load).where(Load.season == rows.season, Load.part != "retrosheet"))
+    session.execute(delete(LoadNote).where(LoadNote.season == rows.season, LoadNote.part != "retrosheet"))
     for model, items in (
         (Game, rows.games), (Linescore, rows.linescores), (TeamGame, rows.team_games),
         (BattingLine, rows.batting_lines), (PitchingLine, rows.pitching_lines), (LineupSlot, rows.lineups),
@@ -446,3 +458,20 @@ def forget_loads(session: Session, season: int, parts: Iterable[str] | None = No
     if parts is not None:
         query = query.where(Load.part.in_(list(parts)))
     session.execute(query)
+
+
+def replace_notes(session: Session, season: int, part: str, notes: Iterable[str]) -> int:
+    """Store the notes from one backfill part, replacing that part's earlier notes."""
+    items = [{"season": season, "part": part, "seq": n, "text": text[:500]} for n, text in enumerate(notes, start=1)]
+    session.execute(delete(LoadNote).where(LoadNote.season == season, LoadNote.part == part))
+    if items:
+        session.execute(insert(LoadNote), items)
+    return len(items)
+
+
+def stored_notes(session: Session) -> dict[tuple[int, str], list[str]]:
+    """Every stored note, by (season, part), in the order noticed."""
+    out: dict[tuple[int, str], list[str]] = {}
+    for note in session.scalars(select(LoadNote).order_by(LoadNote.season, LoadNote.part, LoadNote.seq)):
+        out.setdefault((note.season, note.part), []).append(note.text)
+    return out

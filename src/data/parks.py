@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import delete, insert
 from sqlalchemy.orm import Session
 
+from src.data.errors import DataError
 from src.data.tables import Venue
 
 PARKS_FILE = "data/static/parks.csv"
@@ -36,7 +37,7 @@ ROOFS = {"open": "open", "retractable": "retractable", "dome": "dome", "indoor":
 FACTS = ("latitude", "longitude", "elevation_ft", "roof", "cf_bearing_deg", "time_zone")
 
 
-class ParksFileError(Exception):
+class ParksFileError(DataError):
     """data/static/parks.csv has a value this code can't use. The message gives the line."""
 
 

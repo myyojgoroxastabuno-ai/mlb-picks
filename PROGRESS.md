@@ -13,7 +13,7 @@ The full steps are in [phases/phase-1.md](phases/phase-1.md). Each step is ticke
 - [x] 5. `src/data/parks.py`: one row per ballpark, with location, elevation, roof, the direction to center field and neutral sites. Note: Facts come from MLB's venue list, which gives the direction to center field (`azimuthAngle`), so `data/static/parks.csv` starts empty and only fills gaps the data report names. Neutral parks and neutral-site games are worked out from where teams played.
 - [x] 6. Link each Retrosheet game to MLB's game ID (gamePk) and list any that don't match. Note: `src/data/link.py` matches on date, home team and doubleheader number, then three careful fallbacks that each leave a note; it copies gamePk, ballpark, first-pitch time and postseason round, and lists games found in only one source.
 - [x] 7. `src/data/checks.py`: game counts, duplicates, runs by inning, starters, lineups and scheduled innings. Note: Checks each stored season for game counts (2,430, or 898 in 2020), duplicates, runs by inning, two starters, two full lineups, batting lines and scheduled innings, and writes problems and notes into a Markdown data report.
-- [ ] 8. `src/data/backfill.py`: `python manage.py backfill --from 2015 --to 2026`, which resumes after a stop.
+- [x] 8. `src/data/backfill.py`: `python manage.py backfill --from 2015 --to 2026`, which resumes after a stop. Note: `python manage.py backfill --from 2015 --to 2026` runs part by part (register, each season's Retrosheet load and MLB link, ballparks), carries on after a stop, adds no duplicates on a second run and writes `reports/data_report_<date>.md`. Also `python manage.py game <ID>` for the partner check.
 
 **Done when** (copied from the phase file)
 
@@ -35,6 +35,7 @@ All 11 steps are built and pushed (see `LOG.md` and the git history). Its Done w
 
 - Myyo asked for Phase 1 to be built in the cloud session too ("Create the code"), on the same branch, `claude/project-thread-copzuw`, before Phase 0's laptop checks.
 - This cloud session can't reach Telegram, Retrosheet or the MLB Stats API yet, so the real download runs on the laptop unless those sites get allowed here.
+- Phase 1's code is built and tested on made-up samples in each source's real layout. Its Done when list needs the first real `python manage.py backfill`, which may turn up details the samples couldn't (like Retrosheet's exact names for postseason game types); the backfill stops with a plain message naming anything new.
 - The master prompt changed on Dec 21 (parlays are in version 1; no ArenaPlus email). `docs/master-prompt.md`, `AGENTS.md`, the phase files and `[money.parlay]` in the settings match it.
 
 ## Finished phases

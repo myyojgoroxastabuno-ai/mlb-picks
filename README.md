@@ -6,7 +6,7 @@ Project PS5 is our personal MLB picks assistant. Each day at 3 PM Manila it will
 - Where the build stands is in [PROGRESS.md](PROGRESS.md), and the work diary is [LOG.md](LOG.md).
 - Each phase's instructions are in [phases/](phases/), and the full plan is [docs/master-prompt.md](docs/master-prompt.md).
 
-**Status:** Phase 0 (setup and foundations) is built. Next are its laptop checks (see Done when in [PROGRESS.md](PROGRESS.md)), then Phase 1, game history.
+**Status:** Phases 0 (setup) and 1 (game history) are built. Next: Phase 0's laptop checks, then the first real backfill on the laptop and Phase 1's checks (see Done when in [PROGRESS.md](PROGRESS.md)).
 
 ---
 
@@ -124,6 +124,19 @@ The tests never use the internet or your real secrets: Telegram is replaced by a
 
 Start a phase in plan mode (press Shift+Tab until it says "plan mode on"). The full how-to, with the usage tips, is at the top of [docs/master-prompt.md](docs/master-prompt.md).
 
+### 7. Load the game history (Phase 1)
+
+```powershell
+python manage.py backfill
+```
+
+This fills `data/mlb.db` with every MLB game from 2015 to 2026: scores, runs by inning, starting pitchers, lineups, every player's batting and pitching line, and the ballparks. The first run downloads about 30 files (Retrosheet's 12 season files, the Chadwick register's 16 player files, MLB's schedules and ballparks), so give it 15 to 30 minutes. Downloads are kept in `data/raw/`, so nothing downloads twice.
+
+- If it stops (the Wi-Fi drops, the laptop sleeps, you press Ctrl+C), run the same command again. It carries on from where it stopped, and a second run never adds duplicates.
+- At the end it writes a data report, `reports/data_report_<date>.md`. Open it: the table should show about 2,430 regular-season games for each season (898 for 2020), and every season should say OK. Anything listed as a problem needs a look before Phase 2.
+- `python manage.py backfill --from 2024 --to 2024` loads one season. `--redo` downloads and loads the chosen seasons again, for when Retrosheet publishes corrections.
+- `python manage.py game NYA202404010` shows one stored game (score, runs by inning, starters, lineups) with its mlb.com link, to compare by eye.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -136,6 +149,9 @@ Start a phase in plan mode (press Shift+Tab until it says "plan mode on"). The f
 | "Telegram can't find your chat" | Open your bot in Telegram, press Start, and check `chat_id` with `python manage.py chat-id`. |
 | "Couldn't reach Telegram" | Check the internet connection; some school or office Wi-Fi blocks Telegram. |
 | The doctor warns about OneDrive | Move the `mlb-picks` folder outside OneDrive, for example to `C:\Users\<you>\mlb-picks`. Syncing can damage database files. |
+| The backfill says it "couldn't reach" a site, or "parts couldn't finish" | Check the internet connection and run the same command again; it carries on from where it stopped. |
+| The backfill says Retrosheet uses a team code `teams.csv` doesn't list | Ask Claude to add the row to `data/static/teams.csv`, then run the backfill again. |
+| The backfill says a Retrosheet "game type" or column is new | Retrosheet changed its files. Copy the message into Claude and ask it to update `src/data/retrosheet.py`. |
 | Anything else | Copy the whole message into Claude and ask. |
 
 ---
@@ -158,7 +174,23 @@ Start a phase in plan mode (press Shift+Tab until it says "plan mode on"). The f
 | `.claude/settings.json` | Stops Claude Code from reading or editing `config/secrets.toml`. |
 | `.claude/skills/` | The `/phase` and `/wrap-up` shortcuts. |
 
-Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/bot/send.py` by `tests/test_bot_send.py`, and so on. Saved sample data for tests goes in `tests/samples/`.
+What Phase 1 added, all in `src/data/`:
+
+| File | What it does |
+|---|---|
+| `fetch.py` | Every download: a pause between calls to the same site, a few retries, and a copy kept in `data/raw/`. |
+| `retrosheet.py` | Reads Retrosheet's season files into our tables. |
+| `mlb_api.py` | The MLB Stats API: schedules, box scores, players, teams and ballparks, turned into the same tables. |
+| `players.py` | The player ID map from the Chadwick register. |
+| `parks.py` | One row per ballpark, and which games were at neutral sites. |
+| `teams.py` | Retrosheet's team codes and MLB's team IDs, from `data/static/teams.csv`. |
+| `link.py` | Gives each Retrosheet game MLB's game ID, ballpark and first-pitch time. |
+| `checks.py` | The data checks and the data report. |
+| `backfill.py` | `python manage.py backfill`, part by part, carrying on after a stop. |
+| `show.py` | `python manage.py game`, one game in plain words. |
+| `tables.py` | The history tables in `data/mlb.db`, and how rows are saved. |
+
+Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 
 ### Settings, and overriding them
 
@@ -196,6 +228,15 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - `job_runs` records every run of a command or job: what ran, for which US date, when it started and ended (UTC), whether it went well, a one-line summary or the error, and which computer ran it. Every column is explained in [docs/data_dictionary.md](docs/data_dictionary.md).
 - The doctor creates both files if they're missing; making them again never deletes rows. Neither file goes to GitHub. To move data to your partner's laptop, close everything that uses it, then copy the `data/` folder (a zip on Google Drive or a USB stick).
 
+### Game history (Phase 1)
+
+- **Where it comes from.** Retrosheet's season files give every game: line scores, starting lineups, and every batting and pitching line. MLB's schedule adds its game ID (gamePk), the ballpark and the first-pitch time. The Chadwick register links Retrosheet's player IDs to MLB's. MLB's box scores, turned into the same tables, are used for this season's games from Phase 6 on.
+- **IDs.** A game is known by a Retrosheet-style ID, like `NYA202404010` (home team, US date, game number), a player by his MLB ID, a team by its MLB team ID and a ballpark by its MLB venue ID. Every table and column is in [docs/data_dictionary.md](docs/data_dictionary.md).
+- **What's left out.** Spring training, exhibitions and All-Star games. Postponed games appear once, on the day they were made up. A suspended game keeps the day it began, and `completed_us_date` says when it finished, since its result isn't known before then.
+- **Official numbers.** Where Retrosheet lists its own count and the official one, we keep the official one, to match MLB's box scores.
+- **Checks.** About 2,430 regular-season games a season (898 in 2020), no team playing two games at once outside a doubleheader, runs by inning that add up, two starters and two full lineups per game, and 9 scheduled innings (7 for doubleheader games in 2020 and 2021). The data report lists every problem and note.
+- **Ballparks.** MLB gives each park's location, elevation, roof and the direction from home plate to center field. `data/static/parks.csv` fills any gap the report names. A park where no team played 10 games in a season is a one-off neutral site, and `games.neutral_site` marks every game away from its home team's usual park.
+
 ### Logs
 
 Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
@@ -210,9 +251,17 @@ If a `.venv` folder exists and `manage.py` was started by another Python, it re-
 
 ### Partner checks for Phase 0
 
-1. On github.com, `config/secrets.toml` doesn't exist, and `.gitignore` lists `config/secrets.toml`, `/data/` and `/logs/` (the leading `/` means the top-level folders, so our code in `src/data/` is still committed). `tests/test_repo_files.py` checks the same with git.
+1. On github.com, `config/secrets.toml` doesn't exist, and `.gitignore` lists `config/secrets.toml`, `/data/*` and `/logs/` (the leading `/` means the top-level folders, so our code in `src/data/` is still committed; `!/data/static/` keeps our small hand-written files). `tests/test_repo_files.py` checks the same with git.
 2. An environment variable really overrides a setting: in PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"`, then `python manage.py doctor` says "1 overridden by environment variables" (and `tests/test_config.py` covers it). Close the window afterwards.
 3. On your own laptop, clone the repo and follow this README until `python manage.py doctor` is all green.
+
+### Partner checks for Phase 1
+
+After `python manage.py backfill` has finished on one laptop:
+
+1. Open `reports/data_report_<date>.md`. Each season's regular-season games should be close to 2,430 (898 for 2020), and every season should say OK, or have its problem explained in the report or in `docs/decisions.md`.
+2. Pick three games, ideally one from 2020 or 2021, one doubleheader and one recent game. For each, run `python manage.py game <game ID>` (game IDs look like `NYA202404010`), open the mlb.com link it prints, and check that the final score, both starting pitchers and both lineups match.
+3. Run `python manage.py backfill` a second time: it should finish in seconds, say every season was already done, and the report's numbers shouldn't change.
 
 ---
 

@@ -23,6 +23,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
 from src.config import Config
+from src.data.errors import DataError
 from src.data.fetch import Fetcher
 from src.data.tables import IdMap
 
@@ -31,7 +32,7 @@ NEEDED_COLUMNS = {"key_person", "key_retro", "key_mlbam"}
 REGISTER_HELP = "https://github.com/chadwickbureau/register"
 
 
-class RegisterFormatError(Exception):
+class RegisterFormatError(DataError):
     """The register's files aren't shaped the way this code expects."""
 
 
@@ -48,13 +49,16 @@ class IdMapRows:
         return {r["retro_id"]: r["mlbam_id"] for r in self.rows if r["retro_id"] and r["mlbam_id"] is not None}
 
 
-def download_register(fetcher: Fetcher, config: Config) -> list[Path]:
-    """The register's 16 people files, downloaded once and then read from data/raw/chadwick/."""
+def download_register(fetcher: Fetcher, config: Config, fresh: bool = False) -> list[Path]:
+    """The register's 16 people files, downloaded once and then read from data/raw/chadwick/.
+
+    fresh=True downloads them again, to pick up players the register added since.
+    """
     paths = []
     for part in PARTS:
         name = f"chadwick/people-{part}.csv"
-        if not fetcher.is_cached(name):
-            fetcher.get(config.settings.sources.chadwick_people_url.format(part=part), name)
+        if fresh or not fetcher.is_cached(name):
+            fetcher.get(config.settings.sources.chadwick_people_url.format(part=part), name, max_age_hours=0)
         paths.append(fetcher.cached_path(name))
     return paths
 

@@ -16,10 +16,12 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 
+from src.data.errors import DataError
+
 TEAMS_FILE = "data/static/teams.csv"
 
 
-class UnknownTeamError(Exception):
+class UnknownTeamError(DataError):
     """A team code that data/static/teams.csv doesn't list for that season."""
 
 

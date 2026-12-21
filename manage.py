@@ -4,6 +4,8 @@
     python manage.py hello      send "Hello from Project PS5" to my Telegram
     python manage.py test       run all the tests (extra words go to pytest, like -k config)
     python manage.py chat-id    list the chats that messaged the bot, to find my chat ID
+    python manage.py backfill   fill data/mlb.db with every game from 2015 on (--from, --to, --redo)
+    python manage.py game ID    show one stored game, like NYA202404010, to compare with mlb.com
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -17,6 +19,7 @@ import os
 import subprocess
 import sys
 import traceback
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -120,6 +123,65 @@ def cmd_chat_id(args: argparse.Namespace) -> int:
     return 0
 
 
+def season_arg(text: str) -> int:
+    if not text.isdigit() or len(text) != 4:
+        raise argparse.ArgumentTypeError(f"'{text}' isn't a season; use a year like 2015")
+    return int(text)
+
+
+def date_arg(text: str) -> date:
+    from src.timeutil import parse_date
+
+    try:
+        return parse_date(text)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError(str(err)) from None
+
+
+def cmd_backfill(args: argparse.Namespace) -> int:
+    from src.data.backfill import run_backfill
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    history = config.settings.history
+    first = args.first if args.first is not None else history.first_season
+    last = args.last if args.last is not None else history.last_season
+    today = args.date or manila_today()
+    log = get_logger("backfill")
+    log.info("Backfill of %s to %s%s. A stopped backfill carries on where it left off.",
+             first, last, " (again, with fresh downloads)" if args.redo else "")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backfill", for_date=args.date, redact=config.secrets.redact) as run:
+            result = run_backfill(config, dbs, first, last, today, redo=args.redo)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("Backfill finished: %s.", result.summary())
+    if result.problem_seasons:
+        log.warning("The checks found problems in %s. Open %s and fix or explain each one.",
+                    ", ".join(map(str, result.problem_seasons)), result.report_path)
+    return 0
+
+
+def cmd_game(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.show import describe_game
+    from src.db import open_databases
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        with Session(dbs.history) as session:
+            print(describe_game(session, args.game))
+    finally:
+        dbs.dispose()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -135,6 +197,20 @@ def build_parser() -> argparse.ArgumentParser:
     test.set_defaults(func=cmd_test, pytest_args=[])
     chat_id = commands.add_parser("chat-id", help="list the chats that messaged the bot, to find my chat ID")
     chat_id.set_defaults(func=cmd_chat_id)
+    backfill = commands.add_parser(
+        "backfill", help="fill data/mlb.db with every game from 2015 on; carries on after a stop",
+        description="Download and store every MLB game, player and ballpark from Retrosheet, the MLB Stats API "
+                    "and the Chadwick register, then write a data report in reports/.",
+    )
+    backfill.add_argument("--from", dest="first", type=season_arg, help="first season (default: settings)")
+    backfill.add_argument("--to", dest="last", type=season_arg, help="last season (default: settings)")
+    backfill.add_argument("--redo", action="store_true",
+                          help="download and load these seasons again, like after a Retrosheet correction")
+    backfill.add_argument("--date", type=date_arg, help="act as if today were this date (YYYY-MM-DD)")
+    backfill.set_defaults(func=cmd_backfill)
+    game = commands.add_parser("game", help="show one stored game (score, starters, lineups) to compare with mlb.com")
+    game.add_argument("game", help="our game ID, like NYA202404010, or MLB's game number, like 745444")
+    game.set_defaults(func=cmd_game)
     return parser
 
 
@@ -142,9 +218,10 @@ def explain_error(err: BaseException, argv: list[str]) -> int:
     """Print a plain-English message for expected problems, and the full details for anything else."""
     from src.bot.send import TelegramError
     from src.config import ConfigError
+    from src.data.errors import DataError
     from src.logs import FILE_ONLY
 
-    expected = isinstance(err, (ConfigError, TelegramError))
+    expected = isinstance(err, (ConfigError, TelegramError, DataError))
     log = logging.getLogger("ps5")
     if log.handlers:  # once logging is set up, the problem also goes into today's log file
         # an expected problem is printed below in plain words, so its log line skips the screen

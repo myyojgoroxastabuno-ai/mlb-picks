@@ -30,14 +30,20 @@ key = "fake-odds-api-key-for-tests"
 
 
 @pytest.fixture(autouse=True)
-def no_internet(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make any network connection fail, so a test can never call Telegram or a data source."""
+def no_internet() -> Iterator[None]:
+    """Make any network connection fail, so a test can never call Telegram or a data source.
+
+    It uses its own MonkeyPatch, so a test that calls monkeypatch.undo() can't switch it off.
+    """
 
     def refuse(*args: object, **kwargs: object) -> None:
         raise RuntimeError("Tests must not use the internet. Use a fake or a saved sample in tests/samples/.")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(socket, "create_connection", refuse)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(socket.socket, "connect", refuse)
+        patch.setattr(socket.socket, "connect_ex", refuse)
+        patch.setattr(socket, "create_connection", refuse)
+        yield
 
 
 @pytest.fixture(autouse=True)

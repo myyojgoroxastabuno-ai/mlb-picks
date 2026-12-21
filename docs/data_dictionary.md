@@ -48,7 +48,225 @@ Key: `id`.
 
 ## mlb.db
 
-Phase 1 adds the history tables here: `games`, `linescores`, `team_games`, `batting_lines`, `pitching_lines`, `lineups`, `players`, `teams`, `venues` and `id_map`.
+Filled by `python manage.py backfill` (Phase 1) from Retrosheet, the MLB Stats API and the Chadwick register; the code for every table is in `src/data/tables.py`. MLB's box scores fill the same tables for this season's games, so nothing later needs to know where a game came from.
+
+How things are named inside these tables:
+
+- **A game** is known by a Retrosheet-style ID: the home team's Retrosheet code, the US date and the game number, like `NYA202404010` (0 for a single game, 1 or 2 in a doubleheader). MLB's own game ID (`game_pk`) sits beside it once the game is linked to MLB's schedule.
+- **A player** is known by his MLB ID, the one Statcast uses, like `592450`. A player the Chadwick register doesn't link yet gets a temporary negative ID until a later backfill with `--redo`.
+- **A team** is known by its MLB team ID, like `147` for the Yankees, which stays the same when a team moves or changes its name. **A ballpark** is known by its MLB venue ID, like `3313`.
+- A count that a source doesn't give is empty, never 0.
+
+### games (mlb.db, Phase 1)
+
+One row is: one regular-season or postseason game that was played to the end. Spring training, exhibitions and All-Star games are left out. A postponed game appears once, on the day it was made up.
+Filled by: `src/data/retrosheet.py` (or `src/data/mlb_api.py` for MLB's box scores), then `src/data/link.py`.
+Key: `game_id`. No two games share `us_date`, `home_team_id` and `game_number`, and no two share a `game_pk`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text, 12 characters | Our game ID: home team code + US date + game number. | `NYA202404010` |
+| `game_pk` | whole number, may be empty | MLB's game ID. Empty until the game is linked to MLB's schedule. | `745444` |
+| `season` | whole number | The season. | `2024` |
+| `us_date` | date | The US baseball date the game began, the date at the ballpark. | `2024-04-01` |
+| `completed_us_date` | date, may be empty | For a game suspended and finished on a later day, the day it finished. Its result is only known after this day, so features must wait for it. Empty for every other game. | `2024-04-02` |
+| `game_number` | whole number | 0 for a single game; 1 or 2 for the games of a doubleheader. | `0` |
+| `game_type` | one letter | `R` regular season (tiebreaker games count here), `F` wild card series, `D` division series, `L` league championship series, `W` World Series, `P` a postseason game whose round isn't known yet. | `R` |
+| `away_team_id` | whole number | The visiting team's MLB team ID. | `111` |
+| `home_team_id` | whole number | The home team's MLB team ID: the team that bats last, even at a neutral site. | `147` |
+| `venue_id` | whole number, may be empty | The ballpark's MLB venue ID, from MLB's schedule. | `3313` |
+| `retro_park_id` | text, may be empty | Retrosheet's code for the ballpark. | `NYC21` |
+| `neutral_site` | yes/no, may be empty | Yes when the game wasn't at the home team's usual park that season, like a game in London or the 2020 postseason. | `no` |
+| `first_pitch_utc` | date and time, UTC, may be empty | The scheduled first pitch, from MLB's schedule. For the second game of a doubleheader MLB sometimes lists an estimate. | `2024-04-01 23:05:00` |
+| `day_night` | text, may be empty | `day` or `night`. | `night` |
+| `scheduled_innings` | whole number | 9, or 7 for doubleheader games in 2020 and 2021. Keep 7-inning games out of totals training. | `9` |
+| `innings_played` | whole number, may be empty | The last inning either team batted in: more than scheduled means extra innings, fewer means the game ended early. | `9` |
+| `uses_dh` | yes/no | Whether a designated hitter was used. | `yes` |
+| `extra_runner_rule` | yes/no | Whether extra innings started with a runner on second base: regular-season games from 2020 on. | `yes` |
+| `home_bats_first` | yes/no | Yes in the rare games where the home team batted first. Only Retrosheet knows this; MLB's games say no. | `no` |
+| `away_runs`, `home_runs` | whole numbers | The final score. | `3`, `5` |
+| `away_starter_id`, `home_starter_id` | whole numbers, may be empty | Each team's starting pitcher (MLB player ID). | `543037` |
+| `source` | text | Where the game came from: `retrosheet` or `mlb`. | `retrosheet` |
+
+### linescores (mlb.db, Phase 1)
+
+One row is: the runs one team scored in one inning. An inning a team didn't bat in (the home team ahead after the top of the 9th) has no row.
+Filled by: the same readers as `games`.
+Key: `game_id`, `team_id`, `inning`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text | The game. | `NYA202404010` |
+| `team_id` | whole number | The batting team. | `147` |
+| `inning` | whole number | 1 to 9, then 10 and up for extra innings. First-inning and first-five-innings bets use these. | `1` |
+| `runs` | whole number | Runs scored in that inning. A team's innings add up to its final score; the checks make sure. | `2` |
+
+### team_games (mlb.db, Phase 1)
+
+One row is: one team's totals in one game, two rows per game.
+Filled by: the same readers as `games`.
+Key: `game_id`, `team_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text | The game. | `NYA202404010` |
+| `team_id` | whole number | The team. | `147` |
+| `side` | text | `away` or `home`. | `home` |
+| `opponent_id` | whole number | The other team. | `111` |
+| `runs` | whole number | Runs the team scored. | `5` |
+| `won` | yes/no, may be empty | Whether the team won; empty for a tie. | `yes` |
+| `lob` | whole number, may be empty | Runners the team left on base. | `6` |
+| `errors` | whole number, may be empty | Errors the team's fielders made. | `1` |
+| `double_plays` | whole number, may be empty | Double plays the team's fielders turned. Only Retrosheet gives it. | `1` |
+| `b_pa`, `b_ab`, `b_h`, `b_doubles`, `b_triples`, `b_hr` | whole numbers, may be empty | Batting: plate appearances, at-bats, hits, doubles, triples, home runs. | `38`, `34`, `9`, `2`, `0`, `1` |
+| `b_bb`, `b_ibb`, `b_hbp`, `b_k` | whole numbers, may be empty | Batting: walks (including intentional), intentional walks, hit by pitch, strikeouts. | `3`, `0`, `1`, `8` |
+| `b_sb`, `b_cs`, `b_sh`, `b_sf`, `b_gdp` | whole numbers, may be empty | Stolen bases, caught stealing, sacrifice bunts, sacrifice flies, grounded into double plays. | `1`, `0`, `0`, `0`, `1` |
+| `p_outs`, `p_bf` | whole numbers, may be empty | Pitching: outs recorded (27 for 9 innings) and batters faced. | `27`, `36` |
+| `p_h`, `p_hr`, `p_r`, `p_er`, `p_bb`, `p_k`, `p_hbp` | whole numbers, may be empty | Pitching: hits, home runs, runs and earned runs allowed, walks, strikeouts, hit batters. | `7`, `1`, `3`, `3`, `2`, `9`, `0` |
+
+### batting_lines (mlb.db, Phase 1)
+
+One row is: one player's batting in one game, for everyone who came to bat or appeared in the batting order (pinch hitters and runners included).
+Filled by: the same readers as `games`.
+Key: `game_id`, `player_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text | The game. | `NYA202404010` |
+| `player_id` | whole number | The player's MLB ID. | `592450` |
+| `team_id` | whole number | His team. | `147` |
+| `retro_id` | text, may be empty | His Retrosheet ID; empty for MLB's games. | `judga001` |
+| `lineup_pos` | whole number, may be empty | His spot in the batting order, 1 to 9. | `2` |
+| `seq` | whole number, may be empty | 1 if he started in that spot, 2 for the first player to replace him there, and so on. | `1` |
+| `is_dh`, `is_ph`, `is_pr` | yes/no | Whether he was the designated hitter, a pinch hitter, a pinch runner. | `no` |
+| `pa`, `ab`, `r`, `h`, `doubles`, `triples`, `hr`, `rbi` | whole numbers, may be empty | Plate appearances, at-bats, runs, hits, doubles, triples, home runs, runs batted in. | `5`, `4`, `1`, `2`, `1`, `0`, `1`, `2` |
+| `sh`, `sf`, `hbp`, `bb`, `ibb`, `k` | whole numbers, may be empty | Sacrifice bunts and flies, hit by pitch, walks (including intentional), intentional walks, strikeouts. | `0`, `0`, `0`, `1`, `0`, `1` |
+| `sb`, `cs`, `gdp`, `xi` | whole numbers, may be empty | Stolen bases, caught stealing, grounded into double plays, reached on catcher's interference. | `0`, `0`, `0`, `0` |
+
+### pitching_lines (mlb.db, Phase 1)
+
+One row is: one pitcher's line in one game. A pitcher who left the mound and came back later has one row with both parts added up.
+Filled by: the same readers as `games`.
+Key: `game_id`, `player_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text | The game. | `NYA202404010` |
+| `player_id` | whole number | The pitcher's MLB ID. | `543037` |
+| `team_id` | whole number | His team. | `147` |
+| `retro_id` | text, may be empty | His Retrosheet ID; empty for MLB's games. | `coleg001` |
+| `seq` | whole number | The order the team's pitchers appeared in: 1 is the starting pitcher. | `1` |
+| `outs` | whole number, may be empty | Outs he recorded; 3 outs make an inning, so 19 outs is 6⅓ innings. | `19` |
+| `bf` | whole number, may be empty | Batters he faced. | `26` |
+| `h`, `doubles`, `triples`, `hr`, `r`, `er` | whole numbers, may be empty | Hits, doubles, triples, home runs, runs and earned runs he allowed. | `5`, `1`, `0`, `1`, `2`, `2` |
+| `bb`, `ibb`, `k`, `hbp` | whole numbers, may be empty | Walks (including intentional), intentional walks, strikeouts, batters hit. | `2`, `0`, `8`, `0` |
+| `wp`, `bk`, `sh`, `sf` | whole numbers, may be empty | Wild pitches, balks, sacrifice bunts and flies against him. | `0`, `0`, `0`, `1` |
+| `win`, `loss`, `save` | yes/no | Whether he got the win, the loss or the save. | `yes`, `no`, `no` |
+
+### lineups (mlb.db, Phase 1)
+
+One row is: one spot in a team's starting lineup, nine per team per game.
+Filled by: the same readers as `games`.
+Key: `game_id`, `team_id`, `batting_order`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text | The game. | `NYA202404010` |
+| `team_id` | whole number | The team. | `147` |
+| `batting_order` | whole number | 1 to 9. | `2` |
+| `player_id` | whole number | The player who started in that spot. | `592450` |
+| `position` | whole number, may be empty | Where he started in the field: 1 P, 2 C, 3 1B, 4 2B, 5 3B, 6 SS, 7 LF, 8 CF, 9 RF, 10 DH. A starting pitcher who is also the DH counts as DH. | `9` |
+
+### players (mlb.db, Phase 1)
+
+One row is: one player who appears in a stored game.
+Filled by: the readers, through `save_players()`. A detail a source doesn't know keeps the value stored before.
+Key: `player_id`. No two players share a `retro_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `player_id` | whole number | MLB ID. Below 0 means a temporary ID until the Chadwick register links him (the data report lists these). | `592450` |
+| `retro_id` | text, may be empty | Retrosheet ID. | `judga001` |
+| `name_first`, `name_last` | text, may be empty | First and last name. | `Aaron`, `Judge` |
+| `bats` | one letter, may be empty | `L`, `R` or `B` (both, a switch hitter). | `R` |
+| `throws` | one letter, may be empty | `L` or `R` (`B` for the rare pitcher who throws with both). | `R` |
+
+### teams (mlb.db, Phase 1)
+
+One row is: one team in one season, with the code Retrosheet used for it that season.
+Filled by: the backfill, from `data/static/teams.csv`.
+Key: `season`, `team_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `season` | whole number | The season. | `2024` |
+| `team_id` | whole number | MLB team ID. | `147` |
+| `retro_code` | text, 3 characters | Retrosheet's team code that season. | `NYA` |
+| `name` | text | The team's name that season. | `New York Yankees` |
+| `league` | text | `AL` or `NL`. | `AL` |
+
+### venues (mlb.db, Phase 1)
+
+One row is: one ballpark where a stored game was played. Parks are listed on their own, not per team, because teams move.
+Filled by: `src/data/parks.py`, from MLB's venue list with `data/static/parks.csv` on top.
+Key: `venue_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `venue_id` | whole number | MLB venue ID. | `3` |
+| `retro_park_id` | text, may be empty | Retrosheet's code for the park, the one most of its games carry. | `BOS07` |
+| `name` | text | The park's name. | `Fenway Park` |
+| `city`, `country` | text, may be empty | Where it is. | `Boston`, `USA` |
+| `latitude`, `longitude` | decimal numbers, may be empty | Its location, for weather forecasts. | `42.346456`, `-71.097441` |
+| `elevation_ft` | whole number, may be empty | Height above sea level, in feet. | `21` |
+| `roof` | text, may be empty | `open`, `retractable` or `dome`. | `open` |
+| `cf_bearing_deg` | decimal number, may be empty | Compass direction from home plate to center field: 0 north, 90 east. With the wind direction it tells whether the wind blows out or in. | `45.0` |
+| `time_zone` | text, may be empty | The park's time zone. | `America/New_York` |
+| `neutral` | yes/no | A one-off site: no team played 10 or more games there in any season (setting `data_checks.neutral_site_max_games`), unless `parks.csv` says otherwise. | `no` |
+| `source` | text | Where its facts came from: `mlb`, `static` (parks.csv), both joined with `+`, or `games` when only the games mention it. | `mlb` |
+
+### id_map (mlb.db, Phase 1)
+
+One row is: one person from the Chadwick register who has a Retrosheet ID or played in MLB.
+Filled by: `src/data/players.py`, replaced whole each time the register is loaded.
+Key: `key_person`. No two rows share an `mlbam_id` or a `retro_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `key_person` | text, 8 characters | The register's own ID for the person (made of the digits 0-9 and letters a-f). | `a1b2c3d4` |
+| `mlbam_id` | whole number, may be empty | MLB (and Statcast) ID. | `592450` |
+| `retro_id` | text, may be empty | Retrosheet ID. | `judga001` |
+| `bbref_id` | text, may be empty | Baseball-Reference ID. | `judgeaa01` |
+| `fangraphs_id` | text, may be empty | FanGraphs ID. | `15640` |
+| `name_first`, `name_last` | text, may be empty | Name. | `Aaron`, `Judge` |
+| `mlb_played_first`, `mlb_played_last` | whole numbers, may be empty | First and last MLB seasons played. | `2016`, `2026` |
+
+### loads (mlb.db, Phase 1)
+
+One row is: one finished part of the backfill, so a stopped backfill carries on where it left off.
+Filled by: `src/data/backfill.py`.
+Key: `season`, `part`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `season` | whole number | The season, or 0 for parts that cover every season. | `2024` |
+| `part` | text | `players`, `retrosheet`, `link` or `venues`. | `link` |
+| `rows` | whole number | How many rows the part saved. | `2467` |
+| `detail` | text, up to 400 characters, may be empty | A short summary. | `2467 linked, 0 only in Retrosheet, ...` |
+| `finished_at` | date and time, UTC | When it finished. | `2026-12-22 03:14:15` |
+
+### load_notes (mlb.db, Phase 1)
+
+One row is: one odd thing noticed while loading or linking, kept for the data report.
+Filled by: `src/data/backfill.py`; a part's notes are replaced each time the part runs.
+Key: `season`, `part`, `seq`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `season` | whole number | The season, or 0 for the register and ballparks. | `2024` |
+| `part` | text | The backfill part that noticed it. | `retrosheet` |
+| `seq` | whole number | 1, 2, 3... in the order noticed. | `1` |
+| `text` | text, up to 500 characters | The note. | `TOR202407150: pitcher smitj001 pitched twice; lines added up` |
 
 ## Features
 

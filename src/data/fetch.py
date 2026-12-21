@@ -20,12 +20,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from src.config import Config
+from src.data.errors import DataError
 
 # Identifies us honestly to the sites we use, without any personal details
 USER_AGENT = "ProjectPS5/1.0 (personal, non-commercial baseball research)"
 
 
-class FetchError(Exception):
+class FetchError(DataError):
     """A download failed. The message names the site and what to try."""
 
 
