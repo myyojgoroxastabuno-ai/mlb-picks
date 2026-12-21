@@ -72,6 +72,28 @@ class JobRun(LiveBase):
         return f"JobRun({self.job} {self.status} at {self.started_at:%Y-%m-%d %H:%M} UTC)"
 
 
+class Incident(LiveBase):
+    """A data source that broke or sent strange data: picks that need it stay off until it's fixed.
+
+    The health check opens one when a source fails and closes it when the source works
+    again. The go-live gate counts them: no incidents in the last 2 weeks (criterion 4d).
+    """
+
+    __tablename__ = "incidents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(20), index=True)  # like mlb, weather or odds
+    severity: Mapped[str] = mapped_column(String(4))  # fail (picks off) or warn (an alert only)
+    blocks: Mapped[str | None] = mapped_column(String(40))  # the markets it turns off, like "moneyline,total"
+    opened_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # empty while it's still broken
+    detail: Mapped[str] = mapped_column(Text)  # what broke, in plain words
+
+    def __repr__(self) -> str:
+        state = "open" if self.closed_at is None else "closed"
+        return f"Incident({self.source} {self.severity}, {state}, opened {self.opened_at:%Y-%m-%d %H:%M} UTC)"
+
+
 def _sqlite_settings(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys = ON")  # keep links between tables honest

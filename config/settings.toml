@@ -28,6 +28,7 @@ retrosheet_postseason_url = "https://www.retrosheet.org/downloads/postseason.zip
 mlb_api_url = "https://statsapi.mlb.com/api/v1"  # the MLB Stats API: schedules, game IDs, teams, ballparks, box scores
 chadwick_people_url = "https://raw.githubusercontent.com/chadwickbureau/register/master/data/people-{part}.csv"  # the register's people files, parts 0-9 and a-f
 open_meteo_previous_runs_url = "https://previous-runs-api.open-meteo.com/v1/forecast"  # past forecasts, by how far ahead they were made
+open_meteo_forecast_url = "https://api.open-meteo.com/v1/forecast"  # today's forecasts, for the daily picks
 free_odds_2025_url = "https://huggingface.co/datasets/minmaxxxer/mlb-closing-odds-2025/resolve/main/mlb_2025_closing_odds.csv"  # the free 2025 odds set (CC BY 4.0)
 odds_api_url = "https://api.the-odds-api.com/v4"  # The Odds API: live odds, and past odds on a paid plan
 
@@ -91,6 +92,10 @@ history_credit_limit = 20000   # the paid month's 20,000 credits: the past-odds 
 history_seasons = [2021, 2022, 2023, 2024, 2026]  # the paid month's seasons (2025 comes from the free set)
 history_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Pinnacle plus 9 more: 10 books cost one region
 coverage_check_dates = 5       # the free coverage check looks at this many dates, 1 credit each
+
+[health]
+low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month
+late_games_allowed = 2         # yesterday's games still not final at 3 PM: more than this means MLB's data is stale
 
 [blend]
 # The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)

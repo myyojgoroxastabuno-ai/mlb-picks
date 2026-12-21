@@ -8,6 +8,7 @@
     python manage.py game ID    show one stored game, like NYA202404010, to compare with mlb.com
     python manage.py backfill-extra   add day-ahead weather and past odds (--redo, --paid-odds)
     python manage.py odds-check       ask The Odds API which past games it lists (about 5 credits)
+    python manage.py health           check every data source; alerts on Telegram (--test-alert)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -237,6 +238,29 @@ def cmd_odds_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_health(args: argparse.Namespace) -> int:
+    from src.bot.send import send_message
+    from src.data.health import default_checks, practice_alert, render, run_health
+    from src.db import job_run, open_databases
+    from src.timeutil import format_manila, now_utc, slate_date
+
+    config = load()
+    if args.test_alert:
+        send_message(config, practice_alert())
+        print("Sent a practice alert to your Telegram. Nothing is broken, and picks are unaffected.")
+        return 0
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "health", redact=config.secrets.redact) as run:
+            checks = default_checks(config, dbs.history, dbs.live_path, slate_date())
+            result = run_health(dbs.live, checks, send=lambda text: send_message(config, text))
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    print(render(result, f"{format_manila(now_utc())}, Manila"))
+    return 1 if result.failed else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -282,6 +306,14 @@ def build_parser() -> argparse.ArgumentParser:
                     "07:00 UTC, and compares them with our games. Run it before buying the paid month.",
     )
     check.set_defaults(func=cmd_odds_check)
+    health = commands.add_parser(
+        "health", help="check every data source; a broken one alerts Telegram and turns its picks off",
+        description="Check that each data source answers, is fresh and looks normal. A broken source sends a plain "
+                    "Telegram alert and turns off the picks that need it until a later check finds it working.",
+    )
+    health.add_argument("--test-alert", action="store_true",
+                        help="send a practice alert to Telegram, to see that alerts reach your phone")
+    health.set_defaults(func=cmd_health)
     return parser
 
 

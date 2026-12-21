@@ -232,9 +232,10 @@ def check_settings(settings: Settings) -> None:
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
         "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
         "weather.dome_humidity_pct", "odds_api.history_credit_limit", "odds_api.coverage_check_dates",
+        "health.low_odds_credits",
     ):
         count(name)
-    for name in ("data_checks.max_games_short", "data_checks.max_games_over"):
+    for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed"):
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             problems.append(f"{name} = {value!r} should be a whole number of at least 0")
@@ -243,7 +244,7 @@ def check_settings(settings: Settings) -> None:
         problems.append(f"downloads.pause_seconds = {pause!r} should be at least 0.5, to stay polite to the sites")
     for name in ("sources.retrosheet_season_url", "sources.retrosheet_postseason_url", "sources.mlb_api_url",
                  "sources.chadwick_people_url", "sources.open_meteo_previous_runs_url", "sources.free_odds_2025_url",
-                 "sources.odds_api_url"):
+                 "sources.odds_api_url", "sources.open_meteo_forecast_url"):
         url = settings.get_path(name)
         if not isinstance(url, str) or not url.startswith("https://"):
             problems.append(f"{name} should be a web address starting with https://")
