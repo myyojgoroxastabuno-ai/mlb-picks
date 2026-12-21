@@ -1,6 +1,6 @@
 # Progress
 
-**Working now:** Claude (cloud session for Myyo), since 3:27 PM Mon 21 Dec, Manila
+**Working now:** nobody
 
 ## Current phase: Phase 1, game history
 
