@@ -1,6 +1,6 @@
 # Project PS5 packages, pinned to exact versions so both laptops run the same code.
 # Install or update them with:  .venv\Scripts\python -m pip install -r requirements.txt
-# Each phase adds the packages it needs here (LightGBM in Phase 4, Streamlit in version 2).
+# Each phase adds the packages it needs here (Streamlit comes in version 2).
 
 # Used directly by the project
 SQLAlchemy==2.1.10          # the two SQLite databases
@@ -8,8 +8,14 @@ requests==2.34.2            # web calls: Telegram now, data sources later
 tzdata==2026.6              # time zone rules; Windows needs this for Manila and US Eastern time
 colorama==0.4.6             # green and red lines in older Windows consoles
 pytest==9.2.0               # the tests
+lightgbm==4.7.0             # the model (Phase 4): gradient-boosted trees
+scikit-learn==1.10.0        # the logistic regression challenger and calibration (Phase 4)
+numpy==2.5.5                # number arrays for the models
+scipy==1.18.1               # statistics: bootstrap ranges, the totals distribution
 
 # Needed by the packages above (pinned too, so nothing changes by surprise)
+joblib==1.6.0
+threadpoolctl==3.8.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
 idna==3.22
