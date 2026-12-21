@@ -155,6 +155,21 @@ Like the backfill, it carries on after a stop and writes a report, `reports/extr
 
 `python manage.py odds-check` is optional: it asks The Odds API which games it listed at 3 PM Manila on 5 past dates (1 credit each) and saves `reports/odds_check_<date>.md`. Run it before ever buying the paid month, and show Claude the result.
 
+### 9. Features: what the model learns from (Phase 3)
+
+```powershell
+python manage.py build-features
+python manage.py build-features --date 2026-07-04
+```
+
+The first command turns the history into one row of numbers per game, the **features**: each starter's recent strikeout, walk and home-run rates, the bullpens' form and tiredness, each team's hitting against the opposing starter's hand, Elo ratings and recent results, the park and the weather, and the kind of game. It takes about 20 seconds and fills the `features` table in `data/mlb.db`. Run it again after every `backfill` or `backfill-extra`.
+
+The big rule: each game's numbers use **only games finished on earlier US dates**, as they stood at 3 PM Manila that day. The model never peeks at the future.
+
+- `--date 2026-07-04` shows that day's games with their key numbers as a table, using only what was known that day.
+- `--game NYA202607040` shows every number of one game, and each starter's last 5 starts with the rates worked out by hand.
+- `--check-leakage 20` picks 20 random games and rebuilds each from only what was known at the time; every one must match the stored row exactly. It takes about a minute.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -173,6 +188,8 @@ Like the backfill, it carries on after a stop and writes a report, `reports/extr
 | `backfill-extra` says "No 2024 games are stored yet" | Run `python manage.py backfill` first, then `backfill-extra` again. |
 | A Telegram alert says a source needs a look | Do what its "What to do" line says, then run `python manage.py health`. Picks that need that source stay off until it passes. |
 | `odds-check` says The Odds API refused (HTTP 401) | Check `odds_api.key` in `config/secrets.toml`. If the key is right, the free plan may not allow past lists of games; that's fine, the check is optional. |
+| `build-features` says "data/mlb.db has no games yet" | Run `python manage.py backfill` first. |
+| `--check-leakage` says games "changed when rebuilt" | Something in the features peeks at the future. Don't train on them: copy the message into Claude. |
 | Anything else | Copy the whole message into Claude and ask. |
 
 ---
@@ -210,6 +227,26 @@ What Phase 1 added, all in `src/data/`:
 | `backfill.py` | `python manage.py backfill`, part by part, carrying on after a stop. |
 | `show.py` | `python manage.py game`, one game in plain words. |
 | `tables.py` | The history tables in `data/mlb.db`, and how rows are saved. |
+
+What Phase 2 added, also in `src/data/`:
+
+| File | What it does |
+|---|---|
+| `weather.py` | Open-Meteo's day-ahead forecasts for each game from 2024. |
+| `odds_history.py` | The free 2025 odds set, decimal-odds math, links to our games and the coverage report. |
+| `odds_api.py` | The Odds API: the credit counter, the coverage check and the paid month's download. |
+| `backfill_extra.py` | `python manage.py backfill-extra`, part by part, carrying on after a stop. |
+| `health.py` | `python manage.py health`: checks, incidents, alerts and which picks are off. |
+
+What Phase 3 added, in `src/features/`:
+
+| File | What it does |
+|---|---|
+| `timeline.py` | The walk through the dates that keeps the future out, and reading the history. |
+| `shrink.py` | Blending numbers with what we knew before, and the as-of league averages. |
+| `spec.py` | What a feature is: its name, meaning and reason sentence. |
+| `pitchers.py`, `bullpen.py`, `team_offense.py`, `team_form.py`, `park_weather.py`, `context.py` | One feature group each. |
+| `build.py` | `python manage.py build-features`: the features table, the readable views and the leakage check. |
 
 Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 
@@ -267,6 +304,13 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - **The Odds API's past odds** (`src/data/odds_api.py`) are built but not run: one snapshot at 07:00 UTC for every regular-season day of 2021–2024 and 2026, from Pinnacle and 9 other bookmakers (20 credits a day, about 18,600 in all). It only runs with `python manage.py backfill-extra --paid-odds`, keeps each day in `data/raw/odds_api/` so a stop never costs twice, and stops before 20,000 credits (`odds_api.history_credit_limit`). Its terms let us keep the data.
 - **Data health.** `src/data/health.py` checks that each source answers, is fresh and has normal values (no negative runs, odds between 1.01 and 50, weather a person could stand in). A failure opens an incident in `live.db`, which turns off the picks that need that source: everything for MLB, The Odds API or the history, totals only for the weather. A warning (like The Odds API's credits running low) alerts without turning picks off. The daily job (Phase 6) runs these checks first, and the go-live gate counts the incidents.
 
+### Features without future leakage (Phase 3)
+
+- **The walk** (`src/features/timeline.py`). Every feature group keeps a running memory of finished games. The walk goes through the US dates in order: first every game of a date gets its numbers, and only then are that date's finished games added to the memory (a suspended game on the day it ended). So a game sees exactly the games finished on earlier dates, game 2 of a doubleheader never sees game 1, and training, `--date` replays, the leakage check and (from Phase 6) the live picks all use the same code. In history the starters are the actual ones, which the Prediction contract allows; live picks use the probable ones.
+- **The groups.** `pitchers.py` (each starter's strikeout, walk and home-run rates over his last 5 starts, this season and last; rest; batters faced in his last start, our stand-in for his pitch count; hand; opener and little-data flags; rolling game scores), `bullpen.py` (30-day FIP and runs allowed; batters faced over 1, 3 and 5 days; top relievers used yesterday), `team_offense.py` (wOBA and strikeout rate over 60 days against today's starter's hand), `team_form.py` (Elo, run difference, home and road records, rest, time zones, Pythagorean win rate), `park_weather.py` (park factor, elevation, roof, and the day-ahead weather for totals) and `context.py` (season timing, the kind of game, rule-change eras). `docs/data_dictionary.md` explains every feature, with the sentence a pick's reasons will use.
+- **Shrinkage** (`shrink.py`). Early in a season a few games can look extreme by luck, so each number is blended with what we knew before: shrunk = (n × this season + k × the prior) ÷ (n + k), where n is the data behind it and k a setting under `[features.shrink]`. Starters, bullpens and team hitting blend last season toward the league, this season toward that, and the recent window toward the season. League averages are rebuilt as of each date the same way.
+- **Our sources keep no pitch counts**, so batters faced stands in for pitches thrown. 2015 has no season before it, so it's a warm-up season for the model.
+
 ### Logs
 
 Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
@@ -302,6 +346,11 @@ After `python manage.py backfill` has finished on one laptop:
    - Run `python manage.py game <game ID>` for each. A game ID is the home team's code, the date and 0 (or 1 and 2 in a doubleheader): `NYA202504010` is the Yankees' home game on April 1, 2025. `data/static/teams.csv` lists the codes.
    - Its `free_2025, consensus, opening` line should show the home team at 1 ÷ `open_home_win_prob` and the away team at 1 ÷ (1 − `open_home_win_prob`); the `closing` line the same with `close_home_win_prob`, the totals line `close_total` with the over at 1 ÷ `close_over_prob`, and the opening totals line `open_total`.
 4. Run `python manage.py health --test-alert` and check the practice alert arrives on Myyo's phone.
+
+### Partner checks for Phase 3
+
+1. The leakage test: `python manage.py test -k features` passes (it includes the leakage tests), and `python manage.py build-features --check-leakage 20` says all 20 games rebuilt exactly.
+2. One pitcher's "last 5 starts" by hand: run `python manage.py build-features --game <game ID>` for a game of your choice. At the bottom, each starter's last 5 starts are listed with batters faced, strikeouts, walks and home runs. Add up his strikeouts and batters faced with a calculator: strikeouts ÷ batters should equal the "before shrinking" line. Then check two of those starts against the box scores on mlb.com.
 
 ---
 

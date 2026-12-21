@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-21 (late night), Claude (cloud session for Myyo)
+
+- Done: Phase 3 steps 1 to 8, one commit each: the date-by-date walk that keeps the future out, shrinkage with as-of league averages, six feature groups (starters, bullpens, team hitting by hand, team form with Elo, park and weather, context) and `python manage.py build-features` with `--date`, `--game` and `--check-leakage`. In the cloud: features for all 28,102 games in 19 seconds, and 12 random real games rebuilt exactly from only what was known then. 411 tests pass.
+- Next: Phase 4 (the model), in the same session and pull request. On the laptop: `python manage.py build-features` after the backfills, then the Phase 3 partner checks in the README.
+- Problems: our sources keep no pitch counts, so batters faced stands in for them (see `docs/decisions.md`).
+
 ## 2026-12-21 (night), Claude (cloud session for Myyo)
 
 - Done: Phase 2 steps 1 to 5, one commit each, plus the README, decisions, data dictionary and partner checks. In the cloud, `backfill-extra` filled day-ahead weather for all 7,418 games of 2024–2026 and loaded and linked the free 2025 odds set (19,816 rows, all 2,477 games). As a sanity check, the 2025 market's closing home chance averaged 53.2% against 54.3% actual. The Odds API download is built and tested with fakes, not run: Myyo chose to paper-test before buying the paid month. 360 tests pass.

@@ -9,6 +9,7 @@
     python manage.py backfill-extra   add day-ahead weather and past odds (--redo, --paid-odds)
     python manage.py odds-check       ask The Odds API which past games it lists (about 5 credits)
     python manage.py health           check every data source; alerts on Telegram (--test-alert)
+    python manage.py build-features   build the model's inputs for every game (--from, --to, --date, --game)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -261,6 +262,57 @@ def cmd_health(args: argparse.Namespace) -> int:
     return 1 if result.failed else 0
 
 
+def cmd_build_features(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.show import find_game
+    from src.db import job_run, open_databases
+    from src.features.build import Names, build, build_day, day_table, game_detail, leakage_check
+    from src.features.timeline import load_history
+    from src.logs import get_logger
+
+    config = load()
+    log = get_logger("build-features")
+    dbs = open_databases(config)
+    try:
+        if args.game or args.date:
+            if args.game:
+                with Session(dbs.history) as session:
+                    found = find_game(session, args.game)
+                    day, game_id = found.us_date, found.game_id
+            else:
+                day, game_id = args.date, None
+            results, lookups = load_history(dbs.history)
+            rows = build_day(config, results, lookups, day)
+            names = Names.load(dbs.history)
+            if game_id is None:
+                print(day_table(day, rows, names))
+            else:
+                game, values = next((g, v) for g, v in rows if g.game_id == game_id)
+                print(game_detail(game, values, names, results, config.settings.features.recent_starts))
+            return 0
+        if args.check_leakage:
+            with job_run(dbs.live, "leakage-check", redact=config.secrets.redact) as run:
+                check = leakage_check(config, dbs.history, args.check_leakage)
+                run.message = check.summary()
+            print(f"Leakage check: {check.summary()}.")
+            for problem in check.problems:
+                print(f"  {problem}")
+            return 1 if check.problems else 0
+        history = config.settings.history
+        first = args.first if args.first is not None else history.first_season
+        last = args.last if args.last is not None else history.last_season
+        log.info("Building features for %s to %s: each game only sees games finished on earlier US dates.",
+                 first, last)
+        with job_run(dbs.live, "build-features", redact=config.secrets.redact) as run:
+            result = build(config, dbs.history, first, last)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("Features built: %s.", result.summary())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -314,6 +366,19 @@ def build_parser() -> argparse.ArgumentParser:
     health.add_argument("--test-alert", action="store_true",
                         help="send a practice alert to Telegram, to see that alerts reach your phone")
     health.set_defaults(func=cmd_health)
+    features = commands.add_parser(
+        "build-features", help="build the model's inputs (features) for every stored game; --date shows one day",
+        description="Build one row of features per game, each made only from games finished on earlier US dates, "
+                    "with its labels, into the features table of data/mlb.db. Needs the backfill first.",
+    )
+    features.add_argument("--from", dest="first", type=season_arg, help="first season (default: settings)")
+    features.add_argument("--to", dest="last", type=season_arg, help="last season (default: settings)")
+    features.add_argument("--date", type=date_arg, help="show one day's games and features as a table (YYYY-MM-DD)")
+    features.add_argument("--game", help="show every feature of one game, like NYA202607040, with its starters' "
+                                         "last 5 starts")
+    features.add_argument("--check-leakage", type=int, metavar="N",
+                          help="rebuild N random stored games from only what was known at the time; all must match")
+    features.set_defaults(func=cmd_build_features)
     return parser
 
 

@@ -1,8 +1,8 @@
 # Data dictionary
 
-Every table and column in Project PS5's two databases, in plain words. Each phase adds the tables it creates, in the same shape as `job_runs` below, and Phase 3 adds every model feature to the feature list at the end.
+Every table and column in Project PS5's two databases, in plain words. Each phase adds the tables it creates, in the same shape as `job_runs` below. Every model feature is in the Features list at the end.
 
-- `data/mlb.db`: history. Past seasons' games, players and ballparks (Phase 1), day-ahead weather and past odds (Phase 2).
+- `data/mlb.db`: history. Past seasons' games, players and ballparks (Phase 1), day-ahead weather and past odds (Phase 2), and the features built from them (Phase 3).
 - `data/live.db`: this season. Games, picks, leans, bets, odds and job runs. It stays under 50 MB (setting `paths.live_db_max_mb`) so it can move to the cloud in version 2.
 
 Rules for every table:
@@ -289,6 +289,23 @@ Key: `id`. No two rows share `source`, `event_id`, `market`, `outcome`, `book` a
 | `taken_at_utc` | date and time, UTC, may be empty | When the price was seen, if the source says. The free set's closing prices are taken at first pitch; its opening prices don't say. | `2025-04-01 23:05:00` |
 | `books` | whole number, may be empty | How many bookmakers went into a consensus price. | `16` |
 
+### features (mlb.db, Phase 3)
+
+One row is: one game's features (the numbers the model learns from) and labels (what happened).
+Filled by: `src/features/build.py`, through `python manage.py build-features`. It's rebuilt from the other tables, so it's never the only copy of anything, and it starts again from scratch when the feature list changes.
+Key: `game_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text, 12 characters | Our game ID (see `games`). | `NYA202607040` |
+| `season`, `us_date` | whole number, date | The season and the game's US date. | `2026`, `2026-07-04` |
+| `away_team_id`, `home_team_id` | whole numbers | MLB team IDs. | `142`, `147` |
+| every feature in the Features list at the end | decimal number, may be empty | Made as of 07:00 UTC on the game's US date from games finished on earlier US dates. Empty means unknown, never zero. | `0.274` |
+| `home_win` | whole number, may be empty | The moneyline label: 1 if the home team won, 0 if the away team did, empty for a tie. | `1` |
+| `away_runs`, `home_runs`, `total_runs` | whole numbers | The totals labels: each team's runs and the two together. | `3`, `5`, `8` |
+| `feature_version` | text, 12 characters | A fingerprint of the feature list and the `[features]` settings, so each model records exactly what it learned from. | `461935f3d470` |
+| `built_at` | date and time, UTC | When the row was built. | `2026-12-21 11:15:41` |
+
 ### id_map (mlb.db, Phase 1)
 
 One row is: one person from the Chadwick register who has a Retrosheet ID or played in MLB.
@@ -334,8 +351,72 @@ Key: `season`, `part`, `seq`.
 
 ## Features
 
-Phase 3 lists every model feature here, one row each. The reason template is the sentence a pick's reasons use, with the feature's value filled in.
+Phase 3's `python manage.py build-features` fills the `features` table (see mlb.db above): one row per game, made as of 07:00 UTC on its US date from games finished on earlier US dates only. This list is made from the code's own feature lists (`src/features/*.py`), and a test fails if the two ever differ.
+
+How to read it:
+
+- Names starting with `away_` and `home_` come in pairs, one for each team.
+- "Shrunk" means blended with what we knew before (last season, or the league), so 2 games don't count like 30. The weights are under `[features.shrink]` in `config/settings.toml`.
+- Empty means unknown (like the weather before 2024, or a starter with no earlier start), never zero.
+- "Totals only" features are for the totals model; the moneyline model leaves them out.
+- In a reason template, `{team}` is the team, `{starter}` its starting pitcher, `{hand}` the opposing starter's throwing hand (left or right) and `{value}` the feature's value in plain words (27%, .315, 3.85...).
 
 | Feature | Meaning | Known by 07:00 UTC on the game's US date because | Reason template |
 |---|---|---|---|
-| `example_feature` | What it measures, over which games. | It only uses games final on earlier US dates. | "{team}'s starter struck out {value} of batters over his last 5 starts" |
+| **Starting pitchers** | | | |
+| `away_sp_k_rate_l5`, `home_sp_k_rate_l5` | The starter's strikeout rate per batter faced over his last 5 starts, shrunk toward his season rate. | It only uses his lines from games finished on earlier US dates. | "{starter} struck out {value} of batters over his last 5 starts" |
+| `away_sp_bb_rate_l5`, `home_sp_bb_rate_l5` | The starter's walk rate per batter faced over his last 5 starts, shrunk toward his season rate. | It only uses his lines from games finished on earlier US dates. | "{starter} walked {value} of batters over his last 5 starts" |
+| `away_sp_hr_rate_l5`, `home_sp_hr_rate_l5` | The starter's home-run rate per batter faced over his last 5 starts, shrunk toward his season rate. | It only uses his lines from games finished on earlier US dates. | "{starter} gave up a homer to {value} of batters over his last 5 starts" |
+| `away_sp_k_rate_season`, `home_sp_k_rate_season` | The starter's strikeout rate per batter faced this season, blended with last season early on. | It only uses his lines from games finished on earlier US dates. | "{starter} struck out {value} of batters this season" |
+| `away_sp_bb_rate_season`, `home_sp_bb_rate_season` | The starter's walk rate per batter faced this season, blended with last season early on. | It only uses his lines from games finished on earlier US dates. | "{starter} walked {value} of batters this season" |
+| `away_sp_hr_rate_season`, `home_sp_hr_rate_season` | The starter's home-run rate per batter faced this season, blended with last season early on. | It only uses his lines from games finished on earlier US dates. | "{starter} gave up a homer to {value} of batters this season" |
+| `away_sp_k_rate_last_season`, `home_sp_k_rate_last_season` | The starter's strikeout rate per batter faced last season, shrunk toward the league average. | Last season is over. | "{starter} struck out {value} of batters last season" |
+| `away_sp_bb_rate_last_season`, `home_sp_bb_rate_last_season` | The starter's walk rate per batter faced last season, shrunk toward the league average. | Last season is over. | "{starter} walked {value} of batters last season" |
+| `away_sp_hr_rate_last_season`, `home_sp_hr_rate_last_season` | The starter's home-run rate per batter faced last season, shrunk toward the league average. | Last season is over. | "{starter} gave up a homer to {value} of batters last season" |
+| `away_sp_days_rest`, `home_sp_days_rest` | Days since the starter last pitched (in any role), at most 30. | It only uses his lines from games finished on earlier US dates. | "{starter} pitches on {value} days of rest" |
+| `away_sp_last_bf`, `home_sp_last_bf` | Batters the starter faced in his last start: our stand-in for his last pitch count, which our sources don't keep. | It only uses his lines from games finished on earlier US dates. | "{starter} faced {value} batters in his last start" |
+| `away_sp_throws_left`, `home_sp_throws_left` | 1 if the starter throws left-handed, 0 if right-handed. | A pitcher's throwing hand is known in advance. | "{starter} is a left-hander" |
+| `away_sp_opener`, `home_sp_opener` | 1 if the starter's last 5 appearances averaged under 2 innings: an opener, with a bulk pitcher to follow. | It only uses his lines from games finished on earlier US dates. | "{starter} looks like an opener (under 2 innings a game lately)" |
+| `away_sp_little_data`, `home_sp_little_data` | 1 if the starter faced fewer than 150 batters this season and last together, so his numbers lean on the league average. | It only uses his lines from games finished on earlier US dates. | "{starter} has little track record, so his numbers are mostly league average" |
+| `away_sp_game_score`, `home_sp_game_score` | The starter's rolling game score (Tom Tango's version; about 50 is average), weighted toward his recent starts. | It only uses his lines from games finished on earlier US dates. | "{starter}'s recent starts rate {value} on game score" |
+| `away_rotation_game_score`, `home_rotation_game_score` | The team's starters' rolling game score over about its last 30 starts, for the Elo baseline's starting-pitcher adjustment. | It only uses his lines from games finished on earlier US dates. | "{team}'s rotation rates {value} on game score lately" |
+| **Bullpens** | | | |
+| `away_bp_fip_30d`, `home_bp_fip_30d` | The team's relievers' FIP over the last 30 days (fielding-independent pitching, on the runs-per-9-innings scale), shrunk toward its bullpen's season, which leans on last season early on. | It only uses relief outings from games finished on earlier US dates. | "{team}'s bullpen has a {value} FIP over the last 30 days" |
+| `away_bp_ra9_30d`, `home_bp_ra9_30d` | Runs the team's relievers allowed per 9 innings over the last 30 days, shrunk the same way. | It only uses relief outings from games finished on earlier US dates. | "{team}'s bullpen has allowed {value} runs per 9 innings over the last 30 days" |
+| `away_bp_bf_1d`, `home_bp_bf_1d` | Batters the team's relievers faced yesterday: our stand-in for pitches thrown, which our sources don't keep. | It only uses relief outings from games finished on earlier US dates. | "{team}'s bullpen faced {value} batters yesterday" |
+| `away_bp_bf_3d`, `home_bp_bf_3d` | Batters the team's relievers faced over the last 3 days. | It only uses relief outings from games finished on earlier US dates. | "{team}'s bullpen faced {value} batters over the last 3 days" |
+| `away_bp_bf_5d`, `home_bp_bf_5d` | Batters the team's relievers faced over the last 5 days. | It only uses relief outings from games finished on earlier US dates. | "{team}'s bullpen faced {value} batters over the last 5 days" |
+| `away_bp_top3_pitched_yesterday`, `home_bp_top3_pitched_yesterday` | How many of the team's 3 relievers with the most relief innings in the last 30 days pitched yesterday. | It only uses relief outings from games finished on earlier US dates. | "{value} of {team}'s top 3 relievers pitched yesterday" |
+| **Team hitting** | | | |
+| `away_off_woba_vs_hand_60d`, `home_off_woba_vs_hand_60d` | The team's wOBA (weighted on-base average) over the last 60 days in games against starters who throw with today's opposing starter's hand, shrunk toward its season and last season against that hand. | It only uses games finished on earlier US dates, and the opposing starter is announced before the game. | "{team} hits {value} (wOBA) against {hand}-handed starters over the last 60 days" |
+| `away_off_k_rate_vs_hand_60d`, `home_off_k_rate_vs_hand_60d` | The team's strikeouts per plate appearance over the last 60 days in games against starters who throw with today's opposing starter's hand, shrunk the same way. | It only uses games finished on earlier US dates, and the opposing starter is announced before the game. | "{team} strikes out in {value} of plate appearances against {hand}-handed starters lately" |
+| **Team form** | | | |
+| `away_elo`, `home_elo` | The team's Elo rating before the game (1500 is average), with margin of victory, carried over between seasons at two thirds. | It only uses games finished on earlier US dates. | "{team}'s Elo rating is {value}" |
+| `elo_home_win_prob` | The home team's chance to win from the two Elo ratings plus home field (none at a neutral site). | It only uses games finished on earlier US dates. | "Elo gives the home team a {value} chance" |
+| `away_run_diff_l10`, `home_run_diff_l10` | The team's run difference per game over its last 10 games this season, shrunk toward half of last season's. | It only uses games finished on earlier US dates. | "{team} has outscored opponents by {value} runs a game over its last 10" |
+| `away_run_diff_l30`, `home_run_diff_l30` | The team's run difference per game over its last 30 games this season, shrunk the same way. | It only uses games finished on earlier US dates. | "{team} has outscored opponents by {value} runs a game over its last 30" |
+| `away_split_win_pct`, `home_split_win_pct` | The team's win rate this season on today's side: at home for the home team, on the road for the away team; shrunk toward half of last season's. | It only uses games finished on earlier US dates. | "{team} wins {value} of its games on this side (home or road) this season" |
+| `away_rest_days`, `home_rest_days` | Days since the team's last game, at most 5. | It only uses games finished on earlier US dates. | "{team} has had {value} days since its last game" |
+| `away_tz_shift`, `home_tz_shift` | Time zones crossed since the team's last game (positive when it moved east), if that game was in the last 3 days. | The schedule and ballparks are known in advance. | "{team} crossed {value} of time zones since its last game" |
+| `away_pythag`, `home_pythag` | The team's Pythagorean win rate this season (from runs scored and allowed), shrunk toward last season's. | It only uses games finished on earlier US dates. | "{team}'s runs scored and allowed are worth a {value} win rate" |
+| **Park and weather** | | | |
+| `park_factor` | How many runs this park gives compared with an average one (1.10 = 10% more), from the home team's games here against its road games over 3 seasons, shrunk toward 1.00 by games played. | It only uses games finished on earlier US dates; where a game is played is known in advance. | "The park adds {value} times the usual runs" |
+| `park_elevation_ft` | The park's height above sea level, in feet: thin air carries the ball. | Ballparks are known in advance. | "The park is {value} feet above sea level" |
+| `park_dome` | 1 if the park is a fixed dome. | Ballparks are known in advance. | "The game is under a dome" |
+| `park_retractable` | 1 if the park has a retractable roof (open or closed is decided on the day). | Ballparks are known in advance. | "The park has a retractable roof" |
+| `neutral_site` | 1 if the game is away from the home team's usual parks that season, like London or Tokyo. | The schedule is known in advance. | "The game is at a neutral site" |
+| `temperature_c` | The forecast temperature at first pitch, in °C (empty before 2024). Totals only. | It's Open-Meteo's forecast made 24 hours before first pitch, out before 07:00 UTC. | "The forecast is {value} at first pitch" |
+| `wind_out_kmh` | The forecast wind blowing from home plate toward center field, in km/h; below 0 it blows in (empty before 2024). Totals only. | It's Open-Meteo's forecast made 24 hours before first pitch, out before 07:00 UTC. | "The wind is forecast at {value}" |
+| `rain_mm` | The forecast rain over the game's first 3 hours, in mm, capped at 10 (empty before 2024). Totals only. | It's Open-Meteo's forecast made 24 hours before first pitch, out before 07:00 UTC. | "{value} of rain is forecast" |
+| **Context** | | | |
+| `season_day` | Days since the season's first game. | The schedule is known in advance. | "It's day {value} of the season" |
+| `season_part` | 0 early (a season's first 45 days), 1 mid, 2 late (September on, and the postseason). | The schedule is known in advance. | "It's late in the season" |
+| `postseason` | 1 for a postseason game. | The schedule is known in advance. | "It's a postseason game" |
+| `doubleheader_game` | 0 for a single game; 1 or 2 for the first or second game of a doubleheader. | The schedule is known in advance. | "It's game {value} of a doubleheader" |
+| `day_game` | 1 for a day game, 0 for a night game. | The schedule is known in advance. | "It's a day game" |
+| `scheduled_innings` | Innings scheduled: 9, or 7 in the 2020 and 2021 doubleheaders. | The schedule is known in advance. | "It's scheduled for {value} innings" |
+| `short_season_2020` | 1 in 2020, the 60-game season without fans. | The rules in force are known before the season. | "It's the 2020 short season" |
+| `extra_runner` | 1 when extra innings start with a runner on second base (from 2020). | The rules in force are known before the season. | "Extra innings would start with a runner on second" |
+| `uses_dh` | 1 when both teams use a designated hitter (every game from 2022). | The rules in force are known before the season. | "Both teams use a designated hitter" |
+| `pitch_clock_era` | 1 from 2023: the pitch clock, limits on infield shifts and bigger bases. | The rules in force are known before the season. | "It's the pitch-clock era" |
+| `abs_challenge_era` | 1 from 2026: teams can challenge ball and strike calls. | The rules in force are known before the season. | "Ball and strike calls can be challenged" |

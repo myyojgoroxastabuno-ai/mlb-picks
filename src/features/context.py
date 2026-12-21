@@ -27,7 +27,7 @@ SHORT_SEASON = 2020  # 60 games, no fans
 FEATURES = [
     Feature("season_day", "Days since the season's first game.", SCHEDULE, "It's day {value} of the season", "days"),
     Feature("season_part", "0 early (a season's first 45 days), 1 mid, 2 late (September on, and the postseason).",
-            SCHEDULE, "It's late in the season", "number"),
+            SCHEDULE, "It's late in the season", "count"),
     Feature("postseason", "1 for a postseason game.", SCHEDULE, "It's a postseason game", "flag"),
     Feature("doubleheader_game", "0 for a single game; 1 or 2 for the first or second game of a doubleheader.",
             SCHEDULE, "It's game {value} of a doubleheader", "count"),
