@@ -96,6 +96,35 @@ def paired_bootstrap(model_losses: np.ndarray, baseline_losses: np.ndarray, leve
     return Gain(float(diff.mean()), float(np.quantile(means, tail)), float(np.quantile(means, 1 - tail)), n)
 
 
+@dataclass(frozen=True)
+class Range:
+    """An average with its likely range, from resampling."""
+
+    mean: float
+    low: float
+    high: float
+    count: int
+
+    @property
+    def above_zero(self) -> bool:
+        return self.count > 0 and self.low > 0
+
+
+def bootstrap_mean(values: np.ndarray, level: float = 0.95, draws: int = 2000, seed: int = 2027) -> Range:
+    """The average of these values, with a range from resampling them (2,000 draws, fixed seed)."""
+    values = np.asarray(values, dtype=float)
+    n = len(values)
+    if n == 0:
+        return Range(float("nan"), float("nan"), float("nan"), 0)
+    rng = np.random.default_rng(seed)
+    means = np.empty(draws)
+    for start in range(0, draws, 200):  # in chunks, to keep memory small
+        count = min(200, draws - start)
+        means[start:start + count] = values[rng.integers(0, n, size=(count, n))].mean(axis=1)
+    tail = (1 - level) / 2
+    return Range(float(values.mean()), float(np.quantile(means, tail)), float(np.quantile(means, 1 - tail)), n)
+
+
 def summary(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
     return {"games": float(len(y)), "log_loss": log_loss(y, p), "brier": brier(y, p), "accuracy": accuracy(y, p),
             "calibration_error": calibration_error(y, p)}

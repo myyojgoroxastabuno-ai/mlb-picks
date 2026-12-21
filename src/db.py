@@ -116,6 +116,31 @@ class ModelPrediction(LiveBase):
     reasons: Mapped[str | None] = mapped_column(Text)  # JSON: {"home": [...], "away": [...]}
 
 
+class ShadowLean(LiveBase):
+    """A shadow lean: the side the model likes at least 1 point more than the market does at 3 PM.
+
+    Never sent as a pick. The daily job (Phase 6) logs each game's lean at 3 PM, and the results
+    job adds the closing no-vig chance and the CLV (closing minus 3 PM), which feed go-live bar (a).
+    Backtests never write here, so replays can't mix with the paper test.
+    """
+
+    __tablename__ = "leans"
+    __table_args__ = (UniqueConstraint("game_id", "market"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[str] = mapped_column(String(12), index=True)
+    us_date: Mapped[date] = mapped_column(Date, index=True)
+    market: Mapped[str] = mapped_column(String(10))  # moneyline (totals later)
+    side: Mapped[str] = mapped_column(String(5))  # home or away (over or under)
+    model_version: Mapped[str] = mapped_column(String(30))
+    model_chance: Mapped[float] = mapped_column(Float)  # the model's chance for this side
+    market_3pm: Mapped[float] = mapped_column(Float)  # the market's no-vig chance for this side at 3 PM
+    market_close: Mapped[float | None] = mapped_column(Float)  # the same at the close, once known
+    clv: Mapped[float | None] = mapped_column(Float)  # market_close - market_3pm
+    made_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 def _sqlite_settings(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys = ON")  # keep links between tables honest

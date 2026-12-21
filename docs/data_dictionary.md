@@ -81,6 +81,27 @@ After the paper test, a challenger model must beat these logged 3 PM chances on 
 | `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:12` |
 | `reasons` | text (JSON), may be empty | The 2 or 3 reasons for each side: `{"home": [...], "away": [...]}`. | `{"home": ["Elo gives the home team a 57% chance", ...]}` |
 
+### leans (live.db, Phase 5)
+
+One row is: one shadow lean, the side of one game and market that the model likes at least 1 point more than the market's no-vig chance at 3 PM. Leans are never sent as picks; their CLV feeds go-live bar (a).
+Filled by: `src/betting/leans.py` (`log_leans` at 3 PM from Phase 6's daily job; `close_leans` from the results job). Backtests never write here.
+Key: `id`. At most one row per game and market; a repeat run keeps the first record.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `311` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `side` | text | `home` or `away` (`over` or `under` for totals). | `home` |
+| `model_version` | text | The saved model that made the chance. | `ml-20261221-1` |
+| `model_chance` | decimal | The model's own chance for this side (not the blend's). | `0.5612` |
+| `market_3pm` | decimal | The market's no-vig chance for this side at 3 PM Manila. | `0.5233` |
+| `market_close` | decimal, may be empty | The market's no-vig chance for this side at the close, once known. | `0.5371` |
+| `clv` | decimal, may be empty | Closing line value: `market_close` minus `market_3pm`. Above 0 means the market moved toward the model. | `0.0138` |
+| `made_at` | date and time, UTC | When the lean was logged. | `2027-04-01 07:00:12` |
+| `closed_at` | date and time, UTC, may be empty | When the closing chance was added. | `2027-04-02 06:00:40` |
+
 ## mlb.db
 
 Filled by `python manage.py backfill` (Phase 1) from Retrosheet, the MLB Stats API and the Chadwick register; the code for every table is in `src/data/tables.py`. MLB's box scores fill the same tables for this season's games, so nothing later needs to know where a game came from.
