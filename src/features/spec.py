@@ -15,9 +15,9 @@ from dataclasses import dataclass
 BOTH_MARKETS = ("moneyline", "total")
 TOTALS_ONLY = ("total",)
 
-# How a value is shown in a reason: share -> "27%", rate -> ".315", flag -> yes/no ...
-KINDS = ("share", "rate", "number", "count", "flag", "days", "rating", "factor", "temperature", "speed", "rain",
-         "feet", "hours")
+# How a value is shown in a reason: share -> "27%", rate -> ".315", signed -> "+0.56", flag -> yes/no ...
+KINDS = ("share", "rate", "number", "signed", "count", "flag", "days", "rating", "factor", "temperature", "speed",
+         "rain", "feet", "hours")
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,8 @@ def show(kind: str, value: float | None) -> str:
         return f"{abs(value):.0f} km/h {'out' if value >= 0 else 'in'}"
     if kind == "rain":
         return f"{value:.1f} mm"
+    if kind == "signed":
+        return f"{value:+.2f}"
     if kind == "hours":
         return f"{value:+.0f} h"
     return f"{value:.2f}"

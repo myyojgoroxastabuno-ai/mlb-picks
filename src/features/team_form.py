@@ -38,10 +38,10 @@ FEATURES = [
             "neutral site).", KNOWN, "Elo gives the home team a {value} chance", "share"),
     Feature("{side}_run_diff_l10", "The team's run difference per game over its last 10 games this season, shrunk "
             "toward half of last season's.", KNOWN,
-            "{team} has outscored opponents by {value} runs a game over its last 10", "number"),
+            "{team}'s run difference is {value} a game over its last 10", "signed"),
     Feature("{side}_run_diff_l30", "The team's run difference per game over its last 30 games this season, shrunk "
-            "the same way.", KNOWN, "{team} has outscored opponents by {value} runs a game over its last 30",
-            "number"),
+            "the same way.", KNOWN, "{team}'s run difference is {value} a game over its last 30",
+            "signed"),
     Feature("{side}_split_win_pct", "The team's win rate this season on today's side: at home for the home team, on "
             "the road for the away team; shrunk toward half of last season's.", KNOWN,
             "{team} wins {value} of its games on this side (home or road) this season", "share"),
@@ -49,7 +49,7 @@ FEATURES = [
             "{team} has had {value} days since its last game", "days"),
     Feature("{side}_tz_shift", "Time zones crossed since the team's last game (positive when it moved east), if that "
             "game was in the last 3 days.", "The schedule and ballparks are known in advance.",
-            "{team} crossed {value} of time zones since its last game", "hours"),
+            "{team} has a {value} time-zone shift since its last game", "hours"),
     Feature("{side}_pythag", "The team's Pythagorean win rate this season (from runs scored and allowed), shrunk "
             "toward last season's.", KNOWN, "{team}'s runs scored and allowed are worth a {value} win rate",
             "share"),

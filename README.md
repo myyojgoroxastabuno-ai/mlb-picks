@@ -170,6 +170,19 @@ The big rule: each game's numbers use **only games finished on earlier US dates*
 - `--game NYA202607040` shows every number of one game, and each starter's last 5 starts with the rates worked out by hand.
 - `--check-leakage 20` picks 20 random games and rebuilds each from only what was known at the time; every one must match the stored row exactly. It takes about a minute.
 
+### 10. The model and its report (Phase 4)
+
+```powershell
+python manage.py train
+python manage.py models
+python manage.py predict --date 2025-07-04
+```
+
+`train` takes about 2 minutes. It tests two models the honest way: each season from 2019 to 2025 is predicted by models trained only on the seasons before it (**walk-forward testing**), then compared with simple baselines like Elo and with the market where we have odds. It keeps LightGBM only if it beats the logistic regression, trains the winner through 2025, saves it in `models/` and writes `reports/model_report_<version>.md`. Open that report: it says in plain words which model won and whether it met success criterion 2, with tables by season, month and team, and charts of predicted chances against what happened. 2026 is never read here: it's the final exam, run once in Phase 5.
+
+- `models` lists every saved model and which one is live. `promote <version>` makes one live (refused while the paper test runs), and `rollback` brings back the one before.
+- `predict --date 2025-07-04` shows that day's chances from the live model (or the newest one, before any is live), with 2 or 3 reasons for each pick.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -190,6 +203,10 @@ The big rule: each game's numbers use **only games finished on earlier US dates*
 | `odds-check` says The Odds API refused (HTTP 401) | Check `odds_api.key` in `config/secrets.toml`. If the key is right, the free plan may not allow past lists of games; that's fine, the check is optional. |
 | `build-features` says "data/mlb.db has no games yet" | Run `python manage.py backfill` first. |
 | `--check-leakage` says games "changed when rebuilt" | Something in the features peeks at the future. Don't train on them: copy the message into Claude. |
+| `train` says "The features table doesn't exist yet" or "No features stored" | Run `python manage.py build-features` first. |
+| `predict` says "The features changed since ... was trained" | The feature list changed after that model was saved. Run `python manage.py train` for a new model. |
+| `predict` or `train` says "2026 is the final exam" | That's on purpose: nothing reads 2026 until the one-time final exam in Phase 5. |
+| `promote` says the model is frozen | The paper test is running (`paper_test.start_date` in the settings). The Brief keeps the model fixed until it ends. |
 | Anything else | Copy the whole message into Claude and ask. |
 
 ---
@@ -247,6 +264,21 @@ What Phase 3 added, in `src/features/`:
 | `spec.py` | What a feature is: its name, meaning and reason sentence. |
 | `pitchers.py`, `bullpen.py`, `team_offense.py`, `team_form.py`, `park_weather.py`, `context.py` | One feature group each. |
 | `build.py` | `python manage.py build-features`: the features table, the readable views and the leakage check. |
+
+What Phase 4 added, in `src/model/`:
+
+| File | What it does |
+|---|---|
+| `dataset.py` | The features table as number arrays, with 2026 locked away until the final exam. |
+| `metrics.py` | Log loss, Brier score, accuracy, calibration error and the paired bootstrap, each explained in one line. |
+| `calibrate.py` | The sigmoid correction that keeps chances honest. |
+| `baselines.py` | Always-home, Pythagorean, Elo with starters, and the logistic regression. |
+| `train.py` | LightGBM, the tuning grids and the walk-forward windows, checked in code. |
+| `explain.py` | The 2 or 3 reasons behind each chance. |
+| `report.py` | The model report and its charts. |
+| `registry.py` | Saved models, `promote` and `rollback`. |
+| `predict.py` | Chances for stored games, and the log of predictions in `live.db`. |
+| `jobs.py` | What `python manage.py train` and `models` do, step by step. |
 
 Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 
@@ -311,6 +343,16 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 - **Shrinkage** (`shrink.py`). Early in a season a few games can look extreme by luck, so each number is blended with what we knew before: shrunk = (n × this season + k × the prior) ÷ (n + k), where n is the data behind it and k a setting under `[features.shrink]`. Starters, bullpens and team hitting blend last season toward the league, this season toward that, and the recent window toward the season. League averages are rebuilt as of each date the same way.
 - **Our sources keep no pitch counts**, so batters faced stands in for pitches thrown. 2015 has no season before it, so it's a warm-up season for the model.
 
+### Models without peeking (Phase 4)
+
+- **Walk-forward testing** (`src/model/train.py`). To predict a season S, each setting of a small fixed grid is trained on 2016 to S-2 and scored on S-1; the best is calibrated on those S-1 predictions, retrained on 2016 to S-1 and predicts S once. Older seasons count less (× 0.8 a season). `windows()` checks every range in code, and `src/model/dataset.py` leaves 2026 out of its database query unless the final exam asks for it. 2015 is only a warm-up for the features, so training starts in 2016.
+- **Two models.** LightGBM (small, slow-learning trees on every feature plus the home-minus-away gaps) and a logistic regression on 10 home-minus-away numbers. LightGBM is kept only if its walk-forward log loss is lower.
+- **Baselines** (`baselines.py`), fitted on the same seasons: always the home team, the Pythagorean win rate head to head, Elo with FiveThirtyEight's starting-pitcher adjustment, and the market's own no-vig chance at 3 PM where we have odds (2025 for now).
+- **Calibration** (`calibrate.py`): 2 numbers fitted on the season before, so 60% means 60%. Sigmoid rather than isotonic, because one season of near-coin-flip games would turn an isotonic curve's steps into noise.
+- **Saved models** (`registry.py`): `models/registry.json` and a folder per version with plain files (LightGBM's own text format or JSON, never pickles), so a reloaded model gives exactly the same chances. Each folder also keeps every walk-forward chance in `walk_forward.csv` for Phase 5.
+- **Reasons** (`explain.py`): LightGBM splits each chance into one push per input (its built-in SHAP values); the logistic regression's pushes are weight × value. The 3 features that pushed hardest toward a side fill their sentences from `docs/data_dictionary.md`, with the other team's number in brackets.
+- **The first real run** (Dec 21, `reports/model_report_ml-20261221-1.md`): the logistic regression won (log loss 0.6748 against LightGBM's 0.6754), and success criterion 2 is not met: it beat Elo with starters by only 0.0007 a game, a range that includes zero. The report says so plainly.
+
 ### Logs
 
 Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
@@ -351,6 +393,12 @@ After `python manage.py backfill` has finished on one laptop:
 
 1. The leakage test: `python manage.py test -k features` passes (it includes the leakage tests), and `python manage.py build-features --check-leakage 20` says all 20 games rebuilt exactly.
 2. One pitcher's "last 5 starts" by hand: run `python manage.py build-features --game <game ID>` for a game of your choice. At the bottom, each starter's last 5 starts are listed with batters faced, strikeouts, walks and home runs. Add up his strikeouts and batters faced with a calculator: strikeouts ÷ batters should equal the "before shrinking" line. Then check two of those starts against the box scores on mlb.com.
+
+### Partner checks for Phase 4
+
+1. The date ranges: open `src/model/train.py` and read `windows()`. For a test season S it must return tuning-training seasons that end at S-2, the tuning season S-1, and training seasons that end at S-1; it raises an error if any range reaches S or the final exam season. Then read `test_training_and_tuning_never_see_the_test_season_or_2026` in `tests/test_model_train.py`, which logs every range the trainer reads, and run `python manage.py test -k model`.
+2. 2026 stays locked: `python manage.py predict --date 2026-07-04` must refuse with "2026 is the final exam".
+3. Open `reports/model_report_<version>.md` and check one number by hand: in "Log loss by season", the counted-seasons row is the average over 2019 and 2021–2025 weighted by games.
 
 ---
 

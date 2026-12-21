@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 460" width="640" height="460" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Predicted against actual on games with odds (2025)">
+<rect width="640" height="460" fill="#ffffff"/>
+<text x="70" y="26" font-size="15" font-weight="600" fill="#191919">Predicted against actual on games with odds (2025)</text>
+<line x1="70" x2="616" y1="396.0" y2="396.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="70.0" x2="70.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="400.0" font-size="12" fill="#666666" text-anchor="end">20%</text>
+<text x="70.0" y="414" font-size="12" fill="#666666" text-anchor="middle">20%</text>
+<line x1="70" x2="616" y1="343.0" y2="343.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="161.0" x2="161.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="347.0" font-size="12" fill="#666666" text-anchor="end">30%</text>
+<text x="161.0" y="414" font-size="12" fill="#666666" text-anchor="middle">30%</text>
+<line x1="70" x2="616" y1="290.0" y2="290.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="252.0" x2="252.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="294.0" font-size="12" fill="#666666" text-anchor="end">40%</text>
+<text x="252.0" y="414" font-size="12" fill="#666666" text-anchor="middle">40%</text>
+<line x1="70" x2="616" y1="237.0" y2="237.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="343.0" x2="343.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="241.0" font-size="12" fill="#666666" text-anchor="end">50%</text>
+<text x="343.0" y="414" font-size="12" fill="#666666" text-anchor="middle">50%</text>
+<line x1="70" x2="616" y1="184.0" y2="184.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="434.0" x2="434.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="188.0" font-size="12" fill="#666666" text-anchor="end">60%</text>
+<text x="434.0" y="414" font-size="12" fill="#666666" text-anchor="middle">60%</text>
+<line x1="70" x2="616" y1="131.0" y2="131.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="525.0" x2="525.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="135.0" font-size="12" fill="#666666" text-anchor="end">70%</text>
+<text x="525.0" y="414" font-size="12" fill="#666666" text-anchor="middle">70%</text>
+<line x1="70" x2="616" y1="78.0" y2="78.0" stroke="#e7e7e7" stroke-width="1"/>
+<line x1="616.0" x2="616.0" y1="78" y2="396" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="82.0" font-size="12" fill="#666666" text-anchor="end">80%</text>
+<text x="616.0" y="414" font-size="12" fill="#666666" text-anchor="middle">80%</text>
+<line x1="70" x2="616" y1="396" y2="396" stroke="#c2c2c2" stroke-width="1"/>
+<line x1="70" x2="70" y1="78" y2="396" stroke="#c2c2c2" stroke-width="1"/>
+<text x="343.0" y="442" font-size="12" fill="#666666" text-anchor="middle">Chance given to the home team</text>
+<text x="18" y="237.0" font-size="12" fill="#666666" text-anchor="middle" transform="rotate(-90 18 237.0)">How often the home team won</text>
+<line x1="70.0" y1="396.0" x2="616.0" y2="78.0" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="70" x2="92" y1="50" y2="50" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="81" cy="50" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="100" y="54" font-size="12" fill="#191919">Logistic regression (10 numbers)</text>
+<line x1="334" x2="356" y1="50" y2="50" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="345" cy="50" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="364" y="54" font-size="12" fill="#191919">Market at 3 PM</text>
+<line x1="472" x2="494" y1="50" y2="50" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="502" y="54" font-size="12" fill="#191919">Perfectly honest</text>
+<polyline points="186.4,312.0 233.8,310.0 277.5,242.0 321.0,216.9 365.0,216.8 409.9,200.8 454.5,193.7 499.8,97.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="186.4" cy="312.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>53 games: given 32.8%, won 35.8%</title></circle>
+<circle cx="233.8" cy="310.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>127 games: given 38.0%, won 36.2%</title></circle>
+<circle cx="277.5" cy="242.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>320 games: given 42.8%, won 49.1%</title></circle>
+<circle cx="321.0" cy="216.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>489 games: given 47.6%, won 53.8%</title></circle>
+<circle cx="365.0" cy="216.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>578 games: given 52.4%, won 53.8%</title></circle>
+<circle cx="409.9" cy="200.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>468 games: given 57.4%, won 56.8%</title></circle>
+<circle cx="454.5" cy="193.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>263 games: given 62.3%, won 58.2%</title></circle>
+<circle cx="499.8" cy="97.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>110 games: given 67.2%, won 76.4%</title></circle>
+<polyline points="233.6,304.9 278.3,259.8 318.3,218.8 364.0,219.2 412.0,203.9 454.3,189.1 497.5,130.3" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="233.6" cy="304.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>121 games: given 38.0%, won 37.2%</title></circle>
+<circle cx="278.3" cy="259.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>302 games: given 42.9%, won 45.7%</title></circle>
+<circle cx="318.3" cy="218.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>393 games: given 47.3%, won 53.4%</title></circle>
+<circle cx="364.0" cy="219.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>624 games: given 52.3%, won 53.4%</title></circle>
+<circle cx="412.0" cy="203.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>489 games: given 57.6%, won 56.2%</title></circle>
+<circle cx="454.3" cy="189.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>293 games: given 62.2%, won 59.0%</title></circle>
+<circle cx="497.5" cy="130.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>144 games: given 67.0%, won 70.1%</title></circle>
+<text x="70" y="458" font-size="11" fill="#666666">Groups of similar chances, 50 games or more each. Points on the dashed line mean the chances were honest.</text>
+</svg>

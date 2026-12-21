@@ -133,6 +133,14 @@ def test_misspelled_environment_variable_is_reported(config):
         ("PS5_FEATURES_ELO_SEASON_CARRY", "1.5", "features.elo.season_carry = 1.5"),
         ("PS5_FEATURES_SHRINK_STARTER_BF", "-5", "features.shrink.starter_bf = -5"),
         ("PS5_FEATURES_LATE_SEASON_MONTH", "13", "features.late_season_month should be a month number"),
+        ("PS5_MODEL_CALIBRATION", "platt", "model.calibration"),
+        ("PS5_MODEL_FIRST_TRAIN_SEASON", "2018", "leaves no seasons to train and tune on"),
+        ("PS5_MODEL_LIGHTGBM_NUM_LEAVES", "[1, 15]", "model.lightgbm.num_leaves should be a list"),
+        ("PS5_MODEL_LIGHTGBM_ROUNDS", "[100, 200, 300, 400, 500, 600]", "the [model.lightgbm] grid has 48 settings"),
+        ("PS5_MODEL_LOGISTIC_PENALTIES", "[-1, 1]", "model.logistic.penalties should be a list"),
+        ("PS5_MODEL_LIGHTGBM_FEATURE_FRACTION", "1.5", "model.lightgbm.feature_fraction = 1.5"),
+        ("PS5_PAPER_TEST_START_DATE", "next Monday", "paper_test.start_date = 'next Monday'"),
+        ("PS5_SUCCESS_FINAL_EXAM_SEASON", "2025", "can't also be one of success.dev_seasons"),
     ],
 )
 def test_settings_that_break_the_money_rules_are_refused(project, variable, value, complaint):

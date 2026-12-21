@@ -24,4 +24,5 @@ def test_values_read_like_a_person_would_say_them() -> None:
     assert show("speed", -12.4) == "12 km/h in" and show("speed", 8.0) == "8 km/h out"
     assert show("factor", 1.0834) == "1.08" and show("days", 4.0) == "4"
     assert show("hours", -3.0) == "-3 h" and show("temperature", 21.6) == "22 °C"
+    assert show("signed", 0.564) == "+0.56" and show("signed", -1.2) == "-1.20"
     assert show("number", None) == "unknown"

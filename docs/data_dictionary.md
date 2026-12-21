@@ -62,6 +62,25 @@ Key: `id`. A source has at most one open row (empty `closed_at`) at a time.
 | `closed_at` | date and time, UTC, may be empty | When a check found it working again. Empty while it's still broken. | `2027-04-03 08:00:04` |
 | `detail` | text | What broke, in plain words, as the alert said it. | `it didn't answer: HTTP 503` |
 
+### predictions (live.db, Phase 4)
+
+One row is: one model's chance for one game, as it was made.
+Filled by: `src/model/predict.py` (`log_predictions`), from Phase 6's daily job at 3 PM Manila.
+Key: `id`. One row per game, market, model version and kind; a repeat run keeps the first record.
+After the paper test, a challenger model must beat these logged 3 PM chances on the latest 1,000 finished games before `python manage.py promote` accepts it.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `1204` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `model_version` | text | The saved model that made it, as in `models/registry.json`. | `ml-20261221-1` |
+| `home_chance` | decimal | The home team's chance to win, after calibration. | `0.5612` |
+| `kind` | text | `3pm` for the daily run, `replay` for a `--date` rerun. | `3pm` |
+| `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:12` |
+| `reasons` | text (JSON), may be empty | The 2 or 3 reasons for each side: `{"home": [...], "away": [...]}`. | `{"home": ["Elo gives the home team a 57% chance", ...]}` |
+
 ## mlb.db
 
 Filled by `python manage.py backfill` (Phase 1) from Retrosheet, the MLB Stats API and the Chadwick register; the code for every table is in `src/data/tables.py`. MLB's box scores fill the same tables for this season's games, so nothing later needs to know where a game came from.
@@ -393,11 +412,11 @@ How to read it:
 | **Team form** | | | |
 | `away_elo`, `home_elo` | The team's Elo rating before the game (1500 is average), with margin of victory, carried over between seasons at two thirds. | It only uses games finished on earlier US dates. | "{team}'s Elo rating is {value}" |
 | `elo_home_win_prob` | The home team's chance to win from the two Elo ratings plus home field (none at a neutral site). | It only uses games finished on earlier US dates. | "Elo gives the home team a {value} chance" |
-| `away_run_diff_l10`, `home_run_diff_l10` | The team's run difference per game over its last 10 games this season, shrunk toward half of last season's. | It only uses games finished on earlier US dates. | "{team} has outscored opponents by {value} runs a game over its last 10" |
-| `away_run_diff_l30`, `home_run_diff_l30` | The team's run difference per game over its last 30 games this season, shrunk the same way. | It only uses games finished on earlier US dates. | "{team} has outscored opponents by {value} runs a game over its last 30" |
+| `away_run_diff_l10`, `home_run_diff_l10` | The team's run difference per game over its last 10 games this season, shrunk toward half of last season's. | It only uses games finished on earlier US dates. | "{team}'s run difference is {value} a game over its last 10" |
+| `away_run_diff_l30`, `home_run_diff_l30` | The team's run difference per game over its last 30 games this season, shrunk the same way. | It only uses games finished on earlier US dates. | "{team}'s run difference is {value} a game over its last 30" |
 | `away_split_win_pct`, `home_split_win_pct` | The team's win rate this season on today's side: at home for the home team, on the road for the away team; shrunk toward half of last season's. | It only uses games finished on earlier US dates. | "{team} wins {value} of its games on this side (home or road) this season" |
 | `away_rest_days`, `home_rest_days` | Days since the team's last game, at most 5. | It only uses games finished on earlier US dates. | "{team} has had {value} days since its last game" |
-| `away_tz_shift`, `home_tz_shift` | Time zones crossed since the team's last game (positive when it moved east), if that game was in the last 3 days. | The schedule and ballparks are known in advance. | "{team} crossed {value} of time zones since its last game" |
+| `away_tz_shift`, `home_tz_shift` | Time zones crossed since the team's last game (positive when it moved east), if that game was in the last 3 days. | The schedule and ballparks are known in advance. | "{team} has a {value} time-zone shift since its last game" |
 | `away_pythag`, `home_pythag` | The team's Pythagorean win rate this season (from runs scored and allowed), shrunk toward last season's. | It only uses games finished on earlier US dates. | "{team}'s runs scored and allowed are worth a {value} win rate" |
 | **Park and weather** | | | |
 | `park_factor` | How many runs this park gives compared with an average one (1.10 = 10% more), from the home team's games here against its road games over 3 seasons, shrunk toward 1.00 by games played. | It only uses games finished on earlier US dates; where a game is played is known in advance. | "The park adds {value} times the usual runs" |

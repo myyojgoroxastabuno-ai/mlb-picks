@@ -1,0 +1,46 @@
+{
+  "home": {
+    "kind": "home",
+    "rate": 0.532245143382151
+  },
+  "pythagorean": {
+    "kind": "pythagorean",
+    "inputs": [
+      "log5"
+    ],
+    "penalty": 0.0,
+    "standardize": false,
+    "means": [
+      0.0
+    ],
+    "scales": [
+      1.0
+    ],
+    "coef": [
+      0.7078232058632666
+    ],
+    "intercept": 0.13252658537647605
+  },
+  "elo_sp": {
+    "kind": "elo_sp",
+    "inputs": [
+      "elo",
+      "sp_adjust"
+    ],
+    "penalty": 0.0,
+    "standardize": false,
+    "means": [
+      0.0,
+      0.0
+    ],
+    "scales": [
+      1.0,
+      1.0
+    ],
+    "coef": [
+      0.9647925534364108,
+      0.35200981548801047
+    ],
+    "intercept": -7.101873569384303e-05
+  }
+}

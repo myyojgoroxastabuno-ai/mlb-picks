@@ -18,7 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Engine, Integer, String, Text, create_engine, event
+from sqlalchemy import Date, DateTime, Engine, Float, Integer, String, Text, UniqueConstraint, create_engine, event
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -92,6 +92,28 @@ class Incident(LiveBase):
     def __repr__(self) -> str:
         state = "open" if self.closed_at is None else "closed"
         return f"Incident({self.source} {self.severity}, {state}, opened {self.opened_at:%Y-%m-%d %H:%M} UTC)"
+
+
+class ModelPrediction(LiveBase):
+    """A model's chance for one game, as it was made: the record that judges a model later.
+
+    The daily job (Phase 6) logs each game's 3 PM prediction here. After the paper test, a
+    challenger model must beat these logged chances on the latest 1,000 finished games
+    before it may replace the live model (the Brief).
+    """
+
+    __tablename__ = "predictions"
+    __table_args__ = (UniqueConstraint("game_id", "market", "model_version", "kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[str] = mapped_column(String(12), index=True)
+    us_date: Mapped[date] = mapped_column(Date, index=True)
+    market: Mapped[str] = mapped_column(String(10))  # moneyline (totals later)
+    model_version: Mapped[str] = mapped_column(String(30), index=True)
+    home_chance: Mapped[float] = mapped_column(Float)  # the home team's chance (totals: the over's)
+    kind: Mapped[str] = mapped_column(String(8))  # 3pm (the daily run) or replay (a --date rerun)
+    made_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    reasons: Mapped[str | None] = mapped_column(Text)  # JSON: {"home": [...], "away": [...]}
 
 
 def _sqlite_settings(dbapi_connection: Any, _record: Any) -> None:

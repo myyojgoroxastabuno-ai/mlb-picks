@@ -15,7 +15,7 @@ import os
 import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -227,7 +227,7 @@ def check_settings(settings: Settings) -> None:
         "paper_test.weeks", "success.replay_days", "success.min_seasons_won", "success.totals_min_seasons_won",
         "success.min_logged_prices", "success.incident_free_days", "success.live_clv_window_bets",
         "odds_api.monthly_credit_budget",
-        "success.final_exam_season", "model.first_season", "model.max_tuning_settings",
+        "success.final_exam_season", "model.first_train_season", "model.max_tuning_settings", "model.seed",
         "model.challenger_window_games", "history.first_season", "history.last_season", "downloads.retries",
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
         "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
@@ -280,6 +280,27 @@ def check_settings(settings: Settings) -> None:
         problems.append("odds_api.history_seasons should be a list of years, like [2021, 2022]")
     choice("project.mode", {"paper", "live"})
     choice("money.staking", {"fixed", "kelly"})
+    choice("model.calibration", {"sigmoid", "isotonic", "none"})
+    for name in ("model.lightgbm.learning_rate", "model.lightgbm.feature_fraction", "model.lightgbm.bagging_fraction"):
+        share(name)
+    grids = {
+        "model.lightgbm.num_leaves": (int, 2), "model.lightgbm.rounds": (int, 1),
+        "model.lightgbm.min_data_in_leaf": (int, 1), "model.lightgbm.lambda_l2": (float, 0),
+        "model.logistic.penalties": (float, 0),
+    }
+    for name, (kind, low) in grids.items():
+        values = settings.get_path(name)
+        good = isinstance(values, list) and values and all(
+            not isinstance(v, bool) and isinstance(v, (int, float) if kind is float else int) and v >= low
+            for v in values)
+        if not good:
+            problems.append(f"{name} should be a list of numbers of at least {low}, like {settings.get_path(name)!r}")
+    start = settings.paper_test.start_date
+    if start != "":
+        try:
+            date.fromisoformat(start)
+        except (TypeError, ValueError):
+            problems.append(f"paper_test.start_date = {start!r} should be empty or a date like \"2027-03-25\"")
     if not problems:  # these compare values that passed the checks above
         money = settings.money
         if money.kelly_min_stake_share > money.kelly_max_stake_share:
@@ -299,6 +320,18 @@ def check_settings(settings: Settings) -> None:
             problems.append("success.dev_seasons should be a list of years, like [2019, 2021]")
         elif settings.success.min_seasons_won > len(seasons):
             problems.append("success.min_seasons_won is more than the number of success.dev_seasons")
+        elif settings.model.first_train_season > min(seasons) - 2:
+            problems.append("model.first_train_season leaves no seasons to train and tune on before the first of "
+                            "success.dev_seasons: it should be at least 2 seasons earlier")
+        elif settings.success.final_exam_season in seasons:
+            problems.append("success.final_exam_season can't also be one of success.dev_seasons")
+        if not problems:
+            grid = settings.model.lightgbm
+            size = len(grid.num_leaves) * len(grid.rounds) * len(grid.min_data_in_leaf) * len(grid.lambda_l2)
+            if size > settings.model.max_tuning_settings:
+                problems.append(f"the [model.lightgbm] grid has {size} settings, more than model.max_tuning_settings")
+            if len(settings.model.logistic.penalties) > settings.model.max_tuning_settings:
+                problems.append("model.logistic.penalties has more settings than model.max_tuning_settings")
     bug_check = settings.success.bug_check_profit
     if isinstance(bug_check, bool) or not isinstance(bug_check, (int, float)) or not -1 < bug_check < 0:
         problems.append(f"success.bug_check_profit = {bug_check!r} should be a negative share, like -0.15")

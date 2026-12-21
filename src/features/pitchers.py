@@ -56,10 +56,10 @@ FEATURES = [
             "{starter} has little track record, so his numbers are mostly league average", "flag"),
     Feature("{side}_sp_game_score", "The starter's rolling game score (Tom Tango's version; about 50 is average), "
             "weighted toward his recent starts.", KNOWN, "{starter}'s recent starts rate {value} on game score",
-            "number"),
+            "rating"),
     Feature("{side}_rotation_game_score", "The team's starters' rolling game score over about its last 30 starts, "
             "for the Elo baseline's starting-pitcher adjustment.", KNOWN,
-            "{team}'s rotation rates {value} on game score lately", "number"),
+            "{team}'s rotation rates {value} on game score lately", "rating"),
 ]
 
 

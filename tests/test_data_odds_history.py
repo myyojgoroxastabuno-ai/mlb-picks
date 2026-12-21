@@ -221,3 +221,38 @@ def test_a_suspended_game_finished_before_the_days_own_game_matches_the_right_on
     links, notes = match_events(events, ours)
     assert links == {"resumed": "MIN202505190", "regular": "MIN202505210"}
     assert notes == ["CLE at MIN on 2025-05-21 matched MIN202505190 (the day it ended)"]
+
+
+def test_market_chances_come_from_the_opening_until_there_are_3_pm_prices(
+    season_2025: Databases, names: TeamNames
+) -> None:
+    load_sample(season_2025, names)
+    with Session(season_2025.history) as session:
+        three = odds_history.market_home_chances(session, [2025])
+        close = odds_history.market_home_chances(session, [2025], "closing")
+    assert three["NYA202504010"] == pytest.approx(0.6045, abs=1e-3)
+    assert close["NYA202504010"] == pytest.approx(0.5699, abs=1e-3)
+    # the source lists the Cubs at home; our home team is St. Louis, so its chance is 1 - 0.55
+    assert three["SLN202504090"] == pytest.approx(0.45, abs=1e-3)
+    assert "NYA202504020" not in three  # no odds for that game
+
+
+def test_market_chances_take_the_middle_bookmaker_without_its_margin(dbs: Databases) -> None:
+    save_games(dbs.history, 2024, [game_row("NYA202404010", date(2024, 4, 1), away_team_id=BOS,
+                                            home_team_id=NYA)])
+    rows = []
+    for book, home, away in (("pinnacle", 1.80, 2.10), ("draftkings", 1.70, 2.20), ("fanduel", 1.90, 1.95)):
+        for team, price in ((NYA, home), (BOS, away)):
+            rows.append(OddsLine(source="odds_api", event_id="e1", season=2024, us_date=date(2024, 4, 1),
+                                 home_team="New York Yankees", away_team="Boston Red Sox", game_id="NYA202404010",
+                                 market="moneyline", outcome="home" if team == NYA else "away", team_id=team,
+                                 book=book, price=price, fair=False, kind="3pm"))
+    with Session(dbs.history) as session, session.begin():
+        session.add_all(rows)
+    with Session(dbs.history) as session:
+        chance = odds_history.market_home_chances(session, [2024])["NYA202404010"]
+        assert odds_history.market_home_chances(session, [2024], "closing") == {}
+    each = sorted((1 / h) / (1 / h + 1 / a) for h, a in ((1.80, 2.10), (1.70, 2.20), (1.90, 1.95)))
+    assert chance == pytest.approx(each[1])
+    with pytest.raises(odds_history.OddsError, match="3pm or closing"):
+        odds_history.market_home_chances(Session(dbs.history), [2024], "noon")

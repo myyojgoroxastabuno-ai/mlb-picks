@@ -409,6 +409,42 @@ def render_coverage(rows: Sequence[Coverage], waiting: Iterable[int] = ()) -> li
     return lines
 
 
+MOMENTS = ("3pm", "closing")
+
+
+def market_home_chances(session: Session, seasons: Iterable[int], moment: str = "3pm") -> dict[str, float]:
+    """The market's chance that our home team wins, margin taken out, for each priced game of these seasons.
+
+    moment "3pm" uses the 3 PM prices, or the opening ones for a game that has no 3 PM price
+    (the free 2025 set); "closing" uses the closing prices. Each bookmaker's two prices lose
+    their margin proportionally, then the middle (median) of the bookmakers' chances is the
+    market's. The free set is already one consensus, so it passes through.
+    """
+    if moment not in MOMENTS:
+        raise OddsError(f"Unknown moment {moment!r}: use 3pm or closing.")
+    kinds = ("3pm", "opening") if moment == "3pm" else ("closing",)
+    query = (
+        select(OddsLine.game_id, OddsLine.kind, OddsLine.book, OddsLine.team_id, OddsLine.price, Game.home_team_id)
+        .join(Game, Game.game_id == OddsLine.game_id)
+        .where(OddsLine.market == "moneyline", OddsLine.kind.in_(kinds), OddsLine.season.in_(list(seasons)),
+               OddsLine.price.is_not(None))
+    )
+    books: dict[tuple[str, str, str], dict[str, float]] = defaultdict(dict)
+    for game_id, kind, book, team_id, price, home_id in session.execute(query):
+        if price_ok(price):
+            books[(game_id, kind, book)]["home" if team_id == home_id else "away"] = price
+    by_game: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    for (game_id, kind, _), prices in books.items():
+        if set(prices) == {"home", "away"}:
+            by_game[game_id][kind].append(no_vig_chances([prices["home"], prices["away"]])[0])
+    out = {}
+    for game_id, kinds_found in by_game.items():
+        chances = next(kinds_found[k] for k in kinds if kinds_found.get(k))
+        out[game_id] = float(sorted(chances)[len(chances) // 2] if len(chances) % 2 else
+                             sum(sorted(chances)[len(chances) // 2 - 1:len(chances) // 2 + 1]) / 2)
+    return out
+
+
 def odd_prices(session: Session) -> list[str]:
     """Stored prices outside 1.01 to 50, which no bookmaker offers: a sign of a broken source."""
     query = select(OddsLine.source, OddsLine.event_id, OddsLine.book, OddsLine.price).where(

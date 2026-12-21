@@ -10,6 +10,9 @@
     python manage.py odds-check       ask The Odds API which past games it lists (about 5 credits)
     python manage.py health           check every data source; alerts on Telegram (--test-alert)
     python manage.py build-features   build the model's inputs for every game (--from, --to, --date, --game)
+    python manage.py train            walk-forward test the models, save the better one, write its report
+    python manage.py models           list the saved models; promote <version> and rollback change the live one
+    python manage.py predict --date D show one day's chances and reasons from the live model
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -313,6 +316,113 @@ def cmd_build_features(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_train(args: argparse.Namespace) -> int:
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.jobs import train_job
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    if args.final:
+        print("The final exam (python manage.py train --final) comes with Phase 5: it trains on 2015-2025, then runs "
+              "the model, the blend and the backtest once on 2026 and reports the results as they are.")
+        return 1
+    config = load()
+    log = get_logger("train")
+    dbs = open_databases(config)
+    try:
+        registry = Registry.load(ROOT)
+        log.info("Training: walk-forward over the development seasons; 2026 stays locked until --final.")
+        with job_run(dbs.live, "train", redact=config.secrets.redact) as run:
+            result = train_job(config, dbs.history, registry, now_utc(), progress=log.info)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("%s.", result.summary())
+    print(f"\nReport: {result.report.relative_to(ROOT) if result.report.is_relative_to(ROOT) else result.report}")
+    print(f"Make it the live model before the paper test with: python manage.py promote {result.entry.version}")
+    return 0
+
+
+def cmd_models(args: argparse.Namespace) -> int:
+    from src.model.jobs import models_table
+    from src.model.registry import Registry
+
+    print(models_table(Registry.load(ROOT)))
+    return 0
+
+
+def _challenger_check(config: Config, registry: object, version: str) -> object:
+    """In live mode: the challenger against the live model's logged 3 PM chances on the latest finished games."""
+    from datetime import date as date_type
+
+    import numpy as np
+
+    from src.db import open_databases
+    from src.model.dataset import load_dataset
+    from src.model.predict import logged_chances
+    from src.model.registry import Registry, challenger_check, load_model
+
+    assert isinstance(registry, Registry)
+    entry = registry.get(version)
+    live = registry.live(entry.market)
+    if live is None or config.settings.project.mode != "live":
+        return None
+    dbs = open_databases(config)
+    try:
+        logged = logged_chances(dbs.live, live.version, entry.market)
+        seasons = sorted({int(g[3:7]) for g in logged})
+        if not seasons:
+            return challenger_check({}, {}, {}, {}, date_type.fromisoformat(entry.trained_through),
+                                    config.settings.model.challenger_window_games)
+        data = load_dataset(dbs.history, config.settings, seasons, entry.market, final=registry.final_exam_done())
+        chances = load_model(registry, entry).chances(data)
+    finally:
+        dbs.dispose()
+    outcomes = {g: float(y) for g, y in zip(data.game_ids, data.home_win, strict=True) if not np.isnan(y)}
+    dates = {g: d.astype(object) for g, d in zip(data.game_ids, data.dates, strict=True)}
+    mine = {g: float(c) for g, c in zip(data.game_ids, chances, strict=True)}
+    return challenger_check(outcomes, logged, mine, dates, date_type.fromisoformat(entry.trained_through),
+                            config.settings.model.challenger_window_games)
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    from src.model.registry import Registry, promote
+    from src.timeutil import now_utc, to_manila
+
+    config = load()
+    registry = Registry.load(ROOT)
+    now = now_utc()
+    check = _challenger_check(config, registry, args.version)
+    print(promote(registry, args.version, config.settings, to_manila(now).date(), now, check))
+    return 0
+
+
+def cmd_rollback(args: argparse.Namespace) -> int:
+    from src.model.registry import Registry, rollback
+    from src.timeutil import now_utc, to_manila
+
+    config = load()
+    now = now_utc()
+    print(rollback(Registry.load(ROOT), args.market, config.settings, to_manila(now).date(), now))
+    return 0
+
+
+def cmd_predict(args: argparse.Namespace) -> int:
+    from src.db import open_databases
+    from src.model.predict import predict_day, render
+    from src.model.registry import Registry
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        entry, predictions = predict_day(dbs.history, config.settings, Registry.load(ROOT), args.date, args.version)
+    finally:
+        dbs.dispose()
+    print(render(args.date, entry, predictions))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -379,6 +489,31 @@ def build_parser() -> argparse.ArgumentParser:
     features.add_argument("--check-leakage", type=int, metavar="N",
                           help="rebuild N random stored games from only what was known at the time; all must match")
     features.set_defaults(func=cmd_build_features)
+    train = commands.add_parser(
+        "train", help="walk-forward test LightGBM and the logistic regression; save the better one with a report",
+        description="Predict each development season (2019-2025) with models trained only on earlier seasons, keep "
+                    "LightGBM only if it beats the logistic regression, train the candidate through 2025, save it in "
+                    "models/ and write reports/model_report_<version>.md. 2026 is never read here.",
+    )
+    train.add_argument("--final", action="store_true", help="the one-time 2026 final exam (comes with Phase 5)")
+    train.set_defaults(func=cmd_train)
+    models = commands.add_parser("models", help="list the saved models and which one is live")
+    models.set_defaults(func=cmd_models)
+    promote_cmd = commands.add_parser(
+        "promote", help="make a candidate the live model (refused while the paper test runs)",
+        description="Make a saved candidate the live model. Refused during the paper test; in live mode the "
+                    "candidate must beat the live model's logged 3 PM chances on the latest 1,000 finished games.",
+    )
+    promote_cmd.add_argument("version", help="the model's version, like ml-20261221-1 (see python manage.py models)")
+    promote_cmd.set_defaults(func=cmd_promote)
+    rollback_cmd = commands.add_parser("rollback", help="make the model that was live before the current one live "
+                                                        "again")
+    rollback_cmd.add_argument("--market", default="moneyline", choices=["moneyline"], help="which model (moneyline)")
+    rollback_cmd.set_defaults(func=cmd_rollback)
+    predict = commands.add_parser("predict", help="show one day's chances and reasons from the live model")
+    predict.add_argument("--date", type=date_arg, required=True, help="the US date of the games (YYYY-MM-DD)")
+    predict.add_argument("--version", help="use this saved model instead of the live one")
+    predict.set_defaults(func=cmd_predict)
     return parser
 
 
