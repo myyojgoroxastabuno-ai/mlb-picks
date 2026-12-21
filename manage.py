@@ -6,6 +6,8 @@
     python manage.py chat-id    list the chats that messaged the bot, to find my chat ID
     python manage.py backfill   fill data/mlb.db with every game from 2015 on (--from, --to, --redo)
     python manage.py game ID    show one stored game, like NYA202404010, to compare with mlb.com
+    python manage.py backfill-extra   add day-ahead weather and past odds (--redo, --paid-odds)
+    python manage.py odds-check       ask The Odds API which past games it lists (about 5 credits)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -182,6 +184,59 @@ def cmd_game(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backfill_extra(args: argparse.Namespace) -> int:
+    from src.data.backfill_extra import run_extra
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    log = get_logger("backfill-extra")
+    if args.paid_odds:
+        log.info("With --paid-odds: The Odds API's past snapshots use the paid plan's credits "
+                 "(about 20 a day; the counter stops before odds_api.history_credit_limit).")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backfill-extra", for_date=args.date, redact=config.secrets.redact) as run:
+            result = run_extra(config, dbs, args.date or manila_today(), redo=args.redo, paid_odds=args.paid_odds)
+            run.message = result.summary()
+    finally:
+        dbs.dispose()
+    log.info("backfill-extra finished: %s. Report: %s", result.summary(), result.report_path)
+    return 0
+
+
+def cmd_odds_check(args: argparse.Namespace) -> int:
+    from sqlalchemy.orm import Session
+
+    from src.data.fetch import Fetcher
+    from src.data.odds_api import OddsApi, check_dates, coverage_check, render_check
+    from src.data.teams import TeamNames
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.timeutil import manila_today
+
+    config = load()
+    settings = config.settings.odds_api
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "odds-check", redact=config.secrets.redact) as run, Session(dbs.history) as session:
+            api = OddsApi.from_config(config, Fetcher.from_config(config))
+            dates = check_dates(session, settings.history_seasons, settings.coverage_check_dates)
+            lines = coverage_check(api, session, TeamNames.load(config.root), dates)
+            text = render_check(lines, api.counter.describe())
+            run.message = f"{sum(x.matched for x in lines)} of {sum(x.ours for x in lines)} games listed"
+    finally:
+        dbs.dispose()
+    reports = config.path("reports")
+    reports.mkdir(parents=True, exist_ok=True)
+    path = reports / f"odds_check_{manila_today():%Y-%m-%d}.md"
+    path.write_text(text, encoding="utf-8")
+    print(text)
+    get_logger("odds-check").info("Saved in %s. Show it to Claude before buying the paid month.", path)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -211,6 +266,22 @@ def build_parser() -> argparse.ArgumentParser:
     game = commands.add_parser("game", help="show one stored game (score, starters, lineups) to compare with mlb.com")
     game.add_argument("game", help="our game ID, like NYA202404010, or MLB's game number, like 745444")
     game.set_defaults(func=cmd_game)
+    extra = commands.add_parser(
+        "backfill-extra", help="add day-ahead weather (2024 on) and past odds; carries on after a stop",
+        description="Add Open-Meteo's day-ahead weather for every game from 2024 and the free 2025 odds set, link "
+                    "the odds to our games and write a coverage report in reports/. Needs the backfill first.",
+    )
+    extra.add_argument("--redo", action="store_true", help="build every part again from the saved downloads")
+    extra.add_argument("--paid-odds", action="store_true",
+                       help="also download The Odds API's past snapshots (needs the paid month; uses credits)")
+    extra.add_argument("--date", type=date_arg, help="act as if today were this date (YYYY-MM-DD)")
+    extra.set_defaults(func=cmd_backfill_extra)
+    check = commands.add_parser(
+        "odds-check", help="ask The Odds API which past games it lists at 3 PM (about 5 credits)",
+        description="The free coverage check: one 1-credit call per date asks The Odds API which games it listed at "
+                    "07:00 UTC, and compares them with our games. Run it before buying the paid month.",
+    )
+    check.set_defaults(func=cmd_odds_check)
     return parser
 
 
