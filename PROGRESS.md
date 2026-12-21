@@ -10,7 +10,7 @@ The full steps are in [phases/phase-0.md](phases/phase-0.md). Each step is ticke
 - [x] 2. `.claude/settings.json` denies reading `config/secrets.toml`. Note: denies Claude Code's Read and Edit tools on `config/secrets.toml`; our own code still reads it.
 - [x] 3. The `/phase` and `/wrap-up` shortcuts in `.claude/skills/`. Note: `/phase N` gets the number as `$ARGUMENTS` and reads `phases/phase-N.md`; both shortcuts run only when typed. Try them on the laptop.
 - [x] 4. Python 3.12, the folders, `.venv`, a pinned `requirements.txt` and `.gitignore`. Note: Python 3.12.3 here (README step 1 covers installing it on Windows); `.venv` made, all 14 pinned packages installed, `pip check` clean; Windows wheels exist for every pin. `.gitignore` ignores only the top-level `data/` and `logs/`, so `src/data/` is committed (`tests/test_repo_files.py` checks it).
-- [ ] 5. `src/config.py` with `config/settings.toml`, `config/secrets.example.toml` and environment overrides.
+- [x] 5. `src/config.py` with `config/settings.toml`, `config/secrets.example.toml` and environment overrides. Note: 48 settings, each with a comment, checked when they load; `PS5_` environment variables override settings and secrets; a missing secret's message names it and where it goes; 35 tests.
 - [ ] 6. `src/timeutil.py`: UTC, US Eastern and Manila time, the US baseball date and the prediction moment.
 - [ ] 7. `src/logs.py`: logs to the screen and to `logs/`, one file per day.
 - [ ] 8. `src/db.py`: `data/mlb.db`, `data/live.db` and the `job_runs` table.
