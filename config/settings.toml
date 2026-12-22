@@ -168,6 +168,7 @@ min_games = 1000                # the blend is fitted only on at least 1,000 gam
 medium_edge = 0.05              # confidence Medium from a 5% edge
 high_edge = 0.08                # confidence High from an 8% edge
 early_season_days = 10          # the season's first 10 days count as a data gap (0: never)
+retry_hours = 12                # a message Telegram didn't take is tried again by the next jobs for 12 hours
 
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test

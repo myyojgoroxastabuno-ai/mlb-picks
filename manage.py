@@ -16,7 +16,7 @@
     python manage.py blend            fit the blend of market and model, write its report (--save)
     python manage.py backtest         replay the seasons with odds day by day (--from, --to)
     python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
-    python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
+    python manage.py daily            the 3 PM job: picks, price checks and leans, sent to Telegram (--date replays)
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
@@ -571,8 +571,38 @@ def missed_daily_alert(config: Config, job: Job, now: datetime) -> None:
 REPLAY_NOTE = "\n(A replay: saved in {db}, never in the paper test's live.db.)"
 
 
-def cmd_daily(args: argparse.Namespace) -> int:
+def telegram(config: Config) -> Callable[[str], Any]:
+    """Send a message to my chat (src/bot/send.py)."""
     from src.bot.send import send_message
+
+    return lambda text: send_message(config, text)
+
+
+def send_waiting(config: Config, job: Job, now: datetime) -> str:
+    """Try again the messages Telegram didn't take in the last few hours (live runs only). Returns a report line."""
+    from src.bot.notify import send_waiting as retry
+    from src.logs import get_logger
+
+    tried = retry(job, now, telegram(config))
+    if not tried:
+        return ""
+    sent = sum(d.sent for d in tried)
+    line = f"Telegram: sent {sent} earlier message{'s' if sent != 1 else ''} that had failed."
+    if sent < len(tried):
+        line += f" Still failing: {tried[-1].error}"
+        get_logger("telegram").warning(line)
+    return line
+
+
+def message_report(text: str | None, describe: str) -> str:
+    """The message part of a job's report: the text as Telegram shows it, then whether it went out."""
+    if text is None:
+        return f"\n\n{describe}"
+    return f"\n\nThe Telegram message:\n{'-' * 40}\n{text}\n{'-' * 40}\n{describe}"
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_daily
     from src.db import job_run
     from src.pipeline.daily import run_daily
     from src.pipeline.sources import open_job, resolve_day
@@ -580,17 +610,31 @@ def cmd_daily(args: argparse.Namespace) -> int:
 
     config = load()
     _, replay = resolve_day(args.date, now_utc(), config.settings)
+    if args.send and not replay:
+        print("(--send is only for replays: a live run always sends its message.)")
     with pipeline_lock(config, "daily", replay):
         now = now_utc()  # after any wait for the lock
         day, replay = resolve_day(args.date, now, config.settings)
-        job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
+        send = telegram(config) if args.send or not replay else None
+        job = open_job(config, ROOT, replay, send=telegram(config))
+        moment = prediction_moment(day) if replay else now
         try:
             with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
-                result = run_daily(job, day, prediction_moment(day) if replay else now)
+                result = run_daily(job, day, moment)
                 run.message = result.summary()
+            waiting = "" if replay else send_waiting(config, job, now)
+            delivery = send_daily(job, day, moment, send)
         finally:
             job.dbs.dispose()
-    report("daily", result.text)
+    if delivery is None:
+        extra = message_report(None, "No Telegram message: nothing is sent on a day without games.")
+    else:
+        extra = message_report(delivery.text, delivery.describe())
+        if not delivery.sent and send is not None:
+            from src.logs import get_logger
+
+            get_logger("telegram").warning("The 3 PM message wasn't sent: %s", delivery.error)
+    report("daily", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
@@ -614,12 +658,13 @@ def cmd_closing(args: argparse.Namespace) -> int:
         try:
             with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
                 missed_daily_alert(config, job, now)
+                waiting = send_waiting(config, job, now)
                 result = run_closing(job, day, now, wait=wait)
                 run.message = result.summary()
             text = render_closing(job, day, result)
         finally:
             job.dbs.dispose()
-    report("closing", text)
+    report("closing", text + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
@@ -640,11 +685,12 @@ def cmd_results(args: argparse.Namespace) -> int:
         try:
             with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
                 missed_daily_alert(config, job, now)
+                waiting = send_waiting(config, job, now)
                 result = run_results(job, day, results_moment(day, config.settings) if replay else now)
                 run.message = result.summary()
         finally:
             job.dbs.dispose()
-    report("results", result.text)
+    report("results", result.text + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
     return 0
@@ -666,11 +712,12 @@ def cmd_update(args: argparse.Namespace) -> int:
         try:
             with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
                 missed_daily_alert(config, job, now)
+                waiting = send_waiting(config, job, now)
                 result = run_update(job, day, at)
                 run.message = result.summary()
         finally:
             job.dbs.dispose()
-    report("update", render_update(result, at, replay))
+    report("update", render_update(result, at, replay) + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
@@ -879,10 +926,13 @@ def build_parser() -> argparse.ArgumentParser:
     daily = commands.add_parser(
         "daily", help="the 3 PM job: today's picks, price checks and leans (--date replays a past day)",
         description="Make today's picks, price checks and shadow leans from the frozen model, the 3 PM odds and the "
-                    "money rules, and save each with a snapshot of its features and odds. A second run shows the "
-                    "saved picks again and changes nothing. --date replays a past day into data/replay.db.",
+                    "money rules, save each with a snapshot of its features and odds, and send the 3 PM message to "
+                    "Telegram. A second run shows the saved picks again and sends nothing new. --date replays a past "
+                    "day into data/replay.db; its message is shown, and sent only with --send.",
     )
     daily.add_argument("--date", type=date_arg, help="replay this past US date, like 2026-06-15")
+    daily.add_argument("--send", action="store_true",
+                       help="send a replay's message to Telegram too, marked as a replay (a live run always sends)")
     daily.set_defaults(func=cmd_daily)
     closing = commands.add_parser(
         "closing", help="the closing odds, in up to 4 waves just before first pitch (--date replays a past day)",

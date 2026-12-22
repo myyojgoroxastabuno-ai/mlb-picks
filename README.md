@@ -215,6 +215,8 @@ Each job's report gives times in Manila. They are listed here in the order a day
   - It reads today's games and probable starters, the weather forecast, the 3 PM odds and the model's chances, then blends the model with the market.
   - It makes the strong picks, the price checks, the parlay and the shadow leans.
   - It saves each pick with a snapshot of the numbers behind it. Running it twice changes nothing.
+  - It sends the 3 PM message to your Telegram: the strong picks, then the price checks with the `/odds` reply to send, then the parlay. A day without strong picks says "Skipping is part of the plan." A paused or blocked day says why there are no picks, and a day without games sends nothing. Each message goes out once. If Telegram can't be reached, the next job sends it with a "Sent late" line on top, for up to 12 hours.
+  - A replay (`--date`) shows the message in its report but sends it only with `--send`, marked "REPLAY of a past day, not real picks.", so a rehearsal never looks like a real pick.
 - `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled".
 - `closing`, every 15 minutes from 10:30 PM to 10:30 AM: takes the closing odds 5 minutes before each wave of games, at most 4 waves a day. CLV is measured against these prices.
 - `results`, at 2:00 PM the next day:
@@ -382,10 +384,13 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
 
-What Phase 7 has added so far (the messages and Telegram commands come once the mock-ups are approved):
+What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the commands and the other messages are next):
 
 | File | What it does |
 |---|---|
+| `src/bot/messages.py` | Every Telegram message, as approved: for now the 3 PM message, with short team names and a Low, Medium or High confidence on each pick. |
+| `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
+| `src/bot/notify.py` | Hands the jobs' messages to the outbox. |
 | `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
 | `src/betting/behaviour.py` | The overbetting warnings: a bigger stake than suggested, a bet the plan didn't suggest, a 4th bet in a day, stakes over the daily cap, a bet while paused, and chasing after a loss. |
 

@@ -273,3 +273,15 @@ def test_the_blend_weights_and_new_money_settings_are_checked(project) -> None:
     path.write_text(text.replace("home_bonus = true", 'home_bonus = "no"'), encoding="utf-8")
     with pytest.raises(ConfigError, match=r"blend\.home_bonus should be true or false"):
         load_config(project, environ={})
+
+
+def test_the_message_settings_are_checked(project):
+    with pytest.raises(ConfigError, match=r"messages\.medium_edge = 0\.09 should be below messages\.high_edge"):
+        load_config(project, environ={"PS5_MESSAGES_MEDIUM_EDGE": "0.09"})
+    with pytest.raises(ConfigError, match=r"messages\.retry_hours"):
+        load_config(project, environ={"PS5_MESSAGES_RETRY_HOURS": "-1"})
+    with pytest.raises(ConfigError, match=r"messages\.early_season_days"):
+        load_config(project, environ={"PS5_MESSAGES_EARLY_SEASON_DAYS": "-3"})
+    settings = load_config(project, environ={}).settings
+    assert (settings.messages.medium_edge, settings.messages.high_edge, settings.messages.retry_hours) == (
+        0.05, 0.08, 12)

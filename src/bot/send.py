@@ -146,9 +146,35 @@ class Telegram:
 
 
 def split_text(text: str, limit: int = SAFE_MESSAGE_LENGTH) -> list[str]:
-    """Split a long message into parts Telegram accepts, breaking between lines where possible."""
+    """Split a long message into parts Telegram accepts.
+
+    Messages are made of blocks separated by a blank line (one pick, the price checks, the
+    parlay), so a part breaks between blocks; only a block too long on its own breaks between lines.
+    """
     if len(text) <= limit:
         return [text]
+    parts: list[str] = []
+    current = ""
+    for block in text.split("\n\n"):
+        joined = f"{current}\n\n{block}" if current else block
+        if len(joined) <= limit:
+            current = joined
+            continue
+        if current:
+            parts.append(current)
+        if len(block) <= limit:
+            current = block
+        else:  # one block longer than a whole message: break it between lines
+            pieces = _split_lines(block, limit)
+            parts += pieces[:-1]
+            current = pieces[-1] if pieces else ""
+    if current:
+        parts.append(current)
+    return [part.strip("\n") for part in parts if part.strip()]
+
+
+def _split_lines(text: str, limit: int) -> list[str]:
+    """Split text between lines, cutting a single line only when it's longer than a whole message."""
     parts: list[str] = []
     current = ""
     for line in text.splitlines(keepends=True):

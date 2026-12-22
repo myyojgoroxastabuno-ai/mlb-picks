@@ -1,28 +1,29 @@
-"""Every Telegram message in one place (Phase 7), as Myyo approved them in the mock-ups on Dec 22.
+"""The Telegram messages, as Myyo approved them in the mock-ups on Dec 22 (Phase 7).
 
-Plain text in English, with decimal odds, stakes in PHP and times in Manila. Emoji only on alerts
-(a warning sign) and stop rules (a no-entry sign), so they stand out. Blocks are separated by blank
-lines, and src/bot/send.py splits a long message between blocks, so a pick is never cut in two.
+Plain text in English, with decimal odds, stakes in PHP and times in Manila. Emoji only on
+alerts and stop rules, so they stand out. Blocks are separated by blank lines, and
+src/bot/send.py splits a long message between blocks, so a pick is never cut in two.
 
 Each message comes in two parts: a "view" that reads what the jobs saved (src/pipeline/tables.py)
 into plain values, and a function that turns the view into text. Tests build views by hand.
 
-The 3 PM message: strong picks first (game and first pitch, bet type and side, reference odds and
-books, the lowest odds worth taking, the model's, market's and blended chances, the edge,
-confidence, stake and 2 or 3 reasons), then price checks with the /odds reply to send, then the
-parlay. On a day with neither: "No strong picks today. Skipping is part of the plan." On a day
-without games nothing is sent.
+The 3 PM message lists the strong picks first (game and first pitch, bet type and side,
+reference odds and how many books it's the middle of, the lowest odds worth taking, the
+model's, market's and blended chances, the edge, confidence, stake and 2 or 3 reasons), then
+the price checks with the /odds reply to send, then the parlay. A day without strong picks
+says "Skipping is part of the plan."; a paused or blocked day says why there are no picks;
+a day without games sends nothing.
 
-Confidence: Low for an edge under messages.medium_edge (5%) or any data gap, Medium from 5% with
-full data, High from messages.high_edge (8%) with full data. A data gap is a starter with little
-data (under 150 batters faced this season and last), an opener, a neutral-site game, the season's
-first messages.early_season_days days, or, for totals, no weather forecast.
+Confidence on a strong pick: Low for an edge under messages.medium_edge (5%) or any data gap,
+Medium from 5% with full data, High from messages.high_edge (8%) with full data. A data gap is
+a starter with little data (under 150 batters faced this season and last), an opener, a
+neutral-site game, the season's first messages.early_season_days days or, for totals, no
+weather forecast for an open-air park.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -37,9 +38,10 @@ from src.pipeline.tables import PICK, PRICE_CHECK, DayRun, LiveGame, Parlay, Pic
 from src.timeutil import format_manila
 
 MONEYLINE = "moneyline"
+REPLAY_LINE = "REPLAY of a past day, not real picks."
 
 
-# ---------------------------------------------------------------- views: what the messages need, as plain values
+# ---------------------------------------------------------------- views: what a message needs, as plain values
 
 
 @dataclass
@@ -50,18 +52,19 @@ class PickView:
     kind: str  # pick or price_check
     market: str
     title: str  # like "Rockies to win vs Astros" or "Nationals to win vs Tigers, game 2"
-    short: str  # like "Rockies" or "Nationals game 2", for the parlay and results
+    short: str  # like "Rockies" or "Nationals game 2", for the parlay and the results
     first_pitch: datetime | None
     reference_price: float
-    books: int | None  # how many books the reference is the middle price of (None: unknown)
     min_odds: float
     model_chance: float
     market_chance: float
-    chance: float  # blended
+    chance: float  # the blended chance
     edge: float
     price: float  # the price the edge is worked out at
-    book_price: float | None  # my book's price, once typed in
     stake: int
+    books: int | None = None  # how many books the reference is the middle price of (None: unknown)
+    book_price: float | None = None  # my book's price, once typed in
+    time_tbd: bool = False  # a doubleheader's game 2 with no set time
     confidence: str = "Low"
     gap: str | None = None  # the data gap that made confidence Low, in a few words
     reasons: list[str] = field(default_factory=list)
@@ -80,18 +83,21 @@ class DayView:
     min_edge: float
     picks: list[PickView] = field(default_factory=list)
     checks: list[PickView] = field(default_factory=list)
-    parlay: tuple[list[str], float, int] | None = None  # leg names, price, stake
-    why_not: str | None = None  # why there are no picks (paused or blocked), in plain words
+    parlay: tuple[list[str], float, int] | None = None  # the legs' short names, the price and the stake
+    why_not: str | None = None  # why a paused or blocked day has no picks, in plain words
+    replay: bool = False
 
 
-def paper_test_line(settings: Any, day: date) -> str:
+def paper_test_line(settings: Any, day: date, replay: bool = False) -> str:
     """Where the paper test is on a US date, like "Paper test, week 4 of 8."."""
+    if replay:
+        return "Replays keep their own bankroll."
     if settings.project.mode == "live":
-        return "Live betting (the go-live gate passed)."
-    start = settings.paper_test.start_date
+        return "Real money: the go-live gate passed."
+    start, weeks = settings.paper_test.start_date, int(settings.paper_test.weeks)
     if not start:
         return "Paper test not started yet."
-    first, weeks = date.fromisoformat(start), int(settings.paper_test.weeks)
+    first = date.fromisoformat(start)
     if day < first:
         return f"Paper test starts {day_label(first)}."
     week = (day - first).days // 7 + 1
@@ -100,22 +106,8 @@ def paper_test_line(settings: Any, day: date) -> str:
     return f"Paper test, week {week} of {weeks}."
 
 
-def confidence(edge: float, features: dict[str, Any] | None, market: str, has_weather: bool,
-               settings: Any) -> tuple[str, str | None]:
-    """Low, Medium or High, and the data gap behind a Low (None when the edge alone decided)."""
-    gap = data_gap(features, market, has_weather, settings)
-    if gap is not None:
-        return "Low", gap
-    m = settings.messages
-    if edge >= m.high_edge - 1e-9:
-        return "High", None
-    if edge >= m.medium_edge - 1e-9:
-        return "Medium", None
-    return "Low", None
-
-
 def data_gap(features: dict[str, Any] | None, market: str, has_weather: bool, settings: Any) -> str | None:
-    """The first data gap in a game's features, in a few words, or None with full data."""
+    """The first gap in what a game's chance was worked out from, in a few words, or None with full data."""
     if not features:
         return "its inputs weren't saved"
     if any(features.get(f"{side}_sp_little_data") == 1 for side in ("away", "home")):
@@ -124,72 +116,109 @@ def data_gap(features: dict[str, Any] | None, market: str, has_weather: bool, se
         return "an opener starts"
     if features.get("neutral_site") == 1:
         return "a neutral-site game"
-    early = int(settings.messages.early_season_days)
-    season_day = features.get("season_day")
+    early, season_day = int(settings.messages.early_season_days), features.get("season_day")
     if early and season_day is not None and season_day < early:
         return "early in the season"
-    if market != MONEYLINE and not has_weather and not features.get("park_dome"):
+    if market != MONEYLINE and not has_weather and features.get("park_dome") != 1:
         return "no weather forecast"
     return None
 
 
-def _titles(pick: Pick, game: LiveGame | None, teams: TeamCodes) -> tuple[str, str]:
-    """A pick's title and short name, with short team names (the saved label if its game is missing)."""
-    if game is None:
+def confidence(edge: float, features: dict[str, Any] | None, market: str, has_weather: bool,
+               settings: Any) -> tuple[str, str | None]:
+    """Low, Medium or High, and the data gap behind a Low (None when the edge alone decided)."""
+    gap = data_gap(features, market, has_weather, settings)
+    if gap is not None:
+        return "Low", gap
+    if edge >= settings.messages.high_edge - 1e-9:
+        return "High", None
+    if edge >= settings.messages.medium_edge - 1e-9:
+        return "Medium", None
+    return "Low", None
+
+
+def short_names(game: LiveGame | None, teams: TeamCodes | None) -> dict[str, str]:
+    """The game's two short team names by side, like {"away": "Astros", "home": "Rockies"} (empty if unknown)."""
+    if game is None or teams is None:
+        return {}
+    return {"away": teams.short_name(game.away_team_id, game.season),
+            "home": teams.short_name(game.home_team_id, game.season)}
+
+
+def titles(pick: Pick, game: LiveGame | None, short: dict[str, str]) -> tuple[str, str]:
+    """A pick's title and short name, with short team names (its saved label if the game or names are missing)."""
+    if game is None or not short:
         return pick.label, pick.label
-    home = teams.short_name(game.home_team_id, game.season)
-    away = teams.short_name(game.away_team_id, game.season)
-    number = f", game {game.game_number}" if game.game_number else ""
+    home, away = short["home"], short["away"]
+    number = game.game_number
     if pick.market == MONEYLINE:
         us, them = (home, away) if pick.side == "home" else (away, home)
-        title = f"{us} to win {'vs' if pick.side == 'home' else 'at'} {them}{number}"
-        short = us + (f" game {game.game_number}" if game.game_number else "")
-        return title, short
-    line = f"{pick.line:g} " if pick.line is not None else ""
-    side = pick.side.capitalize()
-    return f"{side} {line}runs, {away} at {home}{number}", f"{side} {line}{away}-{home}".strip()
+        title = f"{us} to win {'vs' if pick.side == 'home' else 'at'} {them}" + (f", game {number}" if number else "")
+        return title, us + (f" game {number}" if number else "")
+    line = f" {pick.line:g}" if pick.line is not None else ""
+    side = pick.side.capitalize()  # Over or Under
+    title = f"{side}{line} runs, {away} at {home}" + (f", game {number}" if number else "")
+    return title, f"{side}{line} {away}-{home}" + (f" game {number}" if number else "")
 
 
-def _books(odds_json: str | None, market: str) -> int | None:
+def tidy_reason(reason: str, swaps: list[tuple[str, str]]) -> str:
+    """A reason with short team names and a full stop: "Colorado Rockies' bullpen faced ..." -> "The Rockies' ..."."""
+    text = reason.strip()
+    for full, short in swaps:
+        if full and short and full != short:
+            text = text.replace(full, short)
+    if any(short and text.startswith(f"{short}'") for _, short in swaps):
+        text = f"The {text}"
+    return text if not text or text[-1] in ".!?" else f"{text}."
+
+
+def quote_books(odds_json: str | None, market: str) -> int | None:
+    """How many books a snapshot's reference price is the middle of."""
     try:
         quotes = json.loads(odds_json or "{}").get("quotes", [])
-    except (ValueError, AttributeError):
+        return next((int(q["books"]) for q in quotes if q.get("market") == market and q.get("books")), None)
+    except (ValueError, TypeError, AttributeError):
         return None
-    return next((int(q["books"]) for q in quotes if q.get("market") == market and q.get("books")), None)
 
 
-def pick_view(pick: Pick, game: LiveGame | None, snapshot: Snapshot | None, teams: TeamCodes,
+def pick_view(pick: Pick, game: LiveGame | None, snapshot: Snapshot | None, teams: TeamCodes | None,
               settings: Any) -> PickView:
     features = json.loads(snapshot.features) if snapshot is not None else None
     detail = json.loads(snapshot.detail) if snapshot is not None else {}
-    title, short = _titles(pick, game, teams)
+    names = short_names(game, teams)
+    title, short = titles(pick, game, names)
+    full = detail.get("teams") or {}  # the full names the model's reasons were written with
+    swaps = [(full.get(side, ""), names.get(side, "")) for side in ("away", "home")]
+    reasons = [tidy_reason(r, swaps) for r in json.loads(pick.reasons or "[]")]
     level, gap = confidence(pick.edge, features, pick.market, bool(detail.get("weather")), settings)
     return PickView(pick.number, pick.kind, pick.market, title, short, pick.first_pitch_utc, pick.reference_price,
-                    _books(snapshot.odds if snapshot is not None else None, pick.market), pick.min_odds,
-                    pick.model_chance, pick.market_chance, pick.chance, pick.edge, pick.price, pick.book_price,
-                    pick.stake, level, gap, list(json.loads(pick.reasons or "[]")))
+                    pick.min_odds, pick.model_chance, pick.market_chance, pick.chance, pick.edge, pick.price,
+                    pick.stake, books=quote_books(snapshot.odds if snapshot is not None else None, pick.market),
+                    book_price=pick.book_price, time_tbd=bool(game is not None and game.time_tbd),
+                    confidence=level, gap=gap, reasons=reasons)
 
 
-def _why_not(run: DayRun) -> str | None:
+def why_no_picks(run: DayRun) -> str | None:
     """Why a paused or blocked day has no picks, from the run's saved notes."""
     notes = (run.note or "").splitlines()
     if run.status == "paused":
-        found = next((n.split(":", 1)[1].strip() for n in notes if n.startswith("Picks are paused:")), None)
-        return f"Picks are paused: {found or 'a stop rule fired'}. Shadow leans are still logged."
+        reason = next((n.split(":", 1)[1].strip() for n in notes if n.startswith("Picks are paused:")), None)
+        return f"Why: {reason or 'a stop rule fired'}. Shadow leans are still logged for the go-live gate."
     if run.status != "blocked":
         return None
     off = next((n.split("picks are off:", 1)[1].strip() for n in notes if "picks are off:" in n), None)
     if off:
-        return f"A data source failed ({off}), so no picks are made from bad data. The alert says what to do."
+        return f"Why: a data source needs a look ({off}). No picks are made from bad data; the alert says what to do."
+    if not run.model_version:
+        return "Why: there's no saved model, so there are no chances to judge the games with."
     odds = next((n.split(":", 1)[1].strip() for n in notes if n.startswith("No odds:")), None)
     if odds:
-        return f"The 3 PM odds didn't come ({odds}), so no picks are made today."
-    if not run.model_version:
-        return "No live model is saved, so no picks can be made. python manage.py models lists them."
-    return "Something the picks need failed, so no picks are made today. The daily report in logs/ says what."
+        return f"Why: no 3 PM odds ({odds}). Without the market's prices there's no edge to judge."
+    return "Why: the 3 PM odds had none of today's games, so there's no edge to judge."
 
 
-def day_view(session: Session, settings: Any, teams: TeamCodes, day: date) -> DayView | None:
+def day_view(session: Session, settings: Any, teams: TeamCodes | None, day: date,
+             replay: bool = False) -> DayView | None:
     """Everything the 3 PM message needs for US date `day`, or None if the daily job hasn't run for it."""
     run = session.get(DayRun, day)
     if run is None:
@@ -198,34 +227,37 @@ def day_view(session: Session, settings: Any, teams: TeamCodes, day: date) -> Da
     ids = {p.game_id for p in picks}
     games = {g.game_id: g for g in session.scalars(select(LiveGame).where(LiveGame.game_id.in_(ids)))}
     snapshots = {(s.game_id, s.market): s for s in session.scalars(select(Snapshot).where(Snapshot.us_date == day))}
-    views = [pick_view(p, games.get(p.game_id), snapshots.get((p.game_id, p.market)), teams, settings)
-             for p in picks]
-    by_id = {p.id: v for p, v in zip(picks, views, strict=True)}
+    views = {p.id: pick_view(p, games.get(p.game_id), snapshots.get((p.game_id, p.market)), teams, settings)
+             for p in picks}
     parlay = session.scalars(select(Parlay).where(Parlay.us_date == day)).first()
     legs = None
     if parlay is not None:
-        legs = ([by_id[i].short for i in json.loads(parlay.legs) if i in by_id], float(parlay.price), parlay.stake)
+        legs = ([views[i].short for i in json.loads(parlay.legs) if i in views], float(parlay.price), parlay.stake)
     ledger = ledger_now(session, settings, until=run.made_at)
-    return DayView(day, run.status, run.games, run.on_time, ledger.bankroll, paper_test_line(settings, day),
-                   float(settings.money.min_edge), [v for v in views if v.kind == PICK],
-                   [v for v in views if v.kind == PRICE_CHECK], legs, _why_not(run))
+    return DayView(day, run.status, run.games, run.on_time, ledger.bankroll, paper_test_line(settings, day, replay),
+                   float(settings.money.min_edge), [v for v in views.values() if v.kind == PICK],
+                   [v for v in views.values() if v.kind == PRICE_CHECK], legs, why_no_picks(run), replay)
 
 
 # ---------------------------------------------------------------- the 3 PM message
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
+def plural(n: int, word: str) -> str:
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
 def _pick_block(p: PickView) -> str:
-    first = f"First pitch {format_manila(p.first_pitch)}, Manila." if p.first_pitch else "First pitch time not set."
-    books = f" (middle price of {_plural(p.books, 'book')})" if p.books and p.books > 1 else (
+    if p.time_tbd:
+        first = "First pitch after game 1 ends (no set time)."
+    elif p.first_pitch is not None:
+        first = f"First pitch {format_manila(p.first_pitch)}, Manila."
+    else:
+        first = "First pitch time not set yet."
+    books = f" (middle price of {plural(p.books, 'book')})" if p.books and p.books > 1 else (
         " (1 book)" if p.books == 1 else "")
     at = f"your book's {p.price:.2f}" if p.book_price is not None else f"{p.price:.2f}"
     level = f"{p.confidence} ({p.gap})" if p.gap else p.confidence
-    kind = "moneyline" if p.market == MONEYLINE else "total runs"
-    lines = [f"{p.number}) {p.title} ({kind})",
+    lines = [f"{p.number}) {p.title} ({'moneyline' if p.market == MONEYLINE else 'total'})",
              f"   {first}",
              f"   Reference {p.reference_price:.2f}{books}.",
              f"   Bet only at {p.min_odds:.2f} or better.",
@@ -245,29 +277,27 @@ def daily_text(view: DayView) -> str | None:
     """The 3 PM message for a day, or None when there's nothing to send (no games)."""
     if view.status == "no_games":
         return None
+    top = [REPLAY_LINE] if view.replay else []
     when = f"MLB for {day_label(view.day)} (US date)"
     late = [] if view.on_time else ["(Made after the 3:30 PM deadline.)"]
     money = f"Bankroll {view.bankroll:,.0f} PHP. {view.test_line}"
     if view.why_not is not None:  # paused, or a source failed
-        return "\n".join([f"{when}: no picks today", view.why_not, money, *late])
+        return "\n".join([*top, f"{when}: no picks today", view.why_not, money, *late])
+    checks = f"{plural(len(view.checks), 'price check')}" if view.checks else ""
     blocks = []
     if view.picks:
-        counts = _plural(len(view.picks), "strong pick")
-        if view.checks:
-            counts += f", {_plural(len(view.checks), 'price check')}"
-        blocks.append("\n".join([f"{when}: {counts}", money, *late]))
-        blocks.append("STRONG PICKS")
+        head = f"{when}: {plural(len(view.picks), 'strong pick')}" + (f", {checks}" if checks else "")
+        blocks += ["\n".join([*top, head, money, *late]), "STRONG PICKS"]
         blocks += [_pick_block(p) for p in view.picks]
     else:
-        head = f"{when}: no strong picks" + (f", {_plural(len(view.checks), 'price check')}" if view.checks
-                                             else " today")
-        lines = [head, f"Skipping is part of the plan. {money}", *late]
-        looked = f"{_plural(view.games, 'game')} looked at."
+        head = f"{when}: no strong picks" + (f", {checks}" if checks else " today")
+        looked = f"{plural(view.games, 'game')} looked at"
         if view.checks:
             best = max(view.checks, key=lambda c: c.edge)
-            looked += (f" The closest was {best.title}, edge {best.edge:.1%} (a pick needs "
-                       f"{view.min_edge:.0%}).")
-        blocks.append("\n".join([*lines, looked]))
+            looked += f". The closest was {best.title}, edge {best.edge:.1%} (a pick needs {view.min_edge:.0%})."
+        else:
+            looked += f", and none came close to the {view.min_edge:.0%} edge a pick needs."
+        blocks.append("\n".join([*top, head, f"Skipping is part of the plan. {money}", *late, looked]))
     if view.checks:
         blocks.append("\n".join(["PRICE CHECKS (worth a bet only at these odds or better)",
                                  *[_check_line(c) for c in view.checks]]))
@@ -276,16 +306,13 @@ def daily_text(view: DayView) -> str | None:
         blocks.append(f"PARLAY (tracked separately)\n{' + '.join(legs)} at {price:.2f}.\nStake {stake:,} PHP.")
     if view.picks:
         first = view.picks[0]
-        blocks.append(f"After you bet, reply: /placed {first.number} {first.price:.2f} {first.stake}\n"
+        blocks.append(f"After you bet, reply: /placed {first.number} <your price> {first.stake}\n"
                       f"Not betting one? /skip {first.number} <reason>")
     return "\n\n".join(blocks)
 
 
-def daily_message(session: Session, settings: Any, teams: TeamCodes, day: date) -> str | None:
-    """The 3 PM message for US date `day` as saved, or None (no run yet, or no games)."""
-    view = day_view(session, settings, teams, day)
+def daily_message(session: Session, settings: Any, teams: TeamCodes | None, day: date,
+                  replay: bool = False) -> str | None:
+    """The 3 PM message for US date `day` as saved, or None (the daily job hasn't run, or there are no games)."""
+    view = day_view(session, settings, teams, day, replay)
     return daily_text(view) if view is not None else None
-
-
-def numbers(views: Sequence[PickView]) -> list[int]:
-    return [v.number for v in views]

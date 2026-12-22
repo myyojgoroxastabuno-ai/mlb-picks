@@ -1,0 +1,312 @@
+"""Tests for src/bot/messages.py: the 3 PM message, as approved in the mock-ups, from views and from a real run."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy.orm import Session
+
+from src.bot.messages import (
+    REPLAY_LINE,
+    DayView,
+    PickView,
+    confidence,
+    daily_message,
+    daily_text,
+    data_gap,
+    paper_test_line,
+    quote_books,
+    tidy_reason,
+    titles,
+    why_no_picks,
+)
+from src.data.teams import TeamCodes
+from src.db import open_databases
+from src.model.registry import Registry
+from src.pipeline.daily import run_daily
+from src.pipeline.ledger import add_event
+from src.pipeline.sources import Job
+from src.pipeline.tables import DayRun, LiveGame, Pick
+from tests.pipeline_helpers import (
+    REPLAY_DAY,
+    FakeSources,
+    constant,
+    slate_game,
+    us_day,
+    utc,
+    with_static,
+    write_constant_model,
+)
+
+DAY = date(2025, 7, 2)  # Wed 2 Jul
+
+
+def pick(number: int, title: str, short: str, **values) -> PickView:
+    """A strong pick like the mock-up's first one, with any field changed."""
+    base = dict(number=number, kind="pick", market="moneyline", title=title, short=short,
+                first_pitch=utc("2025-07-03T00:40"), reference_price=3.17, min_odds=2.98, model_chance=0.33,
+                market_chance=0.32, chance=0.35, edge=0.066, price=3.08, stake=100, books=9, confidence="Medium",
+                reasons=["Gomber walked 6% of batters this season (Brown: 8%).",
+                         "The Rockies' bullpen faced 46 batters in the last 3 days (Astros: 25)."])
+    base.update(values)
+    return PickView(**base)
+
+
+def check(number: int, title: str, min_odds: float, edge: float) -> PickView:
+    return PickView(number, "price_check", "moneyline", title, title.split(" to ")[0], utc("2025-07-02T23:07"),
+                    min_odds - 0.1, min_odds, 0.5, 0.47, 0.49, edge, min_odds - 0.15, 0)
+
+
+def mock_day(**values) -> DayView:
+    """The mock-up's 2 July: 3 strong picks, 3 price checks and a parlay."""
+    base = dict(day=DAY, status="picks", games=15, on_time=True, bankroll=10678.0,
+                test_line="Paper test, week 4 of 8.", min_edge=0.03,
+                picks=[pick(1, "Rockies to win vs Astros", "Rockies"),
+                       pick(2, "Nationals to win vs Tigers, game 2", "Nationals game 2", reference_price=2.38,
+                            min_odds=2.24, model_chance=0.50, market_chance=0.42, chance=0.46, edge=0.065,
+                            price=2.31, first_pitch=utc("2025-07-02T22:45"), reasons=["Gore's starts rate 57."]),
+                       pick(3, "Nationals to win vs Tigers, game 1", "Nationals game 1", confidence="Low",
+                            gap="an opener starts", reasons=[])],
+                checks=[check(4, "Blue Jays to win vs Yankees", 2.08, 0.01),
+                        check(5, "Pirates to win vs Cardinals", 2.14, 0.02),
+                        check(6, "Phillies to win vs Padres, game 1", 2.01, 0.015)],
+                parlay=(["Rockies", "Nationals game 2", "Nationals game 1"], 16.88, 100))
+    base.update(values)
+    return DayView(**base)
+
+
+# ---------------------------------------------------------------- the text
+
+
+def test_a_day_with_picks_reads_like_the_approved_mock_up():
+    text = daily_text(mock_day())
+    assert text is not None
+    blocks = text.split("\n\n")
+    assert blocks[0] == ("MLB for Wed 2 Jul (US date): 3 strong picks, 3 price checks\n"
+                         "Bankroll 10,678 PHP. Paper test, week 4 of 8.")
+    assert blocks[1] == "STRONG PICKS"
+    assert blocks[2] == ("1) Rockies to win vs Astros (moneyline)\n"
+                         "   First pitch 8:40 AM Thu 3 Jul, Manila.\n"
+                         "   Reference 3.17 (middle price of 9 books).\n"
+                         "   Bet only at 2.98 or better.\n"
+                         "   Model 33%, market 32%, blend 35%. Edge 6.6% at 3.08.\n"
+                         "   Confidence: Medium. Stake 100 PHP.\n"
+                         "   Why: Gomber walked 6% of batters this season (Brown: 8%).\n"
+                         "        The Rockies' bullpen faced 46 batters in the last 3 days (Astros: 25).")
+    assert "   Confidence: Low (an opener starts). Stake 100 PHP." in blocks[4]
+    assert "Why" not in blocks[4]  # no reasons saved: no empty "Why:" line
+    assert blocks[5] == ("PRICE CHECKS (worth a bet only at these odds or better)\n"
+                         "4) Blue Jays to win vs Yankees: 2.08. Reply /odds 4 <your price>\n"
+                         "5) Pirates to win vs Cardinals: 2.14. Reply /odds 5 <your price>\n"
+                         "6) Phillies to win vs Padres, game 1: 2.01. Reply /odds 6 <your price>")
+    assert blocks[6] == ("PARLAY (tracked separately)\nRockies + Nationals game 2 + Nationals game 1 at 16.88.\n"
+                         "Stake 100 PHP.")
+    assert blocks[7] == "After you bet, reply: /placed 1 <your price> 100\nNot betting one? /skip 1 <reason>"
+    assert len(blocks) == 8
+
+
+def test_one_pick_without_price_checks_or_parlay():
+    text = daily_text(mock_day(picks=[pick(1, "Rockies to win vs Astros", "Rockies")], checks=[], parlay=None))
+    assert text.startswith("MLB for Wed 2 Jul (US date): 1 strong pick\n")
+    assert "PRICE CHECKS" not in text and "PARLAY" not in text
+    assert text.endswith("/skip 1 <reason>")
+
+
+def test_my_books_price_and_a_short_reference():
+    text = daily_text(mock_day(picks=[pick(1, "Rockies to win vs Astros", "Rockies", book_price=3.25, price=3.25,
+                                           edge=0.1375, books=1)], checks=[], parlay=None))
+    assert "Reference 3.17 (1 book)." in text and "Edge 13.8% at your book's 3.25." in text
+    unknown = daily_text(mock_day(picks=[pick(1, "Rockies to win vs Astros", "Rockies", books=None)], checks=[]))
+    assert "   Reference 3.17.\n" in unknown
+
+
+def test_a_doubleheaders_second_game_without_a_time_says_so():
+    text = daily_text(mock_day(picks=[pick(1, "Rockies to win vs Astros, game 2", "Rockies game 2",
+                                           time_tbd=True)], checks=[], parlay=None))
+    assert "First pitch after game 1 ends (no set time)." in text
+    unset = daily_text(mock_day(picks=[pick(1, "Rockies to win vs Astros", "Rockies", first_pitch=None)]))
+    assert "First pitch time not set yet." in unset
+
+
+def test_no_strong_picks_names_the_closest_and_lists_the_price_checks():
+    text = daily_text(mock_day(picks=[], parlay=None))
+    assert text.split("\n\n")[0] == (
+        "MLB for Wed 2 Jul (US date): no strong picks, 3 price checks\n"
+        "Skipping is part of the plan. Bankroll 10,678 PHP. Paper test, week 4 of 8.\n"
+        "15 games looked at. The closest was Pirates to win vs Cardinals, edge 2.0% (a pick needs 3%).")
+    assert "PRICE CHECKS" in text and "/placed" not in text and "STRONG PICKS" not in text
+
+
+def test_neither_picks_nor_price_checks():
+    text = daily_text(mock_day(picks=[], checks=[], parlay=None, games=1))
+    assert text == ("MLB for Wed 2 Jul (US date): no strong picks today\n"
+                    "Skipping is part of the plan. Bankroll 10,678 PHP. Paper test, week 4 of 8.\n"
+                    "1 game looked at, and none came close to the 3% edge a pick needs.")
+
+
+def test_a_paused_or_blocked_day_says_why_and_nothing_else():
+    text = daily_text(mock_day(status="paused", picks=[], checks=[], parlay=None,
+                               why_not="Why: you paused picks (exams week). Shadow leans are still logged."))
+    assert text == ("MLB for Wed 2 Jul (US date): no picks today\n"
+                    "Why: you paused picks (exams week). Shadow leans are still logged.\n"
+                    "Bankroll 10,678 PHP. Paper test, week 4 of 8.")
+
+
+def test_no_games_sends_nothing_and_a_late_run_or_a_replay_says_so():
+    assert daily_text(mock_day(status="no_games", picks=[], checks=[], parlay=None, games=0)) is None
+    late = daily_text(mock_day(on_time=False))
+    assert late.split("\n")[2] == "(Made after the 3:30 PM deadline.)"
+    replay = daily_text(mock_day(replay=True))
+    assert replay.split("\n")[0] == REPLAY_LINE
+
+
+# ---------------------------------------------------------------- the parts
+
+
+def test_why_no_picks_reads_the_runs_notes():
+    def run(status, note=None, model="ml-1"):
+        return DayRun(us_date=DAY, status=status, note=note, model_version=model)
+
+    paused = why_no_picks(run("paused", "Some game left out: x\nPicks are paused: 5 losses in a row; picks are "
+                                        "paused until you finish the self-review"))
+    assert paused == ("Why: 5 losses in a row; picks are paused until you finish the self-review. Shadow leans are "
+                      "still logged for the go-live gate.")
+    broken = why_no_picks(run("blocked", "moneyline picks are off: odds: it didn't answer"))
+    assert broken.startswith("Why: a data source needs a look (odds: it didn't answer).")
+    assert why_no_picks(run("blocked", None, model=None)).startswith("Why: there's no saved model")
+    no_odds = why_no_picks(run("blocked", "No odds: The Odds API didn't answer (timeout)"))
+    assert no_odds.startswith("Why: no 3 PM odds (The Odds API didn't answer (timeout)).")
+    assert why_no_picks(run("blocked")).startswith("Why: the 3 PM odds had none of today's games")
+    assert why_no_picks(run("picks")) is None and why_no_picks(run("no_picks")) is None
+
+
+def test_confidence_comes_from_the_edge_and_the_data(config):
+    settings = config.settings
+    full = {"away_sp_little_data": 0.0, "home_sp_little_data": 0.0, "season_day": 80.0, "neutral_site": 0.0}
+    assert confidence(0.03, full, "moneyline", False, settings) == ("Low", None)
+    assert confidence(0.05, full, "moneyline", False, settings) == ("Medium", None)
+    assert confidence(0.0799, full, "moneyline", False, settings) == ("Medium", None)
+    assert confidence(0.08, full, "moneyline", False, settings) == ("High", None)
+    gap = {**full, "home_sp_little_data": 1.0}
+    assert confidence(0.12, gap, "moneyline", False, settings) == ("Low", "little data on a starter")
+
+
+def test_each_data_gap(config):
+    settings = config.settings
+    assert data_gap(None, "moneyline", True, settings) == "its inputs weren't saved"
+    assert data_gap({"away_sp_opener": 1.0}, "moneyline", True, settings) == "an opener starts"
+    assert data_gap({"neutral_site": 1.0}, "moneyline", True, settings) == "a neutral-site game"
+    assert data_gap({"season_day": 9.0}, "moneyline", True, settings) == "early in the season"
+    assert data_gap({"season_day": 10.0}, "moneyline", True, settings) is None
+    assert data_gap({"season_day": 50.0}, "total", False, settings) == "no weather forecast"
+    assert data_gap({"season_day": 50.0, "park_dome": 1.0}, "total", False, settings) is None  # a dome needs none
+    assert data_gap({"season_day": 50.0}, "total", True, settings) is None
+    assert data_gap({"season_day": 50.0}, "moneyline", False, settings) is None  # moneyline doesn't use weather
+
+
+def test_where_the_paper_test_is():
+    def settings(start="", weeks=8, mode="paper"):
+        return SimpleNamespace(project=SimpleNamespace(mode=mode),
+                               paper_test=SimpleNamespace(start_date=start, weeks=weeks))
+
+    assert paper_test_line(settings(), DAY) == "Paper test not started yet."
+    assert paper_test_line(settings("2025-06-11"), DAY) == "Paper test, week 4 of 8."
+    assert paper_test_line(settings("2025-07-02"), DAY) == "Paper test, week 1 of 8."
+    assert paper_test_line(settings("2025-07-03"), DAY) == "Paper test starts Thu 3 Jul."
+    assert paper_test_line(settings("2025-04-01"), DAY).startswith("The 8-week paper test is over")
+    assert paper_test_line(settings(mode="live"), DAY) == "Real money: the go-live gate passed."
+    assert paper_test_line(settings("2025-06-11"), DAY, replay=True) == "Replays keep their own bankroll."
+
+
+def test_titles_use_short_names_and_name_a_doubleheaders_game():
+    game = LiveGame(away_team_id=117, home_team_id=115, season=2025, game_number=0)
+    names = {"away": "Astros", "home": "Rockies"}
+
+    def a(side, market="moneyline", line=None):
+        return Pick(label="saved label", market=market, side=side, line=line)
+
+    assert titles(a("home"), game, names) == ("Rockies to win vs Astros", "Rockies")
+    assert titles(a("away"), game, names) == ("Astros to win at Rockies", "Astros")
+    game.game_number = 2
+    assert titles(a("home"), game, names) == ("Rockies to win vs Astros, game 2", "Rockies game 2")
+    assert titles(a("over", "total", 11.5), game, names) == ("Over 11.5 runs, Astros at Rockies, game 2",
+                                                            "Over 11.5 Astros-Rockies game 2")
+    assert titles(a("home"), None, names) == ("saved label", "saved label")
+    assert titles(a("home"), game, {}) == ("saved label", "saved label")
+
+
+def test_reasons_get_short_names_and_a_full_stop():
+    swaps = [("Houston Astros", "Astros"), ("Colorado Rockies", "Rockies")]
+    assert tidy_reason("Colorado Rockies' bullpen faced 46 batters (Houston Astros: 25)", swaps) == (
+        "The Rockies' bullpen faced 46 batters (Astros: 25).")
+    assert tidy_reason("Gomber walked 6% of batters this season (Brown: 8%).", swaps) == (
+        "Gomber walked 6% of batters this season (Brown: 8%).")
+    assert tidy_reason("  The model gives Athletics 60%  ", [("Athletics", "Athletics")]) == (
+        "The model gives Athletics 60%.")
+
+
+def test_the_reference_book_count_comes_from_the_snapshot():
+    odds = json.dumps({"quotes": [{"market": "total", "books": 4}, {"market": "moneyline", "books": 9}]})
+    assert quote_books(odds, "moneyline") == 9 and quote_books(odds, "total") == 4
+    assert quote_books("not json", "moneyline") is None and quote_books(None, "moneyline") is None
+
+
+# ---------------------------------------------------------------- from a real (made-up) run
+
+
+@pytest.fixture
+def job(project, config):
+    with_static(project)
+    write_constant_model(project, config.settings)
+    dbs = open_databases(config)
+    yield lambda sources: Job(config, project, dbs, Registry.load(project), sources)
+    dbs.dispose()
+
+
+GAMES = [slate_game("NYA202606150", "2026-06-15T23:05"),
+         slate_game("ATL202606150", "2026-06-15T23:20", away=121, home=144)]
+NOW = utc("2026-06-15T07:00")
+TODAY = us_day(REPLAY_DAY)  # Mon 15 Jun 2026
+
+
+def message(the_job) -> str | None:
+    with Session(the_job.dbs.live) as session:
+        return daily_message(session, the_job.settings, TeamCodes.load(the_job.root), TODAY)
+
+
+def test_the_message_of_a_saved_run(job):
+    the_job = job(FakeSources(GAMES, {"NYA202606150": 0.50, "ATL202606150": 0.62}))
+    assert message(the_job) is None  # nothing saved yet
+    run_daily(the_job, TODAY, NOW, predict=constant(0.65))
+    text = message(the_job)
+    assert text.startswith("MLB for Mon 15 Jun (US date): 1 strong pick, 1 price check\n"
+                           "Bankroll 10,000 PHP. Paper test not started yet.\n\nSTRONG PICKS\n\n"
+                           "1) Yankees to win vs Red Sox (moneyline)\n"
+                           "   First pitch 7:05 AM Tue 16 Jun, Manila.\n"
+                           "   Reference 2.00 (middle price of 3 books).\n")
+    assert "   Why: Home reason." in text
+    assert "2) Braves to win vs Mets: " in text and "Reply /odds 2 <your price>" in text
+
+
+def test_a_paused_run_says_why(job):
+    the_job = job(FakeSources(GAMES, {"NYA202606150": 0.50, "ATL202606150": 0.62}))
+    with Session(the_job.dbs.live) as session, session.begin():
+        add_event(session, "pause", utc("2026-06-15T05:00"), "exams week")
+    run_daily(the_job, TODAY, NOW, predict=constant(0.65))
+    assert message(the_job) == ("MLB for Mon 15 Jun (US date): no picks today\n"
+                                "Why: you paused picks (exams week). Shadow leans are still logged for the go-live "
+                                "gate.\nBankroll 10,000 PHP. Paper test not started yet.")
+
+
+def test_a_blocked_run_and_a_day_without_games(job):
+    broken = job(FakeSources(GAMES, {"NYA202606150": 0.50}, fail="odds"))
+    run_daily(broken, TODAY, NOW, predict=constant(0.65))
+    assert "Why: a data source needs a look (odds: it didn't answer)." in message(broken)
+    with Session(broken.dbs.live) as session, session.begin():
+        session.delete(session.get(DayRun, TODAY))
+    empty = job(FakeSources([], {}))
+    run_daily(empty, TODAY, NOW, predict=constant(0.65))
+    assert message(empty) is None

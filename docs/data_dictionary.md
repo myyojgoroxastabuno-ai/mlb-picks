@@ -395,6 +395,23 @@ Key: `id`. One row per US date and wave number.
 | `done_at` | date and time, UTC, may be empty | When it was taken. | `2027-04-01 22:30:04` |
 | `note` | text, may be empty | Like games it found no odds for. | `No odds for PHI202507010` |
 
+### messages (live.db, Phase 7)
+
+One row is: one Telegram message a job made, and whether it went out.
+Filled by: `src/bot/outbox.py`, through `src/bot/notify.py` (the 3 PM message so far).
+Key: `id`. `key` is unique, so a message is never sent twice.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `12` |
+| `key` | text, up to 60 characters | What the message is about. A blocked day's "no picks" message has its own key, so a later successful run still sends its picks. | `daily:2027-04-01` |
+| `kind` | text, up to 12 characters | `daily`, `update`, `cancel`, `results`, `weekly` or `alert`. | `daily` |
+| `us_date` | date, may be empty | The US date it's about. | `2027-04-01` |
+| `text` | text | The message as made. A retry sends this same text, with a "Sent late" line on top. | `MLB for Thu 1 Apr (US date): 1 strong pick, 3 price checks ...` |
+| `made_at` | date and time, UTC | When the job made it. | `2027-04-01 07:00:12` |
+| `sent_at` | date and time, UTC, may be empty | When Telegram took it; empty until then. | `2027-04-01 07:00:13` |
+| `error` | text, may be empty | Why the last try failed. A replay's message has no error and no `sent_at` until it's sent with `--send`. | `Couldn't reach Telegram (ConnectTimeout).` |
+
 ### alerts (live.db, Phase 6)
 
 One row is: one alert that should go out once a day at most.
