@@ -31,6 +31,11 @@ CANCELLED = "cancelled"  # the game was postponed or cancelled: the pick is void
 DROPPED = "dropped"  # my book's price is below the lowest odds worth taking, so it isn't bet
 STATES = (OPEN, STILL_GOOD, CHANGED, CANCELLED, DROPPED)
 
+# What I did with a pick (Phase 7's /placed and /skip)
+PLACED = "placed"
+SKIPPED = "skipped"
+BET_ACTIONS = (PLACED, SKIPPED)
+
 
 class LiveGame(LiveBase):
     """One game of a US date the jobs looked at, as MLB lists it now. Filled by daily, update and results."""
@@ -236,6 +241,38 @@ class BookPrice(LiveBase):
     promoted: Mapped[bool] = mapped_column(Boolean, default=False)  # it made a price check a strong pick
     close_chance: Mapped[float | None] = mapped_column(Float)
     clv: Mapped[float | None] = mapped_column(Float)  # price x closing no-vig chance - 1
+
+
+class Bet(LiveBase):
+    """What I did with a pick or price check: placed a bet at my price and stake, or skipped it.
+
+    Filled by /placed and /skip (or python manage.py placed and skip). Nothing here places a bet
+    anywhere: it's my own record. Several bets on one pick are allowed; a skip can't follow a bet.
+    """
+
+    __tablename__ = "bets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pick_id: Mapped[int] = mapped_column(ForeignKey("picks.id"), index=True)
+    us_date: Mapped[date] = mapped_column(Date, index=True)
+    action: Mapped[str] = mapped_column(String(7))  # placed or skipped
+    price: Mapped[float | None] = mapped_column(Float)  # my book's decimal odds, for a placed bet
+    stake: Mapped[int | None] = mapped_column(Integer)  # PHP, for a placed bet
+    reason: Mapped[str | None] = mapped_column(Text)  # why I skipped it
+    warnings: Mapped[str | None] = mapped_column(Text)  # JSON list: the warnings it got when logged
+    logged_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class Note(LiveBase):
+    """A note I wrote on a pick or price check with /note (or python manage.py note)."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pick_id: Mapped[int] = mapped_column(ForeignKey("picks.id"), index=True)
+    us_date: Mapped[date] = mapped_column(Date, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    logged_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 
 class Snapshot(LiveBase):

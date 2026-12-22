@@ -223,6 +223,7 @@ Each job's report gives times in Manila. They are listed here in the order a day
   - It saves yesterday's box scores into the history.
   - It updates the bankroll and checks the stop rules.
 - `odds N PRICE` logs your book's price for pick or price check N, like `python manage.py odds 3 1.95`. The edge is worked out again at that price. A price check that reaches 3% becomes a strong pick, and a pick that falls below 3% is dropped. Phase 7 adds `/odds` in Telegram for the same thing.
+- `placed N PRICE STAKE` logs a bet you placed, like `python manage.py placed 1 3.10 100`. It warns you if the price is below the lowest odds worth taking, or if you bet more, or more often, than the plan suggests (a bigger stake, a 4th bet in a day, stakes over the daily cap, a bet while picks are paused, or a bigger stake right after a loss). `skip N REASON` logs a pick you didn't bet, and `note N TEXT` saves a note. Phase 7 adds `/placed`, `/skip` and `/note` in Telegram for the same things.
 
 Without `--date`, a job works on today and writes into `live.db`. `daily` and `closing` spend The Odds API's credits, about 10 a day, and the budget keeps them under 400 a month.
 
@@ -380,6 +381,13 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `src/data/starters_live.py` | Today's games and probable starters from MLB's schedule, and what changed since the last look. |
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
+
+What Phase 7 has added so far (the messages and Telegram commands come once the mock-ups are approved):
+
+| File | What it does |
+|---|---|
+| `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
+| `src/betting/behaviour.py` | The overbetting warnings: a bigger stake than suggested, a bet the plan didn't suggest, a 4th bet in a day, stakes over the daily cap, a bet while paused, and chasing after a loss. |
 
 Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 

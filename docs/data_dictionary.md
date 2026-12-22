@@ -312,6 +312,38 @@ Key: `id`. The gate counts each pick once, at the last price logged before first
 | `close_chance` | decimal, may be empty | The market's no-vig chance for this side at the close. | `0.405` |
 | `clv` | decimal, may be empty | `price` × `close_chance` − 1. | `0.0328` |
 
+### bets (live.db, Phase 7)
+
+One row is: one thing I did with a pick or price check: a bet I placed (at my price and stake) or a skip.
+Filled by: `src/pipeline/bet_log.py` (`python manage.py placed` and `skip`; Phase 7's `/placed` and `/skip`).
+Key: `id`. A pick can have several bets; a skip can't follow a bet, and a bet after a skip replaces it.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `7` |
+| `pick_id` | whole number | The `picks` row. | `33` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `action` | text | `placed` or `skipped`. | `placed` |
+| `price` | decimal odds | My book's price, for a placed bet. Empty for a skip. | `2.35` |
+| `stake` | whole number, PHP | My stake, for a placed bet. Empty for a skip. | `100` |
+| `reason` | text | Why I skipped it. Empty for a bet. | `price too low` |
+| `warnings` | text (JSON list) | The warnings the bet got when logged (below the minimum, and the overbetting warnings). Empty when none. | `["Warning: the suggested stake is 100 PHP and you bet 300. ..."]` |
+| `logged_at` | date and time, UTC | When I logged it. | `2027-04-01 09:40:12` |
+
+### notes (live.db, Phase 7)
+
+One row is: one note I wrote on a pick or price check.
+Filled by: `src/pipeline/bet_log.py` (`python manage.py note`; Phase 7's `/note`).
+Key: `id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `3` |
+| `pick_id` | whole number | The `picks` row. | `33` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `text` | text | The note, at most 500 characters. | `ArenaPlus only had 3.00` |
+| `logged_at` | date and time, UTC | When I wrote it. | `2027-04-01 09:41:03` |
+
 ### snapshots (live.db, Phase 6)
 
 One row is: exactly what a pick, price check or lean was made from, so it can be checked later.

@@ -21,6 +21,8 @@
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
+    python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
+    python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
     python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
@@ -39,9 +41,11 @@ import traceback
 from contextlib import AbstractContextManager, nullcontext
 from datetime import date, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.config import Config
     from src.pipeline.sources import Job
 
@@ -694,6 +698,47 @@ def cmd_odds(args: argparse.Namespace) -> int:
     return 0
 
 
+def log_action(args: argparse.Namespace, job_name: str, action: Callable[[Job, date, datetime], Any]) -> int:
+    """Run a bet-log action (placed, skip or note) on today's slate, or a replayed day's, one job at a time."""
+    from datetime import timedelta
+
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, job_name, replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
+        job = open_job(config, ROOT, replay)
+        try:
+            logged = action(job, day, at)
+        finally:
+            job.dbs.dispose()
+    report(job_name, logged.text)
+    return 0
+
+
+def cmd_placed(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_placed
+
+    return log_action(args, "placed", lambda job, day, at: log_placed(job, day, args.number, args.price,
+                                                                       args.stake, at))
+
+
+def cmd_skip(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_skip
+
+    return log_action(args, "skip", lambda job, day, at: log_skip(job, day, args.number, " ".join(args.reason), at))
+
+
+def cmd_note(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_note
+
+    return log_action(args, "note", lambda job, day, at: log_note(job, day, args.number, " ".join(args.text), at))
+
+
 def cmd_tasks(args: argparse.Namespace) -> int:
     from pathlib import PureWindowsPath
 
@@ -874,6 +919,35 @@ def build_parser() -> argparse.ArgumentParser:
     odds.add_argument("price", type=float, help="my book's decimal odds, like 1.95")
     odds.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     odds.set_defaults(func=cmd_odds)
+    placed = commands.add_parser(
+        "placed", help="log my bet on a pick or price check, like: placed 1 3.10 100",
+        description="Log that I bet today's pick or price check NUMBER at my book's decimal PRICE for STAKE PHP. "
+                    "It warns me if the price is below the lowest odds worth taking, or if I bet more, or more "
+                    "often, than the plan suggests. If I didn't log my book's price with odds first, this price "
+                    "counts as my book's price too. Nothing is bet anywhere: it's my own record.",
+    )
+    placed.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    placed.add_argument("price", type=float, help="my book's decimal odds, like 3.10")
+    placed.add_argument("stake", type=float, help="my stake in PHP, like 100")
+    placed.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    placed.set_defaults(func=cmd_placed)
+    skip = commands.add_parser(
+        "skip", help="log that I didn't bet a pick, and why, like: skip 1 price too low",
+        description="Log that I didn't bet today's pick or price check NUMBER, with my reason. A skipped pick is "
+                    "still graded on paper, so we can see later whether skipping helped.",
+    )
+    skip.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    skip.add_argument("reason", nargs="+", help="why, like: price too low")
+    skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    skip.set_defaults(func=cmd_skip)
+    note = commands.add_parser(
+        "note", help="save a note on a pick, like: note 1 ArenaPlus only had 3.00",
+        description="Save a note on today's pick or price check NUMBER.",
+    )
+    note.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    note.add_argument("text", nargs="+", help="the note")
+    note.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    note.set_defaults(func=cmd_note)
     tasks = commands.add_parser(
         "tasks", help="write the Windows Task Scheduler entries for the four jobs, and how to add them",
         description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
