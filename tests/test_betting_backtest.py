@@ -31,8 +31,10 @@ def tiny(rows: list[tuple[str, str, float, float, float, float]]) -> Games:
 @pytest.fixture
 def model_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """A blend that is the model's own chance, so the tiny season's edges can be worked out by hand."""
-    monkeypatch.setattr(bt_module, "refit",
-                        lambda games, before, min_games, level: Refit(before, 0, BlendWeights(0.0, 0.0, 1.0), "test"))
+    def model_blend(games, before, min_games, level, home_bonus=True):
+        return Refit(before, 0, BlendWeights(0.0, 0.0, 1.0), "test")
+
+    monkeypatch.setattr(bt_module, "refit", model_blend)
 
 
 def test_a_tiny_season_gives_the_profit_and_clv_worked_out_by_hand(config: Config, model_only: None) -> None:
@@ -99,6 +101,8 @@ def test_refits_only_ever_see_earlier_games() -> None:
     assert not found.weights.market_only
     early = refit(games, date(2024, 5, 1), min_games=1000, level=0.95)
     assert early.weights.market_only and "fewer than 1,000" in early.note
+    no_bonus = refit(games, date(2025, 6, 1), min_games=1000, level=0.95, home_bonus=False)
+    assert no_bonus.weights.intercept == 0.0 and found.weights.intercept != 0.0
 
 
 def test_the_first_season_with_odds_waits_for_enough_earlier_games(config: Config) -> None:

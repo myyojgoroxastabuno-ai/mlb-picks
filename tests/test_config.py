@@ -266,3 +266,10 @@ def test_the_blend_weights_and_new_money_settings_are_checked(project) -> None:
         load_config(project, environ={"PS5_MONEY_MIN_BET_PHP": "-5"})
     settings = load_config(project, environ={"PS5_BLEND_MODEL_WEIGHT": "0.25"}).settings
     assert settings.blend.model_weight == 0.25
+    with pytest.raises(ConfigError, match="PS5_BLEND_HOME_BONUS='maybe' should be true or false"):
+        load_config(project, environ={"PS5_BLEND_HOME_BONUS": "maybe"})
+    path = project / "config" / "settings.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("home_bonus = true", 'home_bonus = "no"'), encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"blend\.home_bonus should be true or false"):
+        load_config(project, environ={})

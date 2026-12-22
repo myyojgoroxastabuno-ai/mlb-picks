@@ -155,9 +155,10 @@ late_games_allowed = 2         # yesterday's games still not final at 3 PM: more
 #                               + model_weight x logit(model chance)).
 # Fitted by python manage.py blend --save on every development season with odds (2025 until the
 # paid month; see reports/blend_<version>.md); refit only between seasons, never during the paper test.
-intercept = 0.0765              # the blend's starting point
-market_weight = 0.7036          # weight on the market's no-vig chance at 3 PM
-model_weight = 0.2295           # weight on the model (0 would leave the market alone deciding)
+home_bonus = false              # false: no intercept, so the blend adds no bonus of its own to home teams (docs/decisions.md, Dec 22)
+intercept = 0.0000              # the blend's starting point (a home bonus); always 0 while home_bonus is false
+market_weight = 0.8360          # weight on the market's no-vig chance at 3 PM
+model_weight = 0.1491           # weight on the model (0 would leave the market alone deciding)
 min_games = 1000                # the blend is fitted only on at least 1,000 games with odds; with fewer it stays the market
 
 [paper_test]

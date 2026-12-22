@@ -361,7 +361,7 @@ Key: `id`. One row per US date, game and market.
 | `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:15` |
 | `features` | text (JSON) | Every feature the model was given. | `{"elo_home_win_prob": 0.57, ...}` |
 | `odds` | text (JSON) | The 3 PM quote it was priced from. | `{"home_price": 1.83, ...}` |
-| `detail` | text (JSON) | Starters, weather, chances and the blend's weights. | `{"blend": {"intercept": 0.0765, ...}}` |
+| `detail` | text (JSON) | Starters, weather, chances and the blend's weights. | `{"blend": {"intercept": 0.0, "market_weight": 0.836, ...}}` |
 
 ### risk_events (live.db, Phase 6)
 

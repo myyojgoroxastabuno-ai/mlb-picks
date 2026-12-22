@@ -70,10 +70,13 @@ class BlendJob:
 
     def summary(self) -> str:
         r = self.result
-        low, high = r.pooled.model_range
-        text = (f"Blend for {self.entry.version} on {r.pooled.games:,} games with odds: model weight "
-                f"{r.pooled.weights.model_weight:+.3f} ({round(r.level * 100)}% range {low:+.3f} to {high:+.3f}); "
+        c = r.criterion_fit
+        low, high = c.model_range
+        text = (f"Blend for {self.entry.version} on {c.games:,} games with odds: model weight "
+                f"{c.weights.model_weight:+.3f} ({round(r.level * 100)}% range {low:+.3f} to {high:+.3f}); "
                 f"success criterion 3: {r.criterion3}")
+        if not r.home_bonus:
+            text += f"; the blend for picks has no home bonus ({r.pooled.weights.describe()})"
         if self.saved is not None:
             text += ("; settings now " + self.saved.describe() if not self.saved.market_only
                      else "; settings stay market-only")
@@ -88,7 +91,8 @@ def blend_job(config: Config, engine: Engine, registry: Registry, now: datetime,
                          "only between seasons. Run python manage.py blend without --save to see the report.")
     entry = choose(registry, version)
     games = load_games(engine, registry, entry)
-    result = blend_result(games, settings.success.confidence_level, settings.blend.min_games)
+    result = blend_result(games, settings.success.confidence_level, settings.blend.min_games,
+                          settings.blend.home_bonus)
     reports = config.root / "reports"
     reports.mkdir(exist_ok=True)
     report = reports / f"blend_{entry.version}.md"

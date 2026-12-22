@@ -257,6 +257,8 @@ def check_settings(settings: Settings) -> None:
         problems.append("features.run_diff_games should be a list of game counts, like [10, 30]")
     if not isinstance(settings.features.elo.margin_of_victory, bool):
         problems.append("features.elo.margin_of_victory should be true or false")
+    if not isinstance(settings.blend.home_bonus, bool):
+        problems.append("blend.home_bonus should be true or false")
     for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed",
                  "pipeline.closing_minutes_before", "pipeline.early_start_minutes", "pipeline.lock_wait_minutes"):
         value = settings.get_path(name)

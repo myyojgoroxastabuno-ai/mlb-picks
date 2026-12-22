@@ -239,7 +239,7 @@ def market_part(config: Config, engine: Engine, registry: Registry, entry: Entry
         return None
     level = settings.success.confidence_level
     try:
-        blend = blend_result(exam_games, level, settings.blend.min_games)
+        blend = blend_result(exam_games, level, settings.blend.min_games, settings.blend.home_bonus)
     except BlendError as err:
         raise ExamError(f"The {exam} blend can't be fitted: {err}") from err
     # the same replay as python manage.py backtest, with every development game before it for the monthly refits
