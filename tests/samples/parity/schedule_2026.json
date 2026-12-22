@@ -1,0 +1,1639 @@
+{
+ "dates": [
+  {
+   "date": "2026-05-01",
+   "games": [
+    {
+     "gamePk": 823557,
+     "gameGuid": "3e2a6adc-cba1-4c9a-93e5-20cea322f064",
+     "link": "/api/v1.1/game/823557/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-01T23:05:00Z",
+     "officialDate": "2026-05-01",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "link": "/api/v1/teams/110"
+       },
+       "leagueRecord": {
+        "wins": 15,
+        "losses": 17,
+        "ties": 0,
+        "pct": ".469"
+       },
+       "score": 2,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 21,
+        "losses": 11,
+        "ties": 0,
+        "pct": ".656"
+       },
+       "score": 7,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823557/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823557-2026-05-01",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 4,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 824772,
+     "gameGuid": "a465d8aa-6d60-4536-8e82-998a6d71d0c9",
+     "link": "/api/v1.1/game/824772/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-01T23:10:00Z",
+     "officialDate": "2026-05-01",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 117,
+        "name": "Houston Astros",
+        "link": "/api/v1/teams/117"
+       },
+       "leagueRecord": {
+        "wins": 12,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".364"
+       },
+       "score": 1,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 13,
+        "losses": 19,
+        "ties": 0,
+        "pct": ".406"
+       },
+       "score": 3,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824772/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824772-2026-05-01",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-02",
+   "games": [
+    {
+     "gamePk": 823554,
+     "gameGuid": "c6b9f3e9-5918-45a2-a1f9-abb8050fa427",
+     "link": "/api/v1.1/game/823554/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-02T17:35:00Z",
+     "officialDate": "2026-05-02",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "link": "/api/v1/teams/110"
+       },
+       "leagueRecord": {
+        "wins": 15,
+        "losses": 18,
+        "ties": 0,
+        "pct": ".455"
+       },
+       "score": 4,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 22,
+        "losses": 11,
+        "ties": 0,
+        "pct": ".667"
+       },
+       "score": 9,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823554/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823554-2026-05-02",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 4,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 824771,
+     "gameGuid": "398ddb40-a5f9-480b-900c-fa433420b75e",
+     "link": "/api/v1.1/game/824771/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-02T20:10:00Z",
+     "officialDate": "2026-05-02",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 117,
+        "name": "Houston Astros",
+        "link": "/api/v1/teams/117"
+       },
+       "leagueRecord": {
+        "wins": 13,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".382"
+       },
+       "score": 6,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 13,
+        "losses": 20,
+        "ties": 0,
+        "pct": ".394"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824771/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824771-2026-05-02",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-03",
+   "games": [
+    {
+     "gamePk": 824769,
+     "gameGuid": "bf10ac5d-12ee-489d-acdf-f4756561f414",
+     "link": "/api/v1.1/game/824769/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-03T17:35:00Z",
+     "officialDate": "2026-05-03",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 117,
+        "name": "Houston Astros",
+        "link": "/api/v1/teams/117"
+       },
+       "leagueRecord": {
+        "wins": 14,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".400"
+       },
+       "score": 3,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 13,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".382"
+       },
+       "score": 1,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824769/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824769-2026-05-03",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823555,
+     "gameGuid": "0d6cec50-7c7e-4d2e-bbba-d7e9be929c1e",
+     "link": "/api/v1.1/game/823555/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-03T17:35:00Z",
+     "officialDate": "2026-05-03",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "link": "/api/v1/teams/110"
+       },
+       "leagueRecord": {
+        "wins": 15,
+        "losses": 19,
+        "ties": 0,
+        "pct": ".441"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 23,
+        "losses": 11,
+        "ties": 0,
+        "pct": ".676"
+       },
+       "score": 11,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823555/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823555-2026-05-03",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 4,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-04",
+   "games": [
+    {
+     "gamePk": 824283,
+     "gameGuid": "83028e6f-110a-4b7d-a431-b2789c4555fa",
+     "link": "/api/v1.1/game/824283/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-04T22:10:00Z",
+     "officialDate": "2026-05-04",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 14,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".400"
+       },
+       "score": 5,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 116,
+        "name": "Detroit Tigers",
+        "link": "/api/v1/teams/116"
+       },
+       "leagueRecord": {
+        "wins": 18,
+        "losses": 18,
+        "ties": 0,
+        "pct": ".500"
+       },
+       "score": 4,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 2394,
+      "name": "Comerica Park",
+      "link": "/api/v1/venues/2394"
+     },
+     "content": {
+      "link": "/api/v1/game/824283/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824283-2026-05-04",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823552,
+     "gameGuid": "da71c15b-a77e-4b2d-9f17-d7679dddfffe",
+     "link": "/api/v1.1/game/823552/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-04T23:05:00Z",
+     "officialDate": "2026-05-04",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "link": "/api/v1/teams/110"
+       },
+       "leagueRecord": {
+        "wins": 15,
+        "losses": 20,
+        "ties": 0,
+        "pct": ".429"
+       },
+       "score": 1,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 11
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 24,
+        "losses": 11,
+        "ties": 0,
+        "pct": ".686"
+       },
+       "score": 12,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 11
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823552/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823552-2026-05-04",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 4,
+     "seriesGameNumber": 4,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-05",
+   "games": [
+    {
+     "gamePk": 824281,
+     "gameGuid": "b657deae-b1b8-4600-8073-8ab8cdcfc210",
+     "link": "/api/v1.1/game/824281/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-05T22:40:00Z",
+     "officialDate": "2026-05-05",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 15,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".417"
+       },
+       "score": 10,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 116,
+        "name": "Detroit Tigers",
+        "link": "/api/v1/teams/116"
+       },
+       "leagueRecord": {
+        "wins": 18,
+        "losses": 19,
+        "ties": 0,
+        "pct": ".486"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 2394,
+      "name": "Comerica Park",
+      "link": "/api/v1/venues/2394"
+     },
+     "content": {
+      "link": "/api/v1/game/824281/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824281-2026-05-05",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823553,
+     "gameGuid": "cc98f2e1-57b9-4207-90e3-b3dffd790299",
+     "link": "/api/v1.1/game/823553/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-05T23:05:00Z",
+     "officialDate": "2026-05-05",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 140,
+        "name": "Texas Rangers",
+        "link": "/api/v1/teams/140"
+       },
+       "leagueRecord": {
+        "wins": 16,
+        "losses": 19,
+        "ties": 0,
+        "pct": ".457"
+       },
+       "score": 4,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 25,
+        "losses": 11,
+        "ties": 0,
+        "pct": ".694"
+       },
+       "score": 7,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823553/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823553-2026-05-05",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-06",
+   "games": [
+    {
+     "gamePk": 824282,
+     "gameGuid": "12a53154-3ce3-40a6-b6d6-59682a6a06ed",
+     "link": "/api/v1.1/game/824282/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-06T22:40:00Z",
+     "officialDate": "2026-05-06",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 16,
+        "losses": 21,
+        "ties": 0,
+        "pct": ".432"
+       },
+       "score": 4,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 116,
+        "name": "Detroit Tigers",
+        "link": "/api/v1/teams/116"
+       },
+       "leagueRecord": {
+        "wins": 18,
+        "losses": 20,
+        "ties": 0,
+        "pct": ".474"
+       },
+       "score": 0,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 2394,
+      "name": "Comerica Park",
+      "link": "/api/v1/venues/2394"
+     },
+     "content": {
+      "link": "/api/v1/game/824282/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824282-2026-05-06",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823550,
+     "gameGuid": "802333b4-95ad-45a1-a386-45d3b0b4eb28",
+     "link": "/api/v1.1/game/823550/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-06T23:05:00Z",
+     "officialDate": "2026-05-06",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 140,
+        "name": "Texas Rangers",
+        "link": "/api/v1/teams/140"
+       },
+       "leagueRecord": {
+        "wins": 17,
+        "losses": 19,
+        "ties": 0,
+        "pct": ".472"
+       },
+       "score": 6,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 25,
+        "losses": 12,
+        "ties": 0,
+        "pct": ".676"
+       },
+       "score": 1,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823550/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823550-2026-05-06",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 145,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-07",
+   "games": [
+    {
+     "gamePk": 823551,
+     "gameGuid": "ecfb5f01-e8c8-4cbe-bf26-2b129bf10704",
+     "link": "/api/v1.1/game/823551/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-07T16:35:00Z",
+     "officialDate": "2026-05-07",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 140,
+        "name": "Texas Rangers",
+        "link": "/api/v1/teams/140"
+       },
+       "leagueRecord": {
+        "wins": 17,
+        "losses": 20,
+        "ties": 0,
+        "pct": ".459"
+       },
+       "score": 2,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 12
+      },
+      "home": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 12,
+        "ties": 0,
+        "pct": ".684"
+       },
+       "score": 9,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 12
+      }
+     },
+     "venue": {
+      "id": 3313,
+      "name": "Yankee Stadium",
+      "link": "/api/v1/venues/3313"
+     },
+     "content": {
+      "link": "/api/v1/game/823551/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823551-2026-05-07",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 824767,
+     "gameGuid": "de86bcf6-c7a7-4d52-a847-50bf90737077",
+     "link": "/api/v1.1/game/824767/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-07T23:10:00Z",
+     "officialDate": "2026-05-07",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 139,
+        "name": "Tampa Bay Rays",
+        "link": "/api/v1/teams/139"
+       },
+       "leagueRecord": {
+        "wins": 25,
+        "losses": 12,
+        "ties": 0,
+        "pct": ".676"
+       },
+       "score": 8,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 16,
+        "losses": 22,
+        "ties": 0,
+        "pct": ".421"
+       },
+       "score": 4,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824767/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824767-2026-05-07",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 145,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-08",
+   "games": [
+    {
+     "gamePk": 824768,
+     "gameGuid": "378f510c-6b92-4e41-a42c-07f3c5b1f81d",
+     "link": "/api/v1.1/game/824768/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-08T23:10:00Z",
+     "officialDate": "2026-05-08",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 139,
+        "name": "Tampa Bay Rays",
+        "link": "/api/v1/teams/139"
+       },
+       "leagueRecord": {
+        "wins": 25,
+        "losses": 13,
+        "ties": 0,
+        "pct": ".658"
+       },
+       "score": 0,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 17,
+        "losses": 22,
+        "ties": 0,
+        "pct": ".436"
+       },
+       "score": 2,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824768/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824768-2026-05-08",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823794,
+     "gameGuid": "c6c3368d-2108-4733-9946-590807f0ab74",
+     "link": "/api/v1.1/game/823794/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-08T23:40:00Z",
+     "officialDate": "2026-05-08",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 13,
+        "ties": 0,
+        "pct": ".667"
+       },
+       "score": 0,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 158,
+        "name": "Milwaukee Brewers",
+        "link": "/api/v1/teams/158"
+       },
+       "leagueRecord": {
+        "wins": 20,
+        "losses": 16,
+        "ties": 0,
+        "pct": ".556"
+       },
+       "score": 6,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 32,
+      "name": "American Family Field",
+      "link": "/api/v1/venues/32"
+     },
+     "content": {
+      "link": "/api/v1/game/823794/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823794-2026-05-08",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-09",
+   "games": [
+    {
+     "gamePk": 823792,
+     "gameGuid": "0bc2377b-1a4a-4948-bc50-4d62fae01cfa",
+     "link": "/api/v1.1/game/823792/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-09T23:10:00Z",
+     "officialDate": "2026-05-09",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 14,
+        "ties": 0,
+        "pct": ".650"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 158,
+        "name": "Milwaukee Brewers",
+        "link": "/api/v1/teams/158"
+       },
+       "leagueRecord": {
+        "wins": 21,
+        "losses": 16,
+        "ties": 0,
+        "pct": ".568"
+       },
+       "score": 4,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 32,
+      "name": "American Family Field",
+      "link": "/api/v1/venues/32"
+     },
+     "content": {
+      "link": "/api/v1/game/823792/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823792-2026-05-09",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 2,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-10",
+   "games": [
+    {
+     "gamePk": 824765,
+     "gameGuid": "f549d3ac-25fd-4bfc-bd20-81bb43506803",
+     "link": "/api/v1.1/game/824765/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-10T17:35:00Z",
+     "officialDate": "2026-05-10",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 139,
+        "name": "Tampa Bay Rays",
+        "link": "/api/v1/teams/139"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 13,
+        "ties": 0,
+        "pct": ".667"
+       },
+       "score": 4,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 111,
+        "name": "Boston Red Sox",
+        "link": "/api/v1/teams/111"
+       },
+       "leagueRecord": {
+        "wins": 17,
+        "losses": 23,
+        "ties": 0,
+        "pct": ".425"
+       },
+       "score": 1,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 3,
+      "name": "Fenway Park",
+      "link": "/api/v1/venues/3"
+     },
+     "content": {
+      "link": "/api/v1/game/824765/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824765-2026-05-10",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    },
+    {
+     "gamePk": 823793,
+     "gameGuid": "887c9642-0e72-4a72-a925-35e4c9774e88",
+     "link": "/api/v1.1/game/823793/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-10T18:10:00Z",
+     "officialDate": "2026-05-10",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 15,
+        "ties": 0,
+        "pct": ".634"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 13
+      },
+      "home": {
+       "team": {
+        "id": 158,
+        "name": "Milwaukee Brewers",
+        "link": "/api/v1/teams/158"
+       },
+       "leagueRecord": {
+        "wins": 22,
+        "losses": 16,
+        "ties": 0,
+        "pct": ".579"
+       },
+       "score": 4,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 13
+      }
+     },
+     "venue": {
+      "id": 32,
+      "name": "American Family Field",
+      "link": "/api/v1/venues/32"
+     },
+     "content": {
+      "link": "/api/v1/game/823793/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-823793-2026-05-10",
+     "seasonDisplay": "2026",
+     "dayNight": "day",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 3,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  },
+  {
+   "date": "2026-05-11",
+   "games": [
+    {
+     "gamePk": 824844,
+     "gameGuid": "28acaebe-d078-411d-9432-c052e609fdc9",
+     "link": "/api/v1.1/game/824844/feed/live",
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-05-11T22:35:00Z",
+     "officialDate": "2026-05-11",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 147,
+        "name": "New York Yankees",
+        "link": "/api/v1/teams/147"
+       },
+       "leagueRecord": {
+        "wins": 26,
+        "losses": 16,
+        "ties": 0,
+        "pct": ".619"
+       },
+       "score": 2,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 14
+      },
+      "home": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "link": "/api/v1/teams/110"
+       },
+       "leagueRecord": {
+        "wins": 19,
+        "losses": 23,
+        "ties": 0,
+        "pct": ".452"
+       },
+       "score": 3,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 14
+      }
+     },
+     "venue": {
+      "id": 2,
+      "name": "Oriole Park at Camden Yards",
+      "link": "/api/v1/venues/2"
+     },
+     "content": {
+      "link": "/api/v1/game/824844/content"
+     },
+     "isTie": false,
+     "gameNumber": 1,
+     "publicFacing": true,
+     "doubleHeader": "N",
+     "gamedayType": "P",
+     "tiebreaker": "N",
+     "calendarEventID": "14-824844-2026-05-11",
+     "seasonDisplay": "2026",
+     "dayNight": "night",
+     "scheduledInnings": 9,
+     "reverseHomeAwayStatus": false,
+     "inningBreakLength": 120,
+     "gamesInSeries": 3,
+     "seriesGameNumber": 1,
+     "seriesDescription": "Regular Season",
+     "recordSource": "S",
+     "ifNecessary": "N",
+     "ifNecessaryDescription": "Normal Game"
+    }
+   ]
+  }
+ ]
+}

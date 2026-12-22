@@ -1,0 +1,2512 @@
+{
+ "people": [
+  {
+   "id": 445276,
+   "useName": "Kenley",
+   "lastName": "Jansen",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 457705,
+   "useName": "Andrew",
+   "lastName": "McCutchen",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 502671,
+   "useName": "Paul",
+   "lastName": "Goldschmidt",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 514888,
+   "useName": "Jose",
+   "lastName": "Altuve",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 518585,
+   "useName": "Fernando",
+   "lastName": "Cruz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 543056,
+   "useName": "Danny",
+   "lastName": "Coulombe",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 543135,
+   "useName": "Nathan",
+   "lastName": "Eovaldi",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 543243,
+   "useName": "Sonny",
+   "lastName": "Gray",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 543309,
+   "useName": "Kyle",
+   "lastName": "Higashioka",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 543877,
+   "useName": "Christian",
+   "lastName": "V\u00e1zquez",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 544150,
+   "useName": "Albert",
+   "lastName": "Su\u00e1rez",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 547973,
+   "useName": "Aroldis",
+   "lastName": "Chapman",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 552640,
+   "useName": "Andrew",
+   "lastName": "Kittredge",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 572143,
+   "useName": "Burch",
+   "lastName": "Smith",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 572233,
+   "useName": "Christian",
+   "lastName": "Walker",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 575929,
+   "useName": "Willson",
+   "lastName": "Contreras",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 592450,
+   "useName": "Aaron",
+   "lastName": "Judge",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 592626,
+   "useName": "Joc",
+   "lastName": "Pederson",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 594798,
+   "useName": "Jacob",
+   "lastName": "deGrom",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 595345,
+   "useName": "Steven",
+   "lastName": "Okert",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 596001,
+   "useName": "Jakob",
+   "lastName": "Junis",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 596115,
+   "useName": "Trevor",
+   "lastName": "Story",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 596142,
+   "useName": "Gary",
+   "lastName": "S\u00e1nchez",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 605135,
+   "useName": "Chris",
+   "lastName": "Bassitt",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 605156,
+   "useName": "Aaron",
+   "lastName": "Brooks",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 607043,
+   "useName": "Brandon",
+   "lastName": "Nimmo",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 607074,
+   "useName": "Carlos",
+   "lastName": "Rod\u00f3n",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 607259,
+   "useName": "Nick",
+   "lastName": "Martinez",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 608331,
+   "useName": "Max",
+   "lastName": "Fried",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 608369,
+   "useName": "Corey",
+   "lastName": "Seager",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 608650,
+   "useName": "Dietrich",
+   "lastName": "Enns",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 615698,
+   "useName": "Cal",
+   "lastName": "Quantrill",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 621043,
+   "useName": "Carlos",
+   "lastName": "Correa",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 621112,
+   "useName": "Paul",
+   "lastName": "Blackburn",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 621121,
+   "useName": "Lance",
+   "lastName": "McCullers",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 621493,
+   "useName": "Taylor",
+   "lastName": "Ward",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 623454,
+   "useName": "Drew",
+   "lastName": "Anderson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 624133,
+   "useName": "Ranger",
+   "lastName": "Suarez",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 624413,
+   "useName": "Pete",
+   "lastName": "Alonso",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 640448,
+   "useName": "Kyle",
+   "lastName": "Finnegan",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 641302,
+   "useName": "Tyler",
+   "lastName": "Alexander",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 641329,
+   "useName": "Bryan",
+   "lastName": "Baker",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 641343,
+   "useName": "Jake",
+   "lastName": "Bauers",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 641355,
+   "useName": "Cody",
+   "lastName": "Bellinger",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 641555,
+   "useName": "J.C.",
+   "lastName": "Escarra",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 641584,
+   "useName": "Jake",
+   "lastName": "Fraley",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 641857,
+   "useName": "Ryan",
+   "lastName": "McMahon",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 641933,
+   "useName": "Tyler",
+   "lastName": "O'Neill",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 642121,
+   "useName": "Cole",
+   "lastName": "Sulser",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 642152,
+   "useName": "Lou",
+   "lastName": "Trivino III",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 642215,
+   "useName": "Weston",
+   "lastName": "Wilson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 642232,
+   "useName": "Ryan",
+   "lastName": "Yarbrough",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 642708,
+   "useName": "Amed",
+   "lastName": "Rosario",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 643376,
+   "useName": "Danny",
+   "lastName": "Jansen",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 643377,
+   "useName": "Griffin",
+   "lastName": "Jax",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 643396,
+   "useName": "Isiah",
+   "lastName": "Kiner-Falefa",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 646241,
+   "useName": "Enmanuel",
+   "lastName": "De Jesus",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 650490,
+   "useName": "Yandy",
+   "lastName": "D\u00edaz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 650556,
+   "useName": "Bryan",
+   "lastName": "Abreu",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 650859,
+   "useName": "Luis",
+   "lastName": "Rengifo",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 655316,
+   "useName": "Andruw",
+   "lastName": "Monasterio",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656222,
+   "useName": "Jalen",
+   "lastName": "Beeks",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 656234,
+   "useName": "Jake",
+   "lastName": "Bird",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656427,
+   "useName": "Jack",
+   "lastName": "Flaherty",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656641,
+   "useName": "Jacob",
+   "lastName": "Latz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 656716,
+   "useName": "Zach",
+   "lastName": "McKinstry",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656730,
+   "useName": "Trevor",
+   "lastName": "Megill",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656775,
+   "useName": "Cedric",
+   "lastName": "Mullins",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 656876,
+   "useName": "Drew",
+   "lastName": "Rasmussen",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 656986,
+   "useName": "Bennett",
+   "lastName": "Sousa",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 657136,
+   "useName": "Connor",
+   "lastName": "Wong",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 657612,
+   "useName": "Tim",
+   "lastName": "Hill",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 660787,
+   "useName": "Yerry",
+   "lastName": "De los Santos",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 660853,
+   "useName": "Enyel",
+   "lastName": "De Los Santos",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 661388,
+   "useName": "William",
+   "lastName": "Contreras",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663330,
+   "useName": "Jahmai",
+   "lastName": "Jones",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663368,
+   "useName": "Blake",
+   "lastName": "Perkins",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663556,
+   "useName": "Shane",
+   "lastName": "McClanahan",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 663558,
+   "useName": "Jovani",
+   "lastName": "Moran",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 663567,
+   "useName": "Peter",
+   "lastName": "Lambert",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663604,
+   "useName": "Brandon",
+   "lastName": "Lockridge",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663743,
+   "useName": "Nick",
+   "lastName": "Fortes",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663757,
+   "useName": "Trent",
+   "lastName": "Grisham",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 663765,
+   "useName": "Jake",
+   "lastName": "Woodford",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663837,
+   "useName": "Matt",
+   "lastName": "Vierling",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 663947,
+   "useName": "Tyler",
+   "lastName": "Holton",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 664059,
+   "useName": "Sam",
+   "lastName": "Haggerty",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 664076,
+   "useName": "Garrett",
+   "lastName": "Cleavinger",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 664285,
+   "useName": "Framber",
+   "lastName": "Valdez",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 664744,
+   "useName": "Jose",
+   "lastName": "Espada",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 664991,
+   "useName": "Grant",
+   "lastName": "Wolfram",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 665645,
+   "useName": "Kervin",
+   "lastName": "Castro",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 665750,
+   "useName": "Leody",
+   "lastName": "Taveras",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 665862,
+   "useName": "Jazz",
+   "lastName": "Chisholm",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 665966,
+   "useName": "Carlos",
+   "lastName": "Narv\u00e1ez",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 666018,
+   "useName": "Jonathan",
+   "lastName": "Aranda",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 666152,
+   "useName": "David",
+   "lastName": "Hamilton",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 666808,
+   "useName": "Camilo",
+   "lastName": "Doval",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 666974,
+   "useName": "Yennier",
+   "lastName": "Cano",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668390,
+   "useName": "Cole",
+   "lastName": "Winn",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668670,
+   "useName": "Jake",
+   "lastName": "Rogers",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668723,
+   "useName": "Ryan",
+   "lastName": "Vilade",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668930,
+   "useName": "Brice",
+   "lastName": "Turang",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668939,
+   "useName": "Adley",
+   "lastName": "Rutschman",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 668984,
+   "useName": "Casey",
+   "lastName": "Legumina",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669003,
+   "useName": "Garrett",
+   "lastName": "Mitchell",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669022,
+   "useName": "MacKenzie",
+   "lastName": "Gore",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 669084,
+   "useName": "DL",
+   "lastName": "Hall",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 669211,
+   "useName": "Keegan",
+   "lastName": "Akin",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 669224,
+   "useName": "Austin",
+   "lastName": "Wells",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669236,
+   "useName": "Jeremiah",
+   "lastName": "Jackson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669288,
+   "useName": "Daniel",
+   "lastName": "Johnson",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 669330,
+   "useName": "Tyler",
+   "lastName": "Wells",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669358,
+   "useName": "Shane",
+   "lastName": "Baz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669394,
+   "useName": "Jake",
+   "lastName": "Burger",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669438,
+   "useName": "Mason",
+   "lastName": "Englert",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669699,
+   "useName": "Braden",
+   "lastName": "Shewmake",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669711,
+   "useName": "Greg",
+   "lastName": "Weissert",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669724,
+   "useName": "Brenan",
+   "lastName": "Hanifee",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 669947,
+   "useName": "Jesse",
+   "lastName": "Scholtens",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670097,
+   "useName": "Zack",
+   "lastName": "Short",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670245,
+   "useName": "Ryan",
+   "lastName": "Watson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670280,
+   "useName": "David",
+   "lastName": "Bednar",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670329,
+   "useName": "Rico",
+   "lastName": "Garcia",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670541,
+   "useName": "Yordan",
+   "lastName": "Alvarez",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670623,
+   "useName": "Isaac",
+   "lastName": "Paredes",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 670764,
+   "useName": "Taylor",
+   "lastName": "Walls",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 672012,
+   "useName": "Tyler",
+   "lastName": "Black",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 672456,
+   "useName": "Keider",
+   "lastName": "Montero",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 672761,
+   "useName": "Wenceel",
+   "lastName": "P\u00e9rez",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 673237,
+   "useName": "Yainer",
+   "lastName": "Diaz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 673962,
+   "useName": "Josh",
+   "lastName": "Jung",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 675660,
+   "useName": "Shane",
+   "lastName": "Drohan",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 675919,
+   "useName": "Nick",
+   "lastName": "Raquet",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 675989,
+   "useName": "Cody",
+   "lastName": "Bolton",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676356,
+   "useName": "Jonny",
+   "lastName": "DeLuca",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676428,
+   "useName": "Brant",
+   "lastName": "Hurter",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 676439,
+   "useName": "Hunter",
+   "lastName": "Feduccia",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676477,
+   "useName": "Garrett",
+   "lastName": "Whitlock",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676568,
+   "useName": "Ricky",
+   "lastName": "Vanasco",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676609,
+   "useName": "Jos\u00e9",
+   "lastName": "Caballero",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 676879,
+   "useName": "Aaron",
+   "lastName": "Ashby",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 677020,
+   "useName": "Josh",
+   "lastName": "Walker",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 677161,
+   "useName": "Zack",
+   "lastName": "Kelly",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 677649,
+   "useName": "Ezequiel",
+   "lastName": "Duran",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 677800,
+   "useName": "Wilyer",
+   "lastName": "Abreu",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 677942,
+   "useName": "Blaze",
+   "lastName": "Alexander",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 677958,
+   "useName": "Kumar",
+   "lastName": "Rocker",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 677960,
+   "useName": "Ryan",
+   "lastName": "Weathers",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 678394,
+   "useName": "Brayan",
+   "lastName": "Bello",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 678882,
+   "useName": "Ceddanne",
+   "lastName": "Rafaela",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 678906,
+   "useName": "Kai-Wei",
+   "lastName": "Teng",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 679529,
+   "useName": "Spencer",
+   "lastName": "Torkelson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 679822,
+   "useName": "Justin",
+   "lastName": "Foscue",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680474,
+   "useName": "Max",
+   "lastName": "Schuemann",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680694,
+   "useName": "Kyle",
+   "lastName": "Bradish",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680700,
+   "useName": "Richie",
+   "lastName": "Palacios",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680744,
+   "useName": "Ty",
+   "lastName": "Madden",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680776,
+   "useName": "Jarren",
+   "lastName": "Duran",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 680802,
+   "useName": "Ryan",
+   "lastName": "Weiss",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681151,
+   "useName": "Jayden",
+   "lastName": "Murray",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681293,
+   "useName": "Spencer",
+   "lastName": "Arrighetti",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681297,
+   "useName": "Colton",
+   "lastName": "Cowser",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681347,
+   "useName": "Mike",
+   "lastName": "Burrows",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681481,
+   "useName": "Kerry",
+   "lastName": "Carpenter",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681508,
+   "useName": "Mickey",
+   "lastName": "Gasper",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 681982,
+   "useName": "Grant",
+   "lastName": "Anderson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 682608,
+   "useName": "Peyton",
+   "lastName": "Gray",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 682842,
+   "useName": "Abner",
+   "lastName": "Uribe",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 682985,
+   "useName": "Riley",
+   "lastName": "Greene",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 682987,
+   "useName": "Spencer",
+   "lastName": "Jones",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 683002,
+   "useName": "Gunnar",
+   "lastName": "Henderson",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 683004,
+   "useName": "Jack",
+   "lastName": "Leiter",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 683734,
+   "useName": "Andrew",
+   "lastName": "Vaughn",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 685801,
+   "useName": "Hunter",
+   "lastName": "Bigge",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 686217,
+   "useName": "Sal",
+   "lastName": "Frelick",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 686560,
+   "useName": "Gavin",
+   "lastName": "Collyer",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 686580,
+   "useName": "Justin",
+   "lastName": "Slaten",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 686678,
+   "useName": "Chase",
+   "lastName": "Solesky",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687064,
+   "useName": "Brandon",
+   "lastName": "Young",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687075,
+   "useName": "Brandon",
+   "lastName": "Sproat",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687330,
+   "useName": "Kevin",
+   "lastName": "Kelly",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687396,
+   "useName": "Brent",
+   "lastName": "Headrick",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 687401,
+   "useName": "Joey",
+   "lastName": "Ortiz",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687562,
+   "useName": "Jake",
+   "lastName": "Bennett",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 687637,
+   "useName": "Dylan",
+   "lastName": "Beavers",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 687911,
+   "useName": "Bryan",
+   "lastName": "King",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 687941,
+   "useName": "Alec",
+   "lastName": "Gamboa",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 687957,
+   "useName": "Dustin",
+   "lastName": "Harris",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 689296,
+   "useName": "Anthony",
+   "lastName": "Nunez",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 690291,
+   "useName": "Jace",
+   "lastName": "Jung",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 690986,
+   "useName": "Kyle",
+   "lastName": "Harrison",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 690993,
+   "useName": "Colt",
+   "lastName": "Keith",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 691176,
+   "useName": "Jasson",
+   "lastName": "Dom\u00ednguez",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 691406,
+   "useName": "Junior",
+   "lastName": "Caminero",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 691723,
+   "useName": "Coby",
+   "lastName": "Mayo",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 691785,
+   "useName": "Marcelo",
+   "lastName": "Mayer",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 693307,
+   "useName": "Dillon",
+   "lastName": "Dingler",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 693645,
+   "useName": "Cam",
+   "lastName": "Schlittler",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 693855,
+   "useName": "Ian",
+   "lastName": "Seymour",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 694192,
+   "useName": "Jackson",
+   "lastName": "Chourio",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694212,
+   "useName": "Samuel",
+   "lastName": "Basallo",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694341,
+   "useName": "Brendan",
+   "lastName": "Beck",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694346,
+   "useName": "Trey",
+   "lastName": "Gibson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694376,
+   "useName": "Shay",
+   "lastName": "Whitcomb",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694477,
+   "useName": "Chad",
+   "lastName": "Patrick",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694497,
+   "useName": "Evan",
+   "lastName": "Carter",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694728,
+   "useName": "Brice",
+   "lastName": "Matthews",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 694819,
+   "useName": "Jacob",
+   "lastName": "Misiorowski",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 695684,
+   "useName": "Elmer",
+   "lastName": "Rodr\u00edguez",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 696030,
+   "useName": "Alejandro",
+   "lastName": "Osuna",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 700249,
+   "useName": "Cade",
+   "lastName": "Povich",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 700250,
+   "useName": "Ben",
+   "lastName": "Rice",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701350,
+   "useName": "Roman",
+   "lastName": "Anthony",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701358,
+   "useName": "Cam",
+   "lastName": "Smith",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701542,
+   "useName": "Will",
+   "lastName": "Warren",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701656,
+   "useName": "Logan",
+   "lastName": "Henderson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701678,
+   "useName": "Hao-Yu",
+   "lastName": "Lee",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 701719,
+   "useName": "Tyler",
+   "lastName": "Samaniego",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 702153,
+   "useName": "Brian",
+   "lastName": "Fitzpatrick",
+   "batSide": {
+    "code": "S"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 702332,
+   "useName": "Caleb",
+   "lastName": "Durbin",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 801139,
+   "useName": "Payton",
+   "lastName": "Tolle",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  },
+  {
+   "id": 802415,
+   "useName": "Chandler",
+   "lastName": "Simpson",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 805123,
+   "useName": "AJ",
+   "lastName": "Blubaugh",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 805808,
+   "useName": "Kevin",
+   "lastName": "McGonigle",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 807799,
+   "useName": "Masataka",
+   "lastName": "Yoshida",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 810938,
+   "useName": "Ben",
+   "lastName": "Williamson",
+   "batSide": {
+    "code": "R"
+   },
+   "pitchHand": {
+    "code": "R"
+   }
+  },
+  {
+   "id": 813349,
+   "useName": "Connelly",
+   "lastName": "Early",
+   "batSide": {
+    "code": "L"
+   },
+   "pitchHand": {
+    "code": "L"
+   }
+  }
+ ]
+}

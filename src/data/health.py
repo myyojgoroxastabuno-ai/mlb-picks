@@ -28,7 +28,7 @@ from src.config import Config, ConfigError
 from src.data.fetch import Fetcher, FetchError
 from src.data.mlb_api import MlbApi
 from src.data.odds_history import odd_prices
-from src.data.tables import Game, Linescore, Venue, Weather
+from src.data.tables import Game, Linescore, Player, Venue, Weather
 from src.db import Incident, size_mb
 from src.logs import get_logger
 from src.timeutil import now_utc
@@ -169,6 +169,9 @@ def check_odds(config: Config, fetcher: Fetcher, low_credits: int) -> SourceChec
     return SourceCheck("odds", OK, "answers" + (f"; {left:,} credits left this month" if left is not None else ""))
 
 
+TEMPORARY_ID_SHARE = 0.05  # a few new players the register doesn't know yet are normal; more means it wasn't read
+
+
 def check_history(engine: Engine, last_season: int) -> SourceCheck:
     """The stored history: games up to the newest season, no negative runs, sane odds and weather."""
     with Session(engine) as session:
@@ -191,6 +194,13 @@ def check_history(engine: Engine, last_season: int) -> SourceCheck:
                 column.is_not(None), (column < low) | (column > high))) or 0
             if strange:
                 return SourceCheck("history", FAIL, f"{strange} weather rows have impossible {name} values")
+        players = session.scalar(select(func.count()).select_from(Player)) or 0
+        temporary = session.scalar(select(func.count()).select_from(Player).where(Player.player_id < 0)) or 0
+        if players and temporary > TEMPORARY_ID_SHARE * players:
+            # MLB's box scores and probable starters use MLB IDs: with Retrosheet's players on temporary
+            # IDs, today's starters can't find their history and every starter feature would be blank.
+            return SourceCheck("history", FAIL, f"{temporary:,} of {players:,} players have a temporary ID, so the "
+                               "Chadwick register's MLB IDs aren't linked (run python manage.py backfill --redo)")
     return SourceCheck("history", OK, f"{games:,} games up to {newest}; runs, odds and weather look normal")
 
 

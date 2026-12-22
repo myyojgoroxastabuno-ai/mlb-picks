@@ -265,6 +265,21 @@ def test_the_history_check(dbs: Databases, config: Config) -> None:
     assert "1 stored rows have negative runs" in health.check_history(dbs.history, last).detail
 
 
+def test_the_history_check_needs_the_registers_mlb_ids(dbs: Databases, config: Config) -> None:
+    from src.data.tables import save_players
+
+    last = config.settings.history.last_season
+    save_games(dbs.history, last, [game_row("NYA202604010", date(last, 4, 1))])
+    with Session(dbs.history) as session, session.begin():
+        save_players(session, [{"player_id": n, "retro_id": f"p{n:07d}", "name_first": "A", "name_last": "B"}
+                               for n in range(1, 20)] + [{"player_id": -5, "retro_id": "newbi001"}])
+    assert health.check_history(dbs.history, last).status == OK  # 1 new player of 20: normal
+    with Session(dbs.history) as session, session.begin():
+        save_players(session, [{"player_id": -n, "retro_id": f"temp{n:04d}"} for n in range(6, 12)])
+    check = health.check_history(dbs.history, last)
+    assert check.status == FAIL and "7 of 26 players have a temporary ID" in check.detail
+
+
 def test_the_history_check_catches_impossible_odds_and_weather(dbs: Databases, config: Config) -> None:
     last = config.settings.history.last_season
     save_venues(dbs.history, [{"venue_id": 3, "name": "Fenway Park"}])

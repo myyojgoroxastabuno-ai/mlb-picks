@@ -1,0 +1,1428 @@
+{
+ "teams": {
+  "away": {
+   "team": {
+    "id": 139,
+    "name": "Tampa Bay Rays"
+   },
+   "players": {
+    "ID670764": {
+     "person": {
+      "id": 670764,
+      "fullName": "Taylor Walls"
+     },
+     "battingOrder": "900",
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 2,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID663556": {
+     "person": {
+      "id": 663556,
+      "fullName": "Shane McClanahan"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID680700": {
+     "person": {
+      "id": 680700,
+      "fullName": "Richie Palacios"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID669438": {
+     "person": {
+      "id": 669438,
+      "fullName": "Mason Englert"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 10,
+       "battersFaced": 13,
+       "hits": 3,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 3,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0
+      }
+     }
+    },
+    "ID668723": {
+     "person": {
+      "id": 668723,
+      "fullName": "Ryan Vilade"
+     },
+     "battingOrder": "200",
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 3
+      },
+      "pitching": {}
+     }
+    },
+    "ID641584": {
+     "person": {
+      "id": 641584,
+      "fullName": "Jake Fraley"
+     },
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID668984": {
+     "person": {
+      "id": 668984,
+      "fullName": "Casey Legumina"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID802415": {
+     "person": {
+      "id": 802415,
+      "fullName": "Chandler Simpson"
+     },
+     "battingOrder": "700",
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID607259": {
+     "person": {
+      "id": 607259,
+      "fullName": "Nick Martinez"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID676356": {
+     "person": {
+      "id": 676356,
+      "fullName": "Jonny DeLuca"
+     },
+     "battingOrder": "500",
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 2,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 2
+      },
+      "pitching": {}
+     }
+    },
+    "ID693855": {
+     "person": {
+      "id": 693855,
+      "fullName": "Ian Seymour"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID642121": {
+     "person": {
+      "id": 642121,
+      "fullName": "Cole Sulser"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID664076": {
+     "person": {
+      "id": 664076,
+      "fullName": "Garrett Cleavinger"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID676439": {
+     "person": {
+      "id": 676439,
+      "fullName": "Hunter Feduccia"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID687330": {
+     "person": {
+      "id": 687330,
+      "fullName": "Kevin Kelly"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID669947": {
+     "person": {
+      "id": 669947,
+      "fullName": "Jesse Scholtens"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 14,
+       "battersFaced": 21,
+       "hits": 2,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 2,
+       "runs": 2,
+       "earnedRuns": 2,
+       "baseOnBalls": 4,
+       "intentionalWalks": 1,
+       "strikeOuts": 4,
+       "hitBatsmen": 1,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 1,
+       "saves": 0
+      }
+     }
+    },
+    "ID666018": {
+     "person": {
+      "id": 666018,
+      "fullName": "Jonathan Aranda"
+     },
+     "battingOrder": "400",
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 2,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID663743": {
+     "person": {
+      "id": 663743,
+      "fullName": "Nick Fortes"
+     },
+     "battingOrder": "800",
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 2,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID643377": {
+     "person": {
+      "id": 643377,
+      "fullName": "Griffin Jax"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID685801": {
+     "person": {
+      "id": 685801,
+      "fullName": "Hunter Bigge"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID650490": {
+     "person": {
+      "id": 650490,
+      "fullName": "Yandy D\u00edaz"
+     },
+     "battingOrder": "100",
+     "position": {
+      "abbreviation": "DH"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 1,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 3,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID810938": {
+     "person": {
+      "id": 810938,
+      "fullName": "Ben Williamson"
+     },
+     "battingOrder": "600",
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID641329": {
+     "person": {
+      "id": 641329,
+      "fullName": "Bryan Baker"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID691406": {
+     "person": {
+      "id": 691406,
+      "fullName": "Junior Caminero"
+     },
+     "battingOrder": "300",
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 1,
+       "catchersInterference": 0,
+       "leftOnBase": 3
+      },
+      "pitching": {}
+     }
+    },
+    "ID656876": {
+     "person": {
+      "id": 656876,
+      "fullName": "Drew Rasmussen"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID656775": {
+     "person": {
+      "id": 656775,
+      "fullName": "Cedric Mullins"
+     },
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "pitchers": [
+    669947,
+    669438
+   ],
+   "batters": [
+    650490,
+    668723,
+    691406,
+    666018,
+    676356,
+    810938,
+    802415,
+    663743,
+    670764,
+    669947,
+    669438
+   ],
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 32,
+     "atBats": 30,
+     "runs": 0,
+     "hits": 4,
+     "doubles": 0,
+     "triples": 0,
+     "homeRuns": 0,
+     "rbi": 0,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 1,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 12,
+     "stolenBases": 0,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 1,
+     "catchersInterference": 0,
+     "leftOnBase": 12
+    },
+    "pitching": {
+     "outs": 24,
+     "battersFaced": 34,
+     "hits": 5,
+     "doubles": 0,
+     "triples": 0,
+     "homeRuns": 2,
+     "runs": 2,
+     "earnedRuns": 2,
+     "baseOnBalls": 4,
+     "intentionalWalks": 1,
+     "strikeOuts": 7,
+     "hitBatsmen": 1,
+     "wildPitches": 0,
+     "balks": 0,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 1
+    }
+   }
+  },
+  "home": {
+   "team": {
+    "id": 111,
+    "name": "Boston Red Sox"
+   },
+   "players": {
+    "ID575929": {
+     "person": {
+      "id": 575929,
+      "fullName": "Willson Contreras"
+     },
+     "battingOrder": "200",
+     "position": {
+      "abbreviation": "1B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "1B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 2,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 2,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID813349": {
+     "person": {
+      "id": 813349,
+      "fullName": "Connelly Early"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 21,
+       "battersFaced": 26,
+       "hits": 4,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 1,
+       "intentionalWalks": 0,
+       "strikeOuts": 8,
+       "hitBatsmen": 1,
+       "wildPitches": 0,
+       "balks": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 1,
+       "losses": 0,
+       "saves": 0
+      }
+     }
+    },
+    "ID669711": {
+     "person": {
+      "id": 669711,
+      "fullName": "Greg Weissert"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID657136": {
+     "person": {
+      "id": 657136,
+      "fullName": "Connor Wong"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID596115": {
+     "person": {
+      "id": 596115,
+      "fullName": "Trevor Story"
+     },
+     "battingOrder": "500",
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "SS"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 3,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 2
+      },
+      "pitching": {}
+     }
+    },
+    "ID677161": {
+     "person": {
+      "id": 677161,
+      "fullName": "Zack Kelly"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID678394": {
+     "person": {
+      "id": 678394,
+      "fullName": "Brayan Bello"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID677800": {
+     "person": {
+      "id": 677800,
+      "fullName": "Wilyer Abreu"
+     },
+     "battingOrder": "300",
+     "position": {
+      "abbreviation": "RF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "RF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 2,
+       "runs": 1,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 1,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 2,
+       "intentionalWalks": 1,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID676477": {
+     "person": {
+      "id": 676477,
+      "fullName": "Garrett Whitlock"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 2,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 0
+      }
+     }
+    },
+    "ID543243": {
+     "person": {
+      "id": 543243,
+      "fullName": "Sonny Gray"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID655316": {
+     "person": {
+      "id": 655316,
+      "fullName": "Andruw Monasterio"
+     },
+     "position": {
+      "abbreviation": "SS"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID643396": {
+     "person": {
+      "id": 643396,
+      "fullName": "Isiah Kiner-Falefa"
+     },
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID681508": {
+     "person": {
+      "id": 681508,
+      "fullName": "Mickey Gasper"
+     },
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID702332": {
+     "person": {
+      "id": 702332,
+      "fullName": "Caleb Durbin"
+     },
+     "battingOrder": "900",
+     "position": {
+      "abbreviation": "3B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "3B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 3,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID624133": {
+     "person": {
+      "id": 624133,
+      "fullName": "Ranger Suarez"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID665966": {
+     "person": {
+      "id": 665966,
+      "fullName": "Carlos Narv\u00e1ez"
+     },
+     "battingOrder": "800",
+     "position": {
+      "abbreviation": "C"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "C"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 3,
+       "atBats": 2,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 1,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 1
+      },
+      "pitching": {}
+     }
+    },
+    "ID680776": {
+     "person": {
+      "id": 680776,
+      "fullName": "Jarren Duran"
+     },
+     "battingOrder": "100",
+     "position": {
+      "abbreviation": "LF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "LF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 1,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 1,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID701719": {
+     "person": {
+      "id": 701719,
+      "fullName": "Tyler Samaniego"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID801139": {
+     "person": {
+      "id": 801139,
+      "fullName": "Payton Tolle"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID678882": {
+     "person": {
+      "id": 678882,
+      "fullName": "Ceddanne Rafaela"
+     },
+     "battingOrder": "600",
+     "position": {
+      "abbreviation": "CF"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "CF"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 1,
+       "hits": 3,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 1,
+       "rbi": 1,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 0
+      },
+      "pitching": {}
+     }
+    },
+    "ID663558": {
+     "person": {
+      "id": 663558,
+      "fullName": "Jovani Mor\u00e1n"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    },
+    "ID807799": {
+     "person": {
+      "id": 807799,
+      "fullName": "Masataka Yoshida"
+     },
+     "battingOrder": "400",
+     "position": {
+      "abbreviation": "DH"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "DH"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 0,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 4
+      },
+      "pitching": {}
+     }
+    },
+    "ID691785": {
+     "person": {
+      "id": 691785,
+      "fullName": "Marcelo Mayer"
+     },
+     "battingOrder": "700",
+     "position": {
+      "abbreviation": "2B"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "2B"
+      }
+     ],
+     "stats": {
+      "batting": {
+       "plateAppearances": 4,
+       "atBats": 4,
+       "runs": 0,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "rbi": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "hitByPitch": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 1,
+       "stolenBases": 0,
+       "caughtStealing": 0,
+       "groundIntoDoublePlay": 0,
+       "catchersInterference": 0,
+       "leftOnBase": 2
+      },
+      "pitching": {}
+     }
+    },
+    "ID547973": {
+     "person": {
+      "id": 547973,
+      "fullName": "Aroldis Chapman"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [
+      {
+       "abbreviation": "P"
+      }
+     ],
+     "stats": {
+      "batting": {},
+      "pitching": {
+       "outs": 3,
+       "battersFaced": 3,
+       "hits": 0,
+       "doubles": 0,
+       "triples": 0,
+       "homeRuns": 0,
+       "runs": 0,
+       "earnedRuns": 0,
+       "baseOnBalls": 0,
+       "intentionalWalks": 0,
+       "strikeOuts": 2,
+       "hitBatsmen": 0,
+       "wildPitches": 0,
+       "balks": 0,
+       "sacBunts": 0,
+       "sacFlies": 0,
+       "wins": 0,
+       "losses": 0,
+       "saves": 1
+      }
+     }
+    },
+    "ID670245": {
+     "person": {
+      "id": 670245,
+      "fullName": "Ryan Watson"
+     },
+     "position": {
+      "abbreviation": "P"
+     },
+     "allPositions": [],
+     "stats": {
+      "batting": {},
+      "pitching": {}
+     }
+    }
+   },
+   "pitchers": [
+    813349,
+    676477,
+    547973
+   ],
+   "batters": [
+    680776,
+    575929,
+    677800,
+    807799,
+    596115,
+    678882,
+    691785,
+    665966,
+    702332,
+    813349,
+    676477,
+    547973
+   ],
+   "teamStats": {
+    "batting": {
+     "plateAppearances": 34,
+     "atBats": 29,
+     "runs": 2,
+     "hits": 5,
+     "doubles": 0,
+     "triples": 0,
+     "homeRuns": 2,
+     "rbi": 2,
+     "sacBunts": 0,
+     "sacFlies": 0,
+     "hitByPitch": 1,
+     "baseOnBalls": 4,
+     "intentionalWalks": 1,
+     "strikeOuts": 7,
+     "stolenBases": 1,
+     "caughtStealing": 0,
+     "groundIntoDoublePlay": 0,
+     "catchersInterference": 0,
+     "leftOnBase": 12
+    },
+    "pitching": {
+     "outs": 27,
+     "battersFaced": 32,
+     "hits": 4,
+     "doubles": 0,
+     "triples": 0,
+     "homeRuns": 0,
+     "runs": 0,
+     "earnedRuns": 0,
+     "baseOnBalls": 1,
+     "intentionalWalks": 0,
+     "strikeOuts": 12,
+     "hitBatsmen": 1,
+     "wildPitches": 0,
+     "balks": 1,
+     "sacBunts": 0,
+     "sacFlies": 0
+    },
+    "fielding": {
+     "errors": 0
+    }
+   }
+  }
+ }
+}
