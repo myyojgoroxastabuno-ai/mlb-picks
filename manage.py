@@ -697,6 +697,7 @@ def cmd_results(args: argparse.Namespace) -> int:
 
 
 def cmd_update(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_update
     from src.db import job_run
     from src.pipeline.sources import open_job, resolve_day
     from src.pipeline.update import render_update, run_update, update_moment
@@ -708,6 +709,7 @@ def cmd_update(args: argparse.Namespace) -> int:
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
         at = update_moment(day, config.settings) if replay else now
+        send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
             with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
@@ -715,9 +717,11 @@ def cmd_update(args: argparse.Namespace) -> int:
                 waiting = send_waiting(config, job, now)
                 result = run_update(job, day, at)
                 run.message = result.summary()
+            delivery = send_update(job, result, at, send)
         finally:
             job.dbs.dispose()
-    report("update", render_update(result, at, replay) + (f"\n{waiting}" if waiting else ""))
+    extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    report("update", render_update(result, at, replay) + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
@@ -954,9 +958,12 @@ def build_parser() -> argparse.ArgumentParser:
         "update", help="check the day's picks again: new starters, postponements (--date replays a past day)",
         description="Read the day's games from MLB again. A postponed or cancelled game cancels its picks; a new "
                     "starting pitcher re-runs that game with the frozen model and a fresh odds check, and marks each "
-                    "pick still good or changed. Task Scheduler runs it every hour from 9 PM to 10 AM Manila.",
+                    "pick still good or changed. Each change goes to Telegram once. Task Scheduler runs it every "
+                    "hour from 9 PM to 10 AM Manila.",
     )
     update.add_argument("--date", type=date_arg, help="replay this past US date's update, like 2026-06-15")
+    update.add_argument("--send", action="store_true",
+                        help="send a replay's update to Telegram too, marked as a replay (a live run always sends)")
     update.set_defaults(func=cmd_update)
     odds = commands.add_parser(
         "odds", help="log my book's price for a pick or price check, like: odds 3 1.95",
