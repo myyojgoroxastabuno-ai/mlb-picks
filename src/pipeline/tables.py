@@ -323,6 +323,25 @@ class ClosingWave(LiveBase):
     note: Mapped[str | None] = mapped_column(Text)
 
 
+class Message(LiveBase):
+    """A Telegram message a job made, and whether it went out: each is sent once, and a failed send is retried.
+
+    Filled by src/bot/outbox.py. The key names what the message is about, like "daily:2027-04-01", so a
+    repeat run never sends the same message twice.
+    """
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(60), unique=True)
+    kind: Mapped[str] = mapped_column(String(12))  # daily, update, cancel, results, weekly or alert
+    us_date: Mapped[date | None] = mapped_column(Date, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # empty until Telegram took it
+    error: Mapped[str | None] = mapped_column(Text)  # why the last try failed
+
+
 class Alert(LiveBase):
     """A one-time alert, like "the daily job hasn't run by 3:30 PM", so it's sent once a day, not every hour."""
 

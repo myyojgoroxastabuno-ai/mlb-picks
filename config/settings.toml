@@ -161,6 +161,14 @@ market_weight = 0.8360          # weight on the market's no-vig chance at 3 PM
 model_weight = 0.1491           # weight on the model (0 would leave the market alone deciding)
 min_games = 1000                # the blend is fitted only on at least 1,000 games with odds; with fewer it stays the market
 
+[messages]
+# The Telegram messages (Phase 7). Confidence on a strong pick: Low for an edge under medium_edge or any data gap
+# (a starter with little data, an opener, a neutral site, the season's first days, or no weather for totals);
+# Medium from medium_edge with full data; High from high_edge with full data.
+medium_edge = 0.05              # confidence Medium from a 5% edge
+high_edge = 0.08                # confidence High from an 8% edge
+early_season_days = 10          # the season's first 10 days count as a data gap (0: never)
+
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test
 start_date = ""                 # the paper test's first day, like "2027-03-25" (Manila); empty until it starts.

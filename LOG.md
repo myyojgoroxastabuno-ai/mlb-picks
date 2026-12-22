@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-22 (2:20 PM), Claude (cloud session for Myyo)
+
+- Done: Myyo merged PR #4 (Phases 5 and 6 and Phase 7's step 4). Myyo left the home-lean choice to Claude, who removed the blend's home bonus: the decision was written first, then the blend refitted (market weight 0.836, model weight +0.149) and the 2025 backtest rerun (7 strong picks instead of 188, picks' CLV +2.74% instead of -0.14%), on PR #5. Phase 7 step 1 (the 3 PM message) was started. 766 tests pass.
+- Next: finish Phase 7 step 1 from where PROGRESS.md's Notes say it stopped, then steps 2, 3, 5 and 6.
+- Problems: none. Myyo paused the session at 2:18 PM to switch wifi.
+
 ## 2026-12-22 (1:15 PM), Claude (cloud session for Myyo)
 
 - Done: Phase 7's mock-ups, written before any Phase 7 code as the phase file asks: every message type (the 3 PM picks, updates, postponements, results, the weekly summary and alerts), every command reply, the overbetting warnings and 11 choices to confirm, in the Claude Doc "Project PS5: Telegram messages for approval (Phase 7)". The numbers come from the real 2025 replays, including a replayed week (7 to 13 July). Phase 7's steps are in PROGRESS.md.
