@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-22 (1:15 PM), Claude (cloud session for Myyo)
+
+- Done: Phase 7's mock-ups, written before any Phase 7 code as the phase file asks: every message type (the 3 PM picks, updates, postponements, results, the weekly summary and alerts), every command reply, the overbetting warnings and 11 choices to confirm, in the Claude Doc "Project PS5: Telegram messages for approval (Phase 7)". The numbers come from the real 2025 replays, including a replayed week (7 to 13 July). Phase 7's steps are in PROGRESS.md.
+- Next: Myyo's OK on the mock-ups (or changes), then Phase 7 step 1 (`messages.py`).
+- Problems: none new. The replayed week's 21 picks were all home teams too (the home lean, in Notes).
+
 ## 2026-12-22 (1:02 PM), Claude (cloud session for Myyo)
 
 - Done: Phase 6 steps 1 to 8, one commit each: the results job (grading, CLV, box scores into the history, the bankroll and stop rules), the 3 PM daily job (picks, price checks, parlay, leans and snapshots, one run a date), the hourly update job (starter changes, postponements), closing odds in up to 4 waves, the odds budget (under 400 credits a month), my book's price (`odds N PRICE`), the parity test on 20 real 2026 games (identical features), and `python manage.py tasks` for Windows Task Scheduler, with one job at a time and the missed-run alert. Real replays of 1 and 2 July and 10 August 2025 ran end to end. 725 tests pass.
