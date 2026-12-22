@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -21,9 +21,11 @@ from src.data.tables import (
     Player,
     Team,
     TeamGame,
+    Weather,
     forget_loads,
     loaded_parts,
     mark_loaded,
+    replace_games,
     replace_season,
     replace_teams,
     save_players,
@@ -203,3 +205,17 @@ def test_merging_adds_only_the_games_not_there_yet() -> None:
 def test_the_season_tables_list_children_before_games() -> None:
     assert tables.SEASON_TABLES[-1] is Game
     assert all(model.__table__.c.game_id.foreign_keys for model in tables.SEASON_TABLES[:-1])
+
+
+def test_one_game_can_be_added_or_replaced_without_touching_the_rest(dbs: Databases) -> None:
+    save(dbs, one_game(2027, "NYA202704010", date(2027, 4, 1)))
+    with Session(dbs.history) as session, session.begin():
+        session.add(Weather(game_id="NYA202704010", venue_id=3313, roof="open", source="open-meteo",
+                            forecast_for_utc=datetime(2027, 4, 1, 23, 5, tzinfo=UTC)))
+        assert replace_games(session, one_game(2027, "NYA202704020", date(2027, 4, 2))) == 1
+    with Session(dbs.history) as session, session.begin():  # the same game again, corrected: no duplicates
+        replace_games(session, one_game(2027, "NYA202704010", date(2027, 4, 1), away_runs=7))
+    with Session(dbs.history) as session:
+        assert count(session, Game) == 2 and count(session, Linescore) == 4 and count(session, PitchingLine) == 4
+        assert session.get(Game, "NYA202704010").away_runs == 7
+        assert session.get(Weather, "NYA202704010") is not None  # its weather row keeps its link

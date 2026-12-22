@@ -1,6 +1,6 @@
 # Data dictionary
 
-Every table and column in Project PS5's two databases, in plain words. Each phase adds the tables it creates, in the same shape as `job_runs` below. Every model feature is in the Features list at the end.
+Every table and column in Project PS5's two databases, in plain words. Each phase adds the tables it creates, in the same shape as `job_runs` below. A `--date` replay (Phase 6) writes the same live tables into `data/replay.db`. Every model feature is in the Features list at the end.
 
 - `data/mlb.db`: history. Past seasons' games, players and ballparks (Phase 1), day-ahead weather and past odds (Phase 2), and the features built from them (Phase 3).
 - `data/live.db`: this season. Games, picks, leans, bets, odds and job runs. It stays under 50 MB (setting `paths.live_db_max_mb`) so it can move to the cloud in version 2.
@@ -80,6 +80,334 @@ After the paper test, a challenger model must beat these logged 3 PM chances on 
 | `kind` | text | `3pm` for the daily run, `replay` for a `--date` rerun. | `3pm` |
 | `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:12` |
 | `reasons` | text (JSON), may be empty | The 2 or 3 reasons for each side: `{"home": [...], "away": [...]}`. | `{"home": ["Elo gives the home team a 57% chance", ...]}` |
+
+### leans (live.db, Phase 5)
+
+One row is: one shadow lean, the side of one game and market that the model likes at least 1 point more than the market's no-vig chance at 3 PM. Leans are never sent as picks; their CLV feeds go-live bar (a).
+Filled by: `src/betting/leans.py` (`log_leans` at 3 PM from Phase 6's daily job; `close_leans` from the results job). Backtests never write here.
+Key: `id`. At most one row per game and market; a repeat run keeps the first record.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `311` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `side` | text | `home` or `away` (`over` or `under` for totals). | `home` |
+| `model_version` | text | The saved model that made the chance. | `ml-20261221-1` |
+| `model_chance` | decimal | The model's own chance for this side (not the blend's). | `0.5612` |
+| `market_3pm` | decimal | The market's no-vig chance for this side at 3 PM Manila. | `0.5233` |
+| `market_close` | decimal, may be empty | The market's no-vig chance for this side at the close, once known. | `0.5371` |
+| `clv` | decimal, may be empty | Closing line value: `market_close` minus `market_3pm`. Above 0 means the market moved toward the model. | `0.0138` |
+| `made_at` | date and time, UTC | When the lean was logged. | `2027-04-01 07:00:12` |
+| `closed_at` | date and time, UTC, may be empty | When the closing chance was added. | `2027-04-02 06:00:40` |
+
+### games (live.db, Phase 6)
+
+One row is: one game of a US date the jobs looked at, as MLB lists it now. A `--date` replay keeps the same tables in `data/replay.db`.
+Filled by: `src/data/starters_live.py` (`save_slate`), from the daily, update, closing and results jobs.
+Key: `game_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text, 12 characters | Our game ID: home team's code, US date, game number. A rained-out game keeps the ID it had on the day it was listed. | `NYA202704010` |
+| `game_pk` | whole number | MLB's game ID. A make-up game keeps it. | `777290` |
+| `season` | whole number | The season. | `2027` |
+| `us_date` | date | The US baseball date the game is listed on. | `2027-04-01` |
+| `game_number` | whole number | 0 for a single game; 1 or 2 in a doubleheader. | `0` |
+| `game_type` | text, 1 character | `R` regular season; `F`, `D`, `L` or `W` for the postseason rounds. | `R` |
+| `away_team_id`, `home_team_id` | whole number | MLB's team IDs. Home is the team whose ballpark it is. | `111`, `147` |
+| `venue_id` | whole number, may be empty | MLB's ballpark ID. | `3313` |
+| `neutral_site` | yes/no | Away from the home team's home parks, from the season's schedule. | `no` |
+| `first_pitch_utc` | date and time, UTC, may be empty | The scheduled first pitch. | `2027-04-01 23:05:00` |
+| `time_tbd` | yes/no | No set start time yet, like a doubleheader's game 2. | `no` |
+| `day_night` | text, may be empty | `day` or `night`, as MLB says. | `night` |
+| `scheduled_innings` | whole number | Usually 9. | `9` |
+| `state` | text | `scheduled`, `live`, `final`, `postponed`, `cancelled` or `suspended`. | `scheduled` |
+| `status` | text, up to 40 characters | MLB's own words. | `Pre-Game` |
+| `away_probable_id`, `home_probable_id` | whole number, may be empty | The announced starting pitchers' MLB IDs. Empty while still to be decided (TBD). | `543037` |
+| `away_probable_name`, `home_probable_name` | text, may be empty | Their names. | `Gerrit Cole` |
+| `away_score`, `home_score` | whole number, may be empty | The score, once known. | `3`, `5` |
+| `innings` | whole number, may be empty | Innings played, once final. A game cut short voids totals bets. | `9` |
+| `first_seen_at` | date and time, UTC | When a job first saw the game. | `2027-04-01 07:00:04` |
+| `updated_at` | date and time, UTC | The last time its listing changed. | `2027-04-01 13:00:06` |
+
+### forecasts (live.db, Phase 6)
+
+One row is: the day-ahead weather forecast for one game's first pitch, as the daily job used it.
+Filled by: `src/data/weather_forecast.py`, from the daily job.
+Key: `game_id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `game_id` | text, 12 characters | Our game ID. | `BOS202704010` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `venue_id` | whole number, may be empty | MLB's ballpark ID. | `3` |
+| `roof` | text | `open`, `closed` (a dome) or `unknown` (a retractable roof). | `open` |
+| `forecast_for_utc` | date and time, UTC | First pitch, to the nearest hour. | `2027-04-01 23:00:00` |
+| `lead_hours` | whole number, may be empty | 24: made a day before that hour. Empty for a dome. | `24` |
+| `temperature_c` | decimal, may be empty | Temperature in °C. | `11.4` |
+| `humidity_pct` | decimal, may be empty | Humidity in %. | `62` |
+| `wind_kmh` | decimal, may be empty | Wind speed in km/h. | `18.0` |
+| `wind_from_deg` | decimal, may be empty | The direction the wind blows from, in degrees. | `225` |
+| `wind_out_kmh` | decimal, may be empty | The part blowing out toward center field. Below 0 blows in. | `17.9` |
+| `precip_mm` | decimal, may be empty | Rain over the game's first 3 hours, in mm. | `0.4` |
+| `source` | text | `open-meteo`, `dome` or `stored` (a replay). | `open-meteo` |
+| `fetched_at` | date and time, UTC | When it was read. | `2027-04-01 07:00:09` |
+
+### odds_calls (live.db, Phase 6)
+
+One row is: one odds snapshot, meaning one call to The Odds API (in a replay, the stored odds).
+Filled by: `src/data/odds_live.py`, from the daily job (3 PM), the closing job (waves) and the update job (re-checks).
+Key: `id`. The odds budget adds up `cost` for the calendar month.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `57` |
+| `us_date` | date | The US date it's for. | `2027-04-01` |
+| `kind` | text | `3pm`, `closing` or `recheck`. | `closing` |
+| `wave` | whole number, may be empty | The closing wave's number. | `2` |
+| `event_id` | text, may be empty | A re-check's single game, in The Odds API's terms. | `e912...` |
+| `taken_at` | date and time, UTC | When the snapshot was taken. | `2027-04-01 23:00:02` |
+| `source` | text | `odds_api`, or `stored` in a replay. | `odds_api` |
+| `cost` | whole number | Credits it cost (The Odds API's `x-requests-last`). | `2` |
+| `used`, `remaining` | whole number, may be empty | The plan's credits used and left after it. | `96`, `404` |
+| `games` | whole number | Our games it priced. | `5` |
+| `file` | text, may be empty | The saved reply, under `data/raw/`. | `data/raw/odds_api/live/2027-04-01/closing-2.json` |
+| `note` | text, may be empty | Anything worth knowing, like games it found no odds for. | |
+
+### odds_quotes (live.db, Phase 6)
+
+One row is: one game and market in one snapshot: the median bookmaker's prices and the market's no-vig chance.
+Filled by: `src/data/odds_live.py`, with each `odds_calls` row.
+Key: `id`. One row per call, game and market.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `802` |
+| `call_id` | whole number | The `odds_calls` row it belongs to. | `57` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `market` | text | `moneyline` or `total`. | `moneyline` |
+| `line` | decimal, may be empty | A total's runs line. | `8.5` |
+| `home_price`, `away_price` | decimal odds, may be empty | The median book's price for home and away (totals: over and under). | `1.83`, `2.05` |
+| `home_chance` | decimal, may be empty | The median of each book's no-vig chance for home (totals: over). | `0.5412` |
+| `books` | whole number | How many books priced it. | `9` |
+| `pinnacle_home`, `pinnacle_away` | decimal odds, may be empty | Pinnacle's own prices, kept for comparison. | `1.85`, `2.06` |
+
+### days (live.db, Phase 6)
+
+One row is: what the daily job decided for one US date. A second run finds this row and changes nothing.
+Filled by: `src/pipeline/daily.py`.
+Key: `us_date`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `us_date` | date | The US date. | `2027-04-01` |
+| `made_at` | date and time, UTC | When the picks were made. | `2027-04-01 07:00:15` |
+| `status` | text | `picks`, `no_picks`, `no_games`, `paused` or `blocked` (bad or missing data; tried again on the next run). | `picks` |
+| `model_version` | text, may be empty | The model that made the chances. | `ml-20261221-1` |
+| `games` | whole number | The date's games. | `15` |
+| `predicted` | whole number | Games with a model chance. | `14` |
+| `picks`, `price_checks`, `leans` | whole number | How many of each. | `2`, `3`, `11` |
+| `parlay` | yes/no | Whether there's a parlay. | `yes` |
+| `on_time` | yes/no | Made by 3:30 PM Manila (go-live bar 4d). | `yes` |
+| `note` | text, may be empty | Why there are no picks, and the games left out. | `the home starter isn't announced yet` |
+
+### picks (live.db, Phase 6)
+
+One row is: one strong pick or price check as made at 3 PM, with what happened to it later.
+Filled by: `src/pipeline/daily.py` at 3 PM; `update.py`, `book_price.py` and `results.py` change it later.
+Key: `id`. One row per US date, game, market and side.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `31` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `number` | whole number | The number shown that day: picks first, then price checks. `python manage.py odds 3 1.95` uses it. | `3` |
+| `kind` | text | `pick` or `price_check`. A price check my book's price made strong becomes `pick`. | `pick` |
+| `game_id` | text, 12 characters | Our game ID. | `TOR202507010` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `side` | text | `home` or `away` (`over` or `under` for totals). | `home` |
+| `line` | decimal, may be empty | A total's line. | |
+| `label` | text, up to 80 characters | The pick in words; a doubleheader adds the game. | `Toronto Blue Jays to win vs New York Yankees` |
+| `model_version` | text | The model that made the chance. | `ml-20261221-1` |
+| `model_chance` | decimal | The model's chance for this side. | `0.494` |
+| `market_chance` | decimal | The market's no-vig chance at 3 PM. | `0.402` |
+| `chance` | decimal | The blended chance. A starter change can update it. | `0.448` |
+| `reference_price` | decimal odds | The median book's price at 3 PM. | `2.49` |
+| `worse_by` | decimal | How much worse the reference is made until my book's price comes (0.03). | `0.03` |
+| `book_price` | decimal odds, may be empty | My book's price, once typed in. | `2.40` |
+| `price` | decimal odds | The price it's judged at: my book's, else the reference made 3% worse. | `2.4153` |
+| `edge` | decimal | `chance` × `price` − 1. | `0.0821` |
+| `min_odds` | decimal odds | The lowest odds worth taking, as shown (rounded up). | `2.30` |
+| `stake` | whole number | PHP. 0 for a price check. | `100` |
+| `first_pitch_utc` | date and time, UTC, may be empty | First pitch. | `2025-07-01 19:07:00` |
+| `away_starter_id`, `home_starter_id` | whole number, may be empty | The probable starters it was made with. | `543037` |
+| `reasons` | text (JSON), may be empty | 2 or 3 plain sentences. | `["Toronto Blue Jays' run difference is +0.41 a game over its last 30 ..."]` |
+| `state` | text | `open`, `still_good`, `changed`, `cancelled` (graded void) or `dropped` (my book's price is too low, so it isn't graded). | `open` |
+| `state_note` | text, may be empty | Why the state changed, in plain words. | `home starter: 502 → New Guy` |
+| `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:15` |
+| `promoted_at` | date and time, UTC, may be empty | When my book's price made a price check strong. | |
+| `updated_at` | date and time, UTC, may be empty | The last change. | |
+| `outcome` | text, may be empty | `win`, `loss`, `push` or `void`, once graded. | `win` |
+| `profit` | decimal, may be empty | PHP. 0 for a price check, which has no stake. | `141.53` |
+| `close_chance` | decimal, may be empty | The market's no-vig chance at the close. | `0.3893` |
+| `clv` | decimal, may be empty | `price` × `close_chance` − 1. | `-0.0597` |
+| `settled_at` | date and time, UTC, may be empty | When it was graded. | `2027-04-02 06:00:30` |
+
+### parlays (live.db, Phase 6)
+
+One row is: the day's parlay of strong picks from different games, tracked apart from the singles.
+Filled by: `src/pipeline/daily.py`; graded by `results.py`.
+Key: `id`. At most one row per US date.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `4` |
+| `us_date` | date | The US date. | `2027-04-01` |
+| `legs` | text (JSON) | The `picks` row IDs of its legs. | `[31, 32]` |
+| `price` | decimal odds | The legs' prices multiplied. | `5.21` |
+| `chance` | decimal | The legs' chances multiplied. | `0.2142` |
+| `edge` | decimal | `chance` × `price` − 1. | `0.116` |
+| `stake` | whole number | PHP. | `100` |
+| `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:15` |
+| `outcome` | text, may be empty | `win`, `loss` or `void`. A void leg drops out and the rest stand; a lost leg settles it at once. | `win` |
+| `profit` | decimal, may be empty | PHP. | `421.00` |
+| `settled_at` | date and time, UTC, may be empty | When it was graded. | |
+| `note` | text, may be empty | Legs that dropped out. | |
+
+### pick_updates (live.db, Phase 6)
+
+One row is: one change to a pick after 3 PM: a new starter, a postponement or cancellation, or my book's price. A moved start time is only reported.
+Filled by: `src/pipeline/update.py` and `book_price.py`.
+Key: `id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `9` |
+| `pick_id` | whole number | The `picks` row. | `31` |
+| `at` | date and time, UTC | When it changed. | `2027-04-01 14:00:05` |
+| `reason` | text | `starter`, `postponed`, `cancelled` or `price`. | `starter` |
+| `state` | text | The pick's state after it. | `still_good` |
+| `detail` | text | What changed, in plain words. | `home starter: Cole → Schmidt. Model 56% → 53% ...` |
+| `chance`, `edge` | decimal, may be empty | The new blended chance and edge, when re-checked. | `0.53`, `0.041` |
+
+### book_prices (live.db, Phase 6)
+
+One row is: one price I typed in from my book for a pick or price check, kept to measure its CLV (go-live bar 4b).
+Filled by: `src/pipeline/book_price.py` (`python manage.py odds`); its CLV by `results.py`.
+Key: `id`. The gate counts each pick once, at the last price logged before first pitch.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `12` |
+| `pick_id` | whole number | The `picks` row. | `33` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `game_id` | text, 12 characters | Our game ID. | `COL202507010` |
+| `market`, `side` | text | As in `picks`. | `moneyline`, `home` |
+| `price` | decimal odds | My book's price. | `2.55` |
+| `logged_at` | date and time, UTC | When I typed it in. | `2027-04-01 08:12:40` |
+| `edge` | decimal | The edge at this price when it was typed in. | `0.048` |
+| `promoted` | yes/no | It made a price check a strong pick. | `yes` |
+| `close_chance` | decimal, may be empty | The market's no-vig chance for this side at the close. | `0.405` |
+| `clv` | decimal, may be empty | `price` × `close_chance` − 1. | `0.0328` |
+
+### bets (live.db, Phase 7)
+
+One row is: one thing I did with a pick or price check: a bet I placed (at my price and stake) or a skip.
+Filled by: `src/pipeline/bet_log.py` (`python manage.py placed` and `skip`; Phase 7's `/placed` and `/skip`).
+Key: `id`. A pick can have several bets; a skip can't follow a bet, and a bet after a skip replaces it.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `7` |
+| `pick_id` | whole number | The `picks` row. | `33` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `action` | text | `placed` or `skipped`. | `placed` |
+| `price` | decimal odds | My book's price, for a placed bet. Empty for a skip. | `2.35` |
+| `stake` | whole number, PHP | My stake, for a placed bet. Empty for a skip. | `100` |
+| `reason` | text | Why I skipped it. Empty for a bet. | `price too low` |
+| `warnings` | text (JSON list) | The warnings the bet got when logged (below the minimum, and the overbetting warnings). Empty when none. | `["Warning: the suggested stake is 100 PHP and you bet 300. ..."]` |
+| `logged_at` | date and time, UTC | When I logged it. | `2027-04-01 09:40:12` |
+
+### notes (live.db, Phase 7)
+
+One row is: one note I wrote on a pick or price check.
+Filled by: `src/pipeline/bet_log.py` (`python manage.py note`; Phase 7's `/note`).
+Key: `id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `3` |
+| `pick_id` | whole number | The `picks` row. | `33` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `text` | text | The note, at most 500 characters. | `ArenaPlus only had 3.00` |
+| `logged_at` | date and time, UTC | When I wrote it. | `2027-04-01 09:41:03` |
+
+### snapshots (live.db, Phase 6)
+
+One row is: exactly what a pick, price check or lean was made from, so it can be checked later.
+Filled by: `src/pipeline/daily.py`.
+Key: `id`. One row per US date, game and market.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `40` |
+| `us_date` | date | The game's US date. | `2027-04-01` |
+| `game_id` | text, 12 characters | Our game ID. | `NYA202704010` |
+| `market` | text | `moneyline` (totals come later). | `moneyline` |
+| `model_version` | text | The model. | `ml-20261221-1` |
+| `feature_version` | text | The feature list's fingerprint (12 characters). | `3b1c09d2a4f1` |
+| `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:15` |
+| `features` | text (JSON) | Every feature the model was given. | `{"elo_home_win_prob": 0.57, ...}` |
+| `odds` | text (JSON) | The 3 PM quote it was priced from. | `{"home_price": 1.83, ...}` |
+| `detail` | text (JSON) | Starters, weather, chances and the blend's weights. | `{"blend": {"intercept": 0.0765, ...}}` |
+
+### risk_events (live.db, Phase 6)
+
+One row is: something I did to the stop rules.
+Filled by: `src/pipeline/ledger.py` (`add_event`); Phase 7's `/pause`, `/resume` and self-review commands.
+Key: `id`.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `2` |
+| `at` | date and time, UTC | When. | `2027-05-03 02:00:00` |
+| `kind` | text | `restart` (after stop 1), `review_done` (after stop 2), `pause` or `resume`. | `review_done` |
+| `note` | text, may be empty | Why, in my words. | `reviewed the 5 losses: bad luck, no bug` |
+
+### closing_waves (live.db, Phase 6)
+
+One row is: one of a day's closing-odds waves: when its snapshot is due, its games, and whether it was taken.
+Filled by: `src/pipeline/closing.py`. Planned rows are made again at every run; taken, skipped and failed rows stay.
+Key: `id`. One row per US date and wave number.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `18` |
+| `us_date` | date | The US date. | `2027-04-01` |
+| `number` | whole number | The wave's number, in start-time order. | `2` |
+| `due_at` | date and time, UTC | 5 minutes before its first game. | `2027-04-01 22:30:00` |
+| `first_pitch_utc`, `last_pitch_utc` | date and time, UTC | Its first and last game's start. | `2027-04-01 22:35:00` |
+| `games` | text (JSON) | Its game IDs. | `["MIA202704010", "TBA202704010"]` |
+| `status` | text | `planned`, `taken`, `skipped` (the budget said no) or `failed`. | `taken` |
+| `call_id` | whole number, may be empty | The `odds_calls` row of its snapshot. | `57` |
+| `done_at` | date and time, UTC, may be empty | When it was taken. | `2027-04-01 22:30:04` |
+| `note` | text, may be empty | Like games it found no odds for. | `No odds for PHI202507010` |
+
+### alerts (live.db, Phase 6)
+
+One row is: one alert that should go out once a day at most.
+Filled by: `src/pipeline/alerts.py` (`missed_daily`) and `results.py` (`stop_rule`).
+Key: `id`. One row per kind and US date.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `1` |
+| `kind` | text, up to 20 characters | `missed_daily` (the 3 PM picks weren't made by 3:30 PM) or `stop_rule` (a stop rule paused picks). | `missed_daily` |
+| `us_date` | date | The US date it's about. | `2027-04-01` |
+| `sent_at` | date and time, UTC | When it went out. | `2027-04-01 13:00:04` |
+| `text` | text | The alert as sent. | `⚠️ PS5 alert: the 3 PM picks for US date Thu 01 Apr weren't made by 3:30 PM Manila ...` |
 
 ## mlb.db
 

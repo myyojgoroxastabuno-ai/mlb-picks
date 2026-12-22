@@ -465,6 +465,31 @@ def replace_season(session: Session, rows: GameRows) -> None:
             session.execute(insert(model), items)
 
 
+def replace_games(session: Session, rows: GameRows) -> int:
+    """Swap the stored rows of just these games for these rows (the results job adds a day's games this way).
+
+    Run it inside one transaction. The game's own row is updated in place, so its weather and odds
+    rows keep their link; everything else about the game is replaced, so adding the same game twice
+    never makes duplicates.
+    """
+    ids = sorted(rows.game_ids())
+    for chunk in _batches(ids):
+        for model in SEASON_TABLES[:-1]:
+            session.execute(delete(model).where(model.game_id.in_(chunk)))
+    if rows.games:
+        statement = sqlite_insert(Game)
+        columns = [c.name for c in Game.__table__.columns if c.name != "game_id"]
+        session.execute(statement.on_conflict_do_update(index_elements=[Game.game_id],
+                                                        set_={name: statement.excluded[name] for name in columns}),
+                        rows.games)
+    for model, items in ((Linescore, rows.linescores), (TeamGame, rows.team_games),
+                         (BattingLine, rows.batting_lines), (PitchingLine, rows.pitching_lines),
+                         (LineupSlot, rows.lineups)):
+        if items:
+            session.execute(insert(model), items)
+    return len(ids)
+
+
 def save_players(session: Session, players: Iterable[dict[str, Any]]) -> int:
     """Add players, or update the names, bats and throws of ones already stored.
 

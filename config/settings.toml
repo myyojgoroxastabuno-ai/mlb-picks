@@ -16,6 +16,7 @@ mode = "paper"                  # "paper" while testing; "live" only after the g
 history_db = "data/mlb.db"      # history: past seasons' games, players and odds
 live_db = "data/live.db"        # this season: games, picks, leans, bets, odds and job runs
 live_db_max_mb = 50             # keep live.db under 50 MB so it can move to the cloud later
+replay_db = "data/replay.db"    # a --date replay of a past day writes here, so it never mixes with the paper test
 logs_dir = "logs"               # one plain-English log file per day, named by the Manila date
 
 [history]
@@ -105,6 +106,7 @@ price_checks_per_day = 3        # the 3 leans with the biggest edges that aren't
 lean_min_gap = 0.01             # shadow lean: the model's chance is at least 1 point above the market's no-vig chance
 staking = "fixed"               # "fixed" while testing; "kelly" only after the gate passes (version 2)
 fixed_stake_share = 0.01        # fixed stake: 1% of the starting bankroll
+min_bet_php = 10                # the smallest bet my book takes, in PHP (a guess: check ArenaPlus's own number)
 kelly_fraction = 0.25           # version 2: quarter Kelly
 kelly_min_stake_share = 0.01    # version 2: a Kelly stake is at least 1% of the current bankroll
 kelly_max_stake_share = 0.03    # version 2: a Kelly stake is at most 3% of the current bankroll
@@ -126,6 +128,23 @@ history_credit_limit = 20000   # the paid month's 20,000 credits: the past-odds 
 history_seasons = [2021, 2022, 2023, 2024, 2026]  # the paid month's seasons (2025 comes from the free set)
 history_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Pinnacle plus 9 more: 10 books cost one region
 coverage_check_dates = 5       # the free coverage check looks at this many dates, 1 credit each
+live_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Phase 6: live odds name Pinnacle plus 9 more, so a call costs one region
+live_markets = ["h2h", "totals"]  # moneyline and totals: one call for the whole slate costs 2 credits
+
+[pipeline]
+# Phase 6: the four scheduled jobs. Times are Manila times (UTC+8, no daylight saving).
+results_time = "14:00"          # results: yesterday's box scores, grading, the bankroll, the stop rules and CLV
+daily_time = "15:00"            # daily: picks, price checks and leans, made as of 3 PM (the prediction moment)
+update_from = "21:00"           # update: every hour from 9 PM ...
+update_to = "10:00"             # ... to 10 AM, re-checking picks when a starter changes or a game is postponed
+closing_from = "22:30"          # closing: every 15 minutes from 10:30 PM ...
+closing_to = "10:30"            # ... to 10:30 AM; it calls The Odds API only when a wave is due
+closing_every_minutes = 15      # how often the closing job runs
+closing_waves = 4               # the day's games are grouped into at most 4 waves by start time
+closing_minutes_before = 5      # each wave's closing snapshot is taken 5 minutes before its first game
+early_start_minutes = 15        # a job started up to 15 minutes before 3 PM still works on that day (clock drift)
+doubleheader_gap_minutes = 210  # a doubleheader's game 2 without a set time is planned 3.5 hours after game 1
+lock_wait_minutes = 20          # a job that finds another one running waits up to this long for it (0: no wait)
 
 [health]
 low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month
@@ -134,10 +153,12 @@ late_games_allowed = 2         # yesterday's games still not final at 3 PM: more
 [blend]
 # The blended chance = logistic(intercept + market_weight x logit(market no-vig chance at 3 PM)
 #                               + model_weight x logit(model chance)).
-# Phase 5 fits these on past seasons with odds; refit only between seasons.
-intercept = 0.0                 # the blend's starting point
-market_weight = 1.0             # weight on the market's no-vig chance at 3 PM
-model_weight = 0.0              # weight on the model; 0 until Phase 5 fits it, so the market alone decides
+# Fitted by python manage.py blend --save on every development season with odds (2025 until the
+# paid month; see reports/blend_<version>.md); refit only between seasons, never during the paper test.
+intercept = 0.0765              # the blend's starting point
+market_weight = 0.7036          # weight on the market's no-vig chance at 3 PM
+model_weight = 0.2295           # weight on the model (0 would leave the market alone deciding)
+min_games = 1000                # the blend is fitted only on at least 1,000 games with odds; with fewer it stays the market
 
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test

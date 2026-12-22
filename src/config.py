@@ -223,7 +223,7 @@ def check_settings(settings: Settings) -> None:
     for name in (
         "bankroll.starting_php", "paths.live_db_max_mb", "money.max_picks_per_day", "money.max_picks_per_game",
         "money.price_checks_per_day", "money.stops.max_losing_streak", "money.parlay.max_per_day",
-        "money.parlay.min_legs",
+        "money.parlay.min_legs", "money.min_bet_php", "blend.min_games",
         "paper_test.weeks", "success.replay_days", "success.min_seasons_won", "success.totals_min_seasons_won",
         "success.min_logged_prices", "success.incident_free_days", "success.live_clv_window_bets",
         "odds_api.monthly_credit_budget",
@@ -232,7 +232,8 @@ def check_settings(settings: Settings) -> None:
         "downloads.timeout_seconds", "data_checks.regular_season_games", "data_checks.season_2020_games",
         "data_checks.neutral_site_max_games", "weather.first_season", "weather.game_hours",
         "weather.dome_humidity_pct", "odds_api.history_credit_limit", "odds_api.coverage_check_dates",
-        "health.low_odds_credits", "features.recent_starts", "features.opener_max_outs",
+        "health.low_odds_credits", "pipeline.closing_every_minutes", "pipeline.closing_waves",
+        "pipeline.doubleheader_gap_minutes", "features.recent_starts", "features.opener_max_outs",
         "features.max_rest_days", "features.little_data_bf", "features.game_score_starts", "features.rotation_starts",
         "features.bullpen_days", "features.top_relievers", "features.offense_days", "features.max_team_rest_days",
         "features.park_seasons", "features.early_season_days", "features.late_season_month",
@@ -244,6 +245,11 @@ def check_settings(settings: Settings) -> None:
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
             problems.append(f"{name} = {value!r} should be a number of at least 0")
+    for name in ("blend.intercept", "blend.market_weight", "blend.model_weight"):
+        value = settings.get_path(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or abs(value) > 100:
+            problems.append(f"{name} = {value!r} should be a number, like 0.25 "
+                            "(python manage.py blend --save writes it)")
     share("features.shrink.last_season_carry", allow_zero=True)
     share("features.elo.season_carry", allow_zero=True)
     windows = settings.features.run_diff_games
@@ -251,7 +257,8 @@ def check_settings(settings: Settings) -> None:
         problems.append("features.run_diff_games should be a list of game counts, like [10, 30]")
     if not isinstance(settings.features.elo.margin_of_victory, bool):
         problems.append("features.elo.margin_of_victory should be true or false")
-    for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed"):
+    for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed",
+                 "pipeline.closing_minutes_before", "pipeline.early_start_minutes", "pipeline.lock_wait_minutes"):
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             problems.append(f"{name} = {value!r} should be a whole number of at least 0")
@@ -275,6 +282,18 @@ def check_settings(settings: Settings) -> None:
     books = settings.odds_api.history_bookmakers
     if not books or not all(isinstance(b, str) and b for b in books):
         problems.append("odds_api.history_bookmakers should be a list of bookmaker keys, like [\"pinnacle\"]")
+    live_books = settings.odds_api.live_bookmakers
+    if not live_books or not all(isinstance(b, str) and b for b in live_books):
+        problems.append("odds_api.live_bookmakers should be a list of bookmaker keys, like [\"pinnacle\"]")
+    live_markets = settings.odds_api.live_markets
+    if not live_markets or not isinstance(live_markets, list) or not set(live_markets) <= {"h2h", "totals"}:
+        problems.append("odds_api.live_markets should list h2h (moneyline), totals or both, like [\"h2h\", \"totals\"]")
+    for name in ("pipeline.results_time", "pipeline.daily_time", "pipeline.update_from", "pipeline.update_to",
+                 "pipeline.closing_from", "pipeline.closing_to"):
+        try:
+            datetime.strptime(settings.get_path(name), "%H:%M")
+        except (TypeError, ValueError):
+            problems.append(f"{name} should be a Manila time like \"15:00\"")
     seasons_wanted = settings.odds_api.history_seasons
     if not all(isinstance(s, int) and not isinstance(s, bool) for s in seasons_wanted):
         problems.append("odds_api.history_seasons should be a list of years, like [2021, 2022]")

@@ -256,3 +256,40 @@ def test_market_chances_take_the_middle_bookmaker_without_its_margin(dbs: Databa
     assert chance == pytest.approx(each[1])
     with pytest.raises(odds_history.OddsError, match="3pm or closing"):
         odds_history.market_home_chances(Session(dbs.history), [2024], "noon")
+
+
+def test_market_prices_take_each_sides_middle_bookmaker_with_its_margin(dbs: Databases) -> None:
+    save_games(dbs.history, 2024, [game_row("NYA202404010", date(2024, 4, 1), away_team_id=BOS,
+                                            home_team_id=NYA)])
+    rows = []
+    for book, home, away in (("pinnacle", 1.80, 2.10), ("draftkings", 1.70, 2.20), ("fanduel", 1.90, 1.95),
+                             ("betmgm", 1.85, 2.00)):
+        for team, price in ((NYA, home), (BOS, away)):
+            rows.append(OddsLine(source="odds_api", event_id="e1", season=2024, us_date=date(2024, 4, 1),
+                                 home_team="New York Yankees", away_team="Boston Red Sox", game_id="NYA202404010",
+                                 market="moneyline", outcome="home" if team == NYA else "away", team_id=team,
+                                 book=book, price=price, fair=False, kind="3pm"))
+    with Session(dbs.history) as session, session.begin():
+        session.add_all(rows)
+    with Session(dbs.history) as session:
+        prices = odds_history.market_prices(session, [2024])
+        assert odds_history.market_prices(session, [2024], "closing") == {}
+        with pytest.raises(odds_history.OddsError, match="3pm or closing"):
+            odds_history.market_prices(session, [2024], "noon")
+    # four books: the middle two are averaged, and each price keeps its book's margin
+    assert prices["NYA202404010"]["home"] == pytest.approx((1.80 + 1.85) / 2)
+    assert prices["NYA202404010"]["away"] == pytest.approx((2.00 + 2.10) / 2)
+
+
+def test_market_prices_in_2025_are_the_free_sets_fair_opening_prices(
+    season_2025: Databases, names: TeamNames,
+) -> None:
+    load_sample(season_2025, names)
+    with Session(season_2025.history) as session:
+        prices = odds_history.market_prices(session, [2025])
+        chances = odds_history.market_home_chances(session, [2025])
+    # the free set has no margin, so 1 / home price + 1 / away price is exactly 1
+    yankees = prices["NYA202504010"]
+    assert 1 / yankees["home"] == pytest.approx(chances["NYA202504010"], abs=1e-4)
+    assert 1 / yankees["home"] + 1 / yankees["away"] == pytest.approx(1.0, abs=1e-4)
+    assert 1 / prices["SLN202504090"]["home"] == pytest.approx(0.45, abs=1e-3)

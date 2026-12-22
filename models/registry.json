@@ -70,12 +70,37 @@
         ]
       },
       "report": "reports/model_report_ml-20261221-1.md",
-      "final_exam": null,
+      "final_exam": {
+        "model": {
+          "ran_utc": "2026-12-21T16:57:53+00:00",
+          "season": 2026,
+          "games": 2469,
+          "log_loss": {
+            "logistic": 0.68249,
+            "home": 0.69154,
+            "pythagorean": 0.68586,
+            "elo_sp": 0.68144
+          },
+          "gain_vs_elo_sp": {
+            "gain": -0.00105,
+            "low": -0.00344,
+            "high": 0.00142
+          },
+          "criterion_2_part": "not met",
+          "report": "reports/final_exam_ml-20261221-1.md"
+        },
+        "market": null
+      },
       "events": [
         {
           "at": "2026-12-21T14:53:10+00:00",
           "event": "trained",
           "note": "logistic, trained on 2016-2025"
+        },
+        {
+          "at": "2026-12-21T16:57:53+00:00",
+          "event": "final exam",
+          "note": "model part on 2,469 games of 2026: criterion 2's 2026 part not met"
         }
       ]
     }

@@ -251,3 +251,18 @@ def test_utf16_file_gets_a_clear_fix(project):
 def test_paths_are_inside_the_project(config):
     assert config.path(config.settings.paths.live_db) == config.root / "data" / "live.db"
     assert load_config(config.root, environ={}).root == config.root
+
+
+def test_the_blend_weights_and_new_money_settings_are_checked(project) -> None:
+    from src.config import ConfigError, load_config
+
+    with pytest.raises(ConfigError, match="PS5_BLEND_MODEL_WEIGHT"):
+        load_config(project, environ={"PS5_BLEND_MODEL_WEIGHT": "lots"})
+    with pytest.raises(ConfigError, match=r"blend\.model_weight"):
+        load_config(project, environ={"PS5_BLEND_MODEL_WEIGHT": "1000"})
+    with pytest.raises(ConfigError, match=r"blend\.min_games"):
+        load_config(project, environ={"PS5_BLEND_MIN_GAMES": "0"})
+    with pytest.raises(ConfigError, match=r"money\.min_bet_php"):
+        load_config(project, environ={"PS5_MONEY_MIN_BET_PHP": "-5"})
+    settings = load_config(project, environ={"PS5_BLEND_MODEL_WEIGHT": "0.25"}).settings
+    assert settings.blend.model_weight == 0.25

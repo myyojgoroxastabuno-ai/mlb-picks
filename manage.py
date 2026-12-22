@@ -13,6 +13,17 @@
     python manage.py train            walk-forward test the models, save the better one, write its report
     python manage.py models           list the saved models; promote <version> and rollback change the live one
     python manage.py predict --date D show one day's chances and reasons from the live model
+    python manage.py blend            fit the blend of market and model, write its report (--save)
+    python manage.py backtest         replay the seasons with odds day by day (--from, --to)
+    python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
+    python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
+    python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
+    python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
+    python manage.py update           check the day's picks again: new starters, postponements (--date replays)
+    python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
+    python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
+    python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
+    python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -25,13 +36,18 @@ import logging
 import os
 import subprocess
 import sys
+import time
 import traceback
-from datetime import date
+from contextlib import AbstractContextManager, nullcontext
+from datetime import date, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.config import Config
+    from src.pipeline.sources import Job
 
 ROOT = Path(__file__).resolve().parent
 NO_SWITCH = "PS5_NO_VENV_SWITCH"  # set to 1 to stop the automatic switch to .venv
@@ -324,9 +340,7 @@ def cmd_train(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc
 
     if args.final:
-        print("The final exam (python manage.py train --final) comes with Phase 5: it trains on 2015-2025, then runs "
-              "the model, the blend and the backtest once on 2026 and reports the results as they are.")
-        return 1
+        return final_exam()
     config = load()
     log = get_logger("train")
     dbs = open_databases(config)
@@ -341,6 +355,43 @@ def cmd_train(args: argparse.Namespace) -> int:
     log.info("%s.", result.summary())
     print(f"\nReport: {result.report.relative_to(ROOT) if result.report.is_relative_to(ROOT) else result.report}")
     print(f"Make it the live model before the paper test with: python manage.py promote {result.entry.version}")
+    return 0
+
+
+def final_exam() -> int:
+    """The one-time 2026 exam: the model part, then the market part once 2026's odds exist."""
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.exam import exam_entry, market_part, model_part
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("final-exam")
+    dbs = open_databases(config)
+    registry = Registry.load(ROOT)
+    done = []
+    try:
+        with job_run(dbs.live, "final-exam", redact=config.secrets.redact) as run:
+            entry = exam_entry(registry, None)
+            record = entry.final_exam or {}
+            if not record.get("model"):
+                log.info("The final exam: %s predicts every %s game once.", entry.version,
+                         config.settings.success.final_exam_season)
+                result = model_part(config, dbs.history, registry, entry, now_utc())
+                report = result.report.relative_to(ROOT) if result.report.is_relative_to(ROOT) else result.report
+                done += [result.summary(), f"Report: {report}"]
+            else:
+                done.append(f"The model part already ran for {entry.version} on {record['model']['ran_utc'][:10]}; "
+                            f"its report is {record['model']['report']}.")
+            market = market_part(config, dbs.history, registry, entry, now_utc())
+            done.append("The market part (the blend and the backtest on the final exam's season) waits for that "
+                        "season's odds from the paid month; run python manage.py train --final again once they're in."
+                        if market is None else market.summary())
+            run.message = " ".join(done)[:500]
+    finally:
+        dbs.dispose()
+    print("\n".join(done))
     return 0
 
 
@@ -375,7 +426,8 @@ def _challenger_check(config: Config, registry: object, version: str) -> object:
         if not seasons:
             return challenger_check({}, {}, {}, {}, date_type.fromisoformat(entry.trained_through),
                                     config.settings.model.challenger_window_games)
-        data = load_dataset(dbs.history, config.settings, seasons, entry.market, final=registry.final_exam_done())
+        data = load_dataset(dbs.history, config.settings, seasons, entry.market,
+                            final=registry.final_exam_done(entry.market))
         chances = load_model(registry, entry).chances(data)
     finally:
         dbs.dispose()
@@ -420,6 +472,285 @@ def cmd_predict(args: argparse.Namespace) -> int:
     finally:
         dbs.dispose()
     print(render(args.date, entry, predictions))
+    return 0
+
+
+def cmd_blend(args: argparse.Namespace) -> int:
+    from src.betting.jobs import blend_job
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("blend")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "blend", redact=config.secrets.redact) as run:
+            job = blend_job(config, dbs.history, Registry.load(ROOT), now_utc(), save=args.save,
+                            version=args.version)
+            run.message = job.summary()
+    finally:
+        dbs.dispose()
+    log.info("%s.", job.summary())
+    print(f"\nReport: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    if not args.save:
+        print("Write these weights into config/settings.toml with: python manage.py blend --save")
+    return 0
+
+
+def cmd_backtest(args: argparse.Namespace) -> int:
+    from src.betting.jobs import backtest_job
+    from src.db import job_run, open_databases
+    from src.logs import get_logger
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    log = get_logger("backtest")
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "backtest", redact=config.secrets.redact) as run:
+            job = backtest_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.first, args.last,
+                               args.version)
+            run.message = job.summary()
+    finally:
+        dbs.dispose()
+    log.info("%s.", job.summary())
+    print(f"\nReport: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    return 0
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    from src.betting.jobs import gate_job
+    from src.db import job_run, open_databases
+    from src.model.registry import Registry
+    from src.timeutil import now_utc
+
+    config = load()
+    dbs = open_databases(config)
+    try:
+        with job_run(dbs.live, "gate", redact=config.secrets.redact) as run:
+            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version)
+            run.message = f"{job.result.verdict} on {job.result.data.source}"
+    finally:
+        dbs.dispose()
+    print(job.note + "\n")
+    print(job.result.render())
+    print(f"Saved: {job.report.relative_to(ROOT) if job.report.is_relative_to(ROOT) else job.report}")
+    return 0
+
+
+def report(job: str, text: str) -> None:
+    """Print a job's report, and keep a copy in today's log file: a scheduled run has no screen."""
+    from src.logs import FILE_ONLY, get_logger
+
+    print(text)
+    get_logger(job).info("Report:\n%s", text, extra=FILE_ONLY)
+
+
+def pipeline_lock(config: Config, job: str, replay: bool) -> AbstractContextManager[object]:
+    """data/job.lock for a live run, so two jobs never run at once. A replay writes replay.db: no lock needed."""
+    from src.logs import get_logger
+    from src.pipeline.lock import job_lock
+
+    return nullcontext() if replay else job_lock(config, job, on_wait=get_logger(job).info)
+
+
+def missed_daily_alert(config: Config, job: Job, now: datetime) -> None:
+    """The missed-run alert: sent by the first job after 3:30 PM if the day's picks weren't made."""
+    from src.bot.send import send_message
+    from src.logs import get_logger
+    from src.pipeline.alerts import check_missed_daily
+
+    text = check_missed_daily(job, now, send=lambda message: send_message(config, message))
+    if text:
+        get_logger("alerts").warning(text)
+
+
+REPLAY_NOTE = "\n(A replay: saved in {db}, never in the paper test's live.db.)"
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    from src.bot.send import send_message
+    from src.db import job_run
+    from src.pipeline.daily import run_daily
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "daily", replay):
+        now = now_utc()  # after any wait for the lock
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
+        try:
+            with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
+                result = run_daily(job, day, prediction_moment(day) if replay else now)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("daily", result.text)
+    if replay:
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
+    return 0
+
+
+def cmd_closing(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.closing import render_closing, run_closing
+    from src.pipeline.lock import JobLock
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "closing", replay) as lock:
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay)
+        # while it waits for a wave, the closing job lets go of the lock, so the hourly update can run
+        wait = lock.sleep if isinstance(lock, JobLock) else time.sleep
+        try:
+            with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_closing(job, day, now, wait=wait)
+                run.message = result.summary()
+            text = render_closing(job, day, result)
+        finally:
+            job.dbs.dispose()
+    report("closing", text)
+    if replay:
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
+    return 0
+
+
+def cmd_results(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.results import results_moment, run_results
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "results", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay)
+        try:
+            with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_results(job, day, results_moment(day, config.settings) if replay else now)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("results", result.text)
+    if replay:
+        print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.sources import open_job, resolve_day
+    from src.pipeline.update import render_update, run_update, update_moment
+    from src.timeutil import now_utc
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "update", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = update_moment(day, config.settings) if replay else now
+        job = open_job(config, ROOT, replay)
+        try:
+            with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_update(job, day, at)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("update", render_update(result, at, replay))
+    if replay:
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
+    return 0
+
+
+def cmd_odds(args: argparse.Namespace) -> int:
+    from datetime import timedelta
+
+    from src.pipeline.book_price import log_book_price
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "odds", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
+        job = open_job(config, ROOT, replay)
+        try:
+            logged = log_book_price(job, day, args.number, args.price, at)
+        finally:
+            job.dbs.dispose()
+    report("odds", logged.text)
+    return 0
+
+
+def log_action(args: argparse.Namespace, job_name: str, action: Callable[[Job, date, datetime], Any]) -> int:
+    """Run a bet-log action (placed, skip or note) on today's slate, or a replayed day's, one job at a time."""
+    from datetime import timedelta
+
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, job_name, replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
+        job = open_job(config, ROOT, replay)
+        try:
+            logged = action(job, day, at)
+        finally:
+            job.dbs.dispose()
+    report(job_name, logged.text)
+    return 0
+
+
+def cmd_placed(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_placed
+
+    return log_action(args, "placed", lambda job, day, at: log_placed(job, day, args.number, args.price,
+                                                                       args.stake, at))
+
+
+def cmd_skip(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_skip
+
+    return log_action(args, "skip", lambda job, day, at: log_skip(job, day, args.number, " ".join(args.reason), at))
+
+
+def cmd_note(args: argparse.Namespace) -> int:
+    from src.pipeline.bet_log import log_note
+
+    return log_action(args, "note", lambda job, day, at: log_note(job, day, args.number, " ".join(args.text), at))
+
+
+def cmd_tasks(args: argparse.Namespace) -> int:
+    from pathlib import PureWindowsPath
+
+    from src.pipeline.tasks import instructions, write_tasks
+    from src.timeutil import manila_today
+
+    config = load()
+    out = ROOT / "data" / "tasks"
+    written = write_tasks(config.settings, ROOT, out, manila_today().isoformat())
+    print(instructions(written, PureWindowsPath(out)))
+    if os.name != "nt":
+        print("\n(This isn't Windows: the files name this computer's folders. Run the command on the laptop.)")
     return 0
 
 
@@ -493,9 +824,11 @@ def build_parser() -> argparse.ArgumentParser:
         "train", help="walk-forward test LightGBM and the logistic regression; save the better one with a report",
         description="Predict each development season (2019-2025) with models trained only on earlier seasons, keep "
                     "LightGBM only if it beats the logistic regression, train the candidate through 2025, save it in "
-                    "models/ and write reports/model_report_<version>.md. 2026 is never read here.",
+                    "models/ and write reports/model_report_<version>.md. 2026 is never read here, except by "
+                    "--final: the one-time final exam, which predicts every 2026 game once with the saved model.",
     )
-    train.add_argument("--final", action="store_true", help="the one-time 2026 final exam (comes with Phase 5)")
+    train.add_argument("--final", action="store_true",
+                       help="the one-time 2026 final exam: the model part now, the market part once 2026's odds exist")
     train.set_defaults(func=cmd_train)
     models = commands.add_parser("models", help="list the saved models and which one is live")
     models.set_defaults(func=cmd_models)
@@ -514,6 +847,114 @@ def build_parser() -> argparse.ArgumentParser:
     predict.add_argument("--date", type=date_arg, required=True, help="the US date of the games (YYYY-MM-DD)")
     predict.add_argument("--version", help="use this saved model instead of the live one")
     predict.set_defaults(func=cmd_predict)
+    blend = commands.add_parser(
+        "blend", help="fit the blend of the market's chance and the model's; report success criterion 3",
+        description="Fit outcome ~ logit(market's no-vig chance at 3 PM) + logit(model's chance) on every development "
+                    "game with odds, using the model's walk-forward chances, and write reports/blend_<version>.md. "
+                    "--save writes the weights into config/settings.toml (refused while the paper test runs).",
+    )
+    blend.add_argument("--save", action="store_true", help="write the fitted weights into config/settings.toml")
+    blend.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    blend.set_defaults(func=cmd_blend)
+    backtest = commands.add_parser(
+        "backtest", help="replay each development season with odds day by day, as if the system had been live",
+        description="Replay picks, price checks, leans, stakes, results and the bankroll day by day for each "
+                    "development season with odds, and write reports/backtest_<date>.md with bankroll charts and "
+                    "every bet in a CSV. Nothing is written to live.db.",
+    )
+    backtest.add_argument("--from", dest="first", type=season_arg, help="first season (default: the first "
+                                                                         "development season)")
+    backtest.add_argument("--to", dest="last", type=season_arg, help="last season (default: the last development "
+                                                                      "season)")
+    backtest.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    backtest.set_defaults(func=cmd_backtest)
+    gate = commands.add_parser(
+        "gate", help="the go-live gate: PASS or NOT YET, with each bar's number, range and bar",
+        description="Check the Brief's four strict go-live bars (lean CLV, CLV at my book's prices, honest chances, "
+                    "reliable runs). Until the paper test logs its data it rehearses on the backtest, where it says "
+                    "NOT YET by design. Profit is shown but never decides; you make the final call.",
+    )
+    gate.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
+    gate.set_defaults(func=cmd_gate)
+    daily = commands.add_parser(
+        "daily", help="the 3 PM job: today's picks, price checks and leans (--date replays a past day)",
+        description="Make today's picks, price checks and shadow leans from the frozen model, the 3 PM odds and the "
+                    "money rules, and save each with a snapshot of its features and odds. A second run shows the "
+                    "saved picks again and changes nothing. --date replays a past day into data/replay.db.",
+    )
+    daily.add_argument("--date", type=date_arg, help="replay this past US date, like 2026-06-15")
+    daily.set_defaults(func=cmd_daily)
+    closing = commands.add_parser(
+        "closing", help="the closing odds, in up to 4 waves just before first pitch (--date replays a past day)",
+        description="Take the closing odds for the current slate: the games are grouped into at most 4 waves by "
+                    "start time, and each wave's odds are taken 5 minutes before its first game. Task Scheduler "
+                    "runs it every 15 minutes overnight; it calls The Odds API only when a wave is due.",
+    )
+    closing.add_argument("--date", type=date_arg, help="replay this past US date's waves, like 2026-06-15")
+    closing.set_defaults(func=cmd_closing)
+    results = commands.add_parser(
+        "results", help="grade finished picks, add CLV and the day's box scores (--date replays a past day)",
+        description="Grade every pick and parlay whose game is over (win, loss, push or void), add closing prices "
+                    "and CLV for picks, price checks, book prices and shadow leans, add the season's new box scores "
+                    "to data/mlb.db, and check the stop rules. Task Scheduler runs it at 2:00 PM Manila.",
+    )
+    results.add_argument("--date", type=date_arg, help="replay this past US date's grading, like 2026-06-15")
+    results.set_defaults(func=cmd_results)
+    update = commands.add_parser(
+        "update", help="check the day's picks again: new starters, postponements (--date replays a past day)",
+        description="Read the day's games from MLB again. A postponed or cancelled game cancels its picks; a new "
+                    "starting pitcher re-runs that game with the frozen model and a fresh odds check, and marks each "
+                    "pick still good or changed. Task Scheduler runs it every hour from 9 PM to 10 AM Manila.",
+    )
+    update.add_argument("--date", type=date_arg, help="replay this past US date's update, like 2026-06-15")
+    update.set_defaults(func=cmd_update)
+    odds = commands.add_parser(
+        "odds", help="log my book's price for a pick or price check, like: odds 3 1.95",
+        description="Log my book's decimal price for today's pick or price check NUMBER (the numbers are in the 3 PM "
+                    "report). The edge is worked out again at that price: a pick below 3% is dropped (don't bet "
+                    "it), and a price check at 3% or more becomes a strong pick if the day's limits allow. Every "
+                    "price is kept to measure its CLV.",
+    )
+    odds.add_argument("number", type=int, help="the pick's or price check's number, like 3")
+    odds.add_argument("price", type=float, help="my book's decimal odds, like 1.95")
+    odds.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    odds.set_defaults(func=cmd_odds)
+    placed = commands.add_parser(
+        "placed", help="log my bet on a pick or price check, like: placed 1 3.10 100",
+        description="Log that I bet today's pick or price check NUMBER at my book's decimal PRICE for STAKE PHP. "
+                    "It warns me if the price is below the lowest odds worth taking, or if I bet more, or more "
+                    "often, than the plan suggests. If I didn't log my book's price with odds first, this price "
+                    "counts as my book's price too. Nothing is bet anywhere: it's my own record.",
+    )
+    placed.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    placed.add_argument("price", type=float, help="my book's decimal odds, like 3.10")
+    placed.add_argument("stake", type=float, help="my stake in PHP, like 100")
+    placed.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    placed.set_defaults(func=cmd_placed)
+    skip = commands.add_parser(
+        "skip", help="log that I didn't bet a pick, and why, like: skip 1 price too low",
+        description="Log that I didn't bet today's pick or price check NUMBER, with my reason. A skipped pick is "
+                    "still graded on paper, so we can see later whether skipping helped.",
+    )
+    skip.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    skip.add_argument("reason", nargs="+", help="why, like: price too low")
+    skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    skip.set_defaults(func=cmd_skip)
+    note = commands.add_parser(
+        "note", help="save a note on a pick, like: note 1 ArenaPlus only had 3.00",
+        description="Save a note on today's pick or price check NUMBER.",
+    )
+    note.add_argument("number", type=int, help="the pick's or price check's number, like 1")
+    note.add_argument("text", nargs="+", help="the note")
+    note.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    note.set_defaults(func=cmd_note)
+    tasks = commands.add_parser(
+        "tasks", help="write the Windows Task Scheduler entries for the four jobs, and how to add them",
+        description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
+                    "the times from the [pipeline] settings, waking the laptop and catching up on missed starts. "
+                    "Prints the schtasks lines that add them to Windows.",
+    )
+    tasks.set_defaults(func=cmd_tasks)
     return parser
 
 

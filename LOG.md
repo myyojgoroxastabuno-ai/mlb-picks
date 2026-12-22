@@ -2,6 +2,24 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-22 (1:15 PM), Claude (cloud session for Myyo)
+
+- Done: Phase 7's mock-ups, written before any Phase 7 code as the phase file asks: every message type (the 3 PM picks, updates, postponements, results, the weekly summary and alerts), every command reply, the overbetting warnings and 11 choices to confirm, in the Claude Doc "Project PS5: Telegram messages for approval (Phase 7)". The numbers come from the real 2025 replays, including a replayed week (7 to 13 July). Phase 7's steps are in PROGRESS.md.
+- Next: Myyo's OK on the mock-ups (or changes), then Phase 7 step 1 (`messages.py`).
+- Problems: none new. The replayed week's 21 picks were all home teams too (the home lean, in Notes).
+
+## 2026-12-22 (1:02 PM), Claude (cloud session for Myyo)
+
+- Done: Phase 6 steps 1 to 8, one commit each: the results job (grading, CLV, box scores into the history, the bankroll and stop rules), the 3 PM daily job (picks, price checks, parlay, leans and snapshots, one run a date), the hourly update job (starter changes, postponements), closing odds in up to 4 waves, the odds budget (under 400 credits a month), my book's price (`odds N PRICE`), the parity test on 20 real 2026 games (identical features), and `python manage.py tasks` for Windows Task Scheduler, with one job at a time and the missed-run alert. Real replays of 1 and 2 July and 10 August 2025 ran end to end. 725 tests pass.
+- Next: Myyo approves the Phase 7 message mock-ups (Telegram); the Phase 6 partner checks in the README (first-pitch times, no duplicates, Task Scheduler on the laptop); the home-lean decision before the paper test; merging PR #4.
+- Problems: the replays found that MLB moves a rained-out game's official date to its make-up day, so the slate dropped the game and its pick would have stayed open (fixed, with a test in MLB's real shape). The cloud copy's history had temporary player IDs (fixed there; the health check now catches it). All 17 replayed picks and price checks were home teams.
+
+## 2026-12-22 (1:15 AM), Claude (cloud session for Myyo)
+
+- Done: Phase 5 steps 1 to 10, one commit each: odds math, the blend (criterion 3 season by season, `blend --save`), edge and minimum odds, fixed stakes, the day's picks, price checks and parlay, shadow leans in `live.db`, both stop rules, the day-by-day backtest with its report, the go-live gate, and the one-time final exam. Real runs: the blend's model weight is +0.229 (range -0.285 to +0.744: can't tell yet) and its weights are in `[blend]`; the 2025 backtest made +6.6% ROI on 188 picks (likely -10.3% to +22.7%), picks' CLV -0.14%, shadow leans' CLV +0.73 points; the gate rehearsal says NOT YET by design. The exam's model part ran once on all 2,469 games of 2026: log loss 0.6825 against Elo with starters' 0.6814, so criterion 2's 2026 part is not met. 588 tests pass.
+- Next: Myyo reads the Phase 5 reports and decides about the home lean (see Notes) before the paper test; the Phase 5 partner checks in the README; Phase 6 when Myyo says. The exam's market part runs once when the paid month brings 2026's odds.
+- Problems: 185 of the backtest's 188 picks were home teams. The blend's intercept and the model's calibration both come from 2025 alone, a strong home year (54.3%), and in 2026 home teams won only 52.9%. Not changed, since the design was fixed before the results; written up in `docs/decisions.md` and PROGRESS Notes.
+
 ## 2026-12-21 (11:30 PM), Claude (cloud session for Myyo)
 
 - Done: Phase 4 steps 1 to 6 (moneyline): the locked dataset, metrics with a paired bootstrap, sigmoid calibration, the baselines and the logistic regression, walk-forward training with every range checked in code, reasons from SHAP values, saved models with `promote` and `rollback`, `predict --date`, and the model report with reliability charts. Ran on the real history in the cloud: the logistic regression won (0.6748 against LightGBM's 0.6754) and is saved as candidate `ml-20261221-1`; success criterion 2 is not met (gain over Elo with starters +0.0007, range -0.0004 to +0.0018). 491 tests pass.

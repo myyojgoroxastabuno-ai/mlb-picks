@@ -123,8 +123,9 @@ class Registry:
             n += 1
         return f"{stem}-{n}"
 
-    def final_exam_done(self) -> bool:
-        return any(e.final_exam for e in self.entries)
+    def final_exam_done(self, market: str = MONEYLINE) -> bool:
+        """Whether this market's final exam (its model part) has run; each market has its own exam."""
+        return any(e.market == market and e.final_exam and e.final_exam.get("model") for e in self.entries)
 
 
 # ---------------------------------------------------------------- saving and loading models

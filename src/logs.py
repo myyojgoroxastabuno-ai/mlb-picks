@@ -139,8 +139,9 @@ def setup_logging(
     to_file = DailyFileHandler(logs_dir, clock=clock)
     to_file.setFormatter(ManilaFormatter("%(asctime)s  %(levelname)-7s  %(name)s: %(message)s", with_date=True))
     handlers: list[logging.Handler] = [to_file]
-    if console:
-        to_screen = logging.StreamHandler(stream or sys.stderr)
+    screen = stream or sys.stderr  # None under pythonw.exe (a scheduled job): then the file only
+    if console and screen is not None:
+        to_screen = logging.StreamHandler(screen)
         to_screen.setFormatter(ConsoleFormatter())
         to_screen.addFilter(shown_on_screen)
         handlers.append(to_screen)

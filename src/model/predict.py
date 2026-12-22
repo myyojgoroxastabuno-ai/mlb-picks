@@ -14,6 +14,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Any
 
 import numpy as np
 from sqlalchemy import Engine, select
@@ -22,8 +23,9 @@ from sqlalchemy.orm import Session
 
 from src.data.tables import Game
 from src.db import ModelPrediction
-from src.features.build import Names
-from src.model.dataset import MONEYLINE, Dataset, NoFeaturesError, load_dataset
+from src.features.build import Names, feature_version, make_groups
+from src.features.timeline import GameInfo, GameResult, Lookups, walk
+from src.model.dataset import MONEYLINE, Dataset, NoFeaturesError, load_dataset, market_columns
 from src.model.explain import GameNames, reasons, row_values
 from src.model.registry import Entry, Registry, RegistryError, SavedModel, load_model
 
@@ -106,7 +108,7 @@ def predict_day(engine: Engine, settings: object, registry: Registry, day: date,
                 version: str | None = None) -> tuple[Entry, list[GamePrediction]]:
     entry = choose(registry, version)
     try:
-        data = day_data(engine, settings, day, registry.final_exam_done())
+        data = day_data(engine, settings, day, registry.final_exam_done(entry.market))
     except NoFeaturesError:
         return entry, []
     if not len(data):
@@ -150,3 +152,64 @@ def logged_chances(engine: Engine, version: str, market: str = MONEYLINE, kind: 
         rows = session.execute(select(ModelPrediction.game_id, ModelPrediction.home_chance).where(
             ModelPrediction.model_version == version, ModelPrediction.market == market, ModelPrediction.kind == kind))
         return {game_id: chance for game_id, chance in rows}
+
+
+# ---------------------------------------------------------------- live games (Phase 6)
+
+
+@dataclass
+class LivePredictions:
+    """Today's chances from the frozen model, with exactly the features they were made from."""
+
+    entry: Entry
+    feature_version: str
+    predictions: dict[str, GamePrediction]  # by game ID
+    features: dict[str, dict[str, float | None]]  # by game ID: every feature the model's market uses
+
+
+def live_dataset(games: Sequence[GameInfo], values: dict[str, dict[str, float | None]], columns: list[str],
+                 version: str) -> Dataset:
+    """Games that haven't been played yet as the model's number table (results unknown)."""
+    n = len(games)
+    nan = np.full(n, np.nan)
+    return Dataset(
+        columns=list(columns), game_ids=[g.game_id for g in games],
+        seasons=np.array([g.season for g in games], dtype=int),
+        dates=np.array([g.us_date for g in games], dtype="datetime64[D]"),
+        away_team=np.array([g.away_team_id for g in games], dtype=int),
+        home_team=np.array([g.home_team_id for g in games], dtype=int),
+        X=np.array([[np.nan if values[g.game_id].get(c) is None else values[g.game_id][c] for c in columns]
+                    for g in games], dtype=float).reshape(n, len(columns)),
+        home_win=nan.copy(), away_runs=nan.copy(), home_runs=nan.copy(),
+        scheduled_innings=np.array([g.scheduled_innings for g in games], dtype=int), feature_version=version)
+
+
+def predict_games(settings: Any, results: Sequence[GameResult], lookups: Lookups, registry: Registry, entry: Entry,
+                  games: Sequence[GameInfo], names: dict[str, GameNames]) -> LivePredictions:
+    """Chances for games of one US date that haven't started, from only the games finished on earlier dates.
+
+    The same feature walk as training (src/features/timeline.py), so a live game's numbers are made
+    exactly as a past game's were. games carry the probable starters.
+    """
+    if not games:
+        return LivePredictions(entry, feature_version(settings), {}, {})
+    day = games[0].us_date
+    if any(g.us_date != day for g in games):
+        raise ValueError("predict_games works on one US date at a time")
+    known = [r for r in results if r.known_on < day]  # nothing from the same date, nothing later
+    walked = {g.game_id: v for g, v in walk(known, games, make_groups(settings, lookups))}
+    columns = market_columns(entry.market)
+    version = feature_version(settings)
+    data = live_dataset(games, walked, columns, version)
+    saved = load_model(registry, entry)
+    found = predict_data(saved, data, names)
+    features = {g.game_id: {c: _plain_number(walked[g.game_id].get(c)) for c in columns} for g in games}
+    return LivePredictions(entry, version, {p.game_id: p for p in found}, features)
+
+
+def _plain_number(value: Any) -> float | None:
+    """A feature value for a snapshot: None stays None, numbers keep 6 significant digits."""
+    if value is None:
+        return None
+    number = float(value)
+    return None if number != number else float(f"{number:.6g}")

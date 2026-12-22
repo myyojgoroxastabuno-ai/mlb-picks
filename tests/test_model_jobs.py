@@ -133,8 +133,6 @@ def test_the_model_commands(trained, monkeypatch, capsys):
         monkeypatch.setenv(name, value)
     assert manage.main(["models"]) == 0
     assert result.entry.version in capsys.readouterr().out
-    assert manage.main(["train", "--final"]) == 1
-    assert "comes with Phase 5" in capsys.readouterr().out
     assert manage.main(["promote", result.entry.version]) == 0
     assert "now the live moneyline model" in capsys.readouterr().out
     assert manage.main(["predict", "--date", "2025-04-01"]) == 0
