@@ -20,6 +20,7 @@
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
+    python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -623,6 +624,26 @@ def cmd_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_odds(args: argparse.Namespace) -> int:
+    from datetime import timedelta
+
+    from src.pipeline.book_price import log_book_price
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    now = now_utc()
+    day, replay = resolve_day(args.date, now, config.settings)
+    at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
+    job = open_job(config, ROOT, replay)
+    try:
+        logged = log_book_price(job, day, args.number, args.price, at)
+    finally:
+        job.dbs.dispose()
+    print(logged.text)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -777,6 +798,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     update.add_argument("--date", type=date_arg, help="replay this past US date's update, like 2026-06-15")
     update.set_defaults(func=cmd_update)
+    odds = commands.add_parser(
+        "odds", help="log my book's price for a pick or price check, like: odds 3 1.95",
+        description="Log my book's decimal price for today's pick or price check NUMBER (the numbers are in the 3 PM "
+                    "report). The edge is worked out again at that price: a pick below 3% is dropped (don't bet "
+                    "it), and a price check at 3% or more becomes a strong pick if the day's limits allow. Every "
+                    "price is kept to measure its CLV.",
+    )
+    odds.add_argument("number", type=int, help="the pick's or price check's number, like 3")
+    odds.add_argument("price", type=float, help="my book's decimal odds, like 1.95")
+    odds.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
+    odds.set_defaults(func=cmd_odds)
     return parser
 
 
