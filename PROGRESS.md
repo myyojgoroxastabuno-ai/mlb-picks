@@ -1,10 +1,30 @@
 # Progress
 
-**Working now:** nobody. Claude's cloud session finished Phase 5 at 1:15 AM Tue 22 Dec, Manila, and waits for Myyo before Phase 6.
+**Working now:** Claude (cloud session for Myyo), since 11:30 AM Tue 22 Dec, Manila
 
-## Current phase: Phase 5, the blend, betting rules, backtest and gate: built, waiting for the checks
+## Current phase: Phase 6, the daily pipeline, updates and results
 
-The full steps are in [phases/phase-5.md](phases/phase-5.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
+The full steps are in [phases/phase-6.md](phases/phase-6.md). Each step is ticked with a one-line note once it's built, tested, committed and pushed.
+
+- [ ] 1. `results` (about 2:00 PM Manila, after the US day ends): add yesterday’s box scores through the same internal format as Retrosheet, grade yesterday’s picks (win, loss, push or void), update the bankroll, streaks and stop rules, and record closing prices and CLV for picks, leans and the book prices I logged.
+- [ ] 2. `daily` (3:00 PM): health check, today’s games and probable starters, the weather forecast, odds, features, predictions from the frozen model, the blend, picks, price checks and leans. Save a snapshot of each pick’s and lean’s exact features, odds and model version.
+- [ ] 3. `update` (every hour from 9:00 PM to 10:00 AM): re-run a game if a starting pitcher changes or the game is postponed, and mark each pick “still good”, “changed” or “cancelled”. Lineup checks wait for version 2.
+- [ ] 4. `closing`: group the day’s games into at most 4 waves by start time (setting) and take one odds snapshot 5 minutes before each wave’s first game, filtered by start time so it covers only that wave; store each snapshot’s time. These are the closing prices for CLV. Run it every 15 minutes from 10:30 PM to 10:30 AM; it calls the API only when a wave is due.
+- [ ] 5. Odds budget: under 400 credits a month (setting). At 3 PM, one call covers the whole slate, moneyline and totals, naming Pinnacle plus up to 9 other books: 2 credits. Call a single game again only for a pick that needs a re-check. Count credits from the response headers and stop before the limit; if credits run short, keep closing prices for picks and leans first.
+- [ ] 6. My book’s price: every pick and price check shows the lowest odds worth taking. When I send my book’s price with `/odds` (Phase 7), recompute the edge and stake, log the price so the results job can measure its CLV, and turn a price check into a strong pick if the edge reaches 3%.
+- [ ] 7. The parity test: parse 20 games from 2026 both from Retrosheet and from the MLB Stats API, and require identical features.
+- [ ] 8. Windows Task Scheduler for the four jobs, with “Wake the computer to run this task” and “Run task as soon as possible after a scheduled start is missed” turned on, and the laptop plugged in on game nights. If `daily` hasn’t run by 3:30 PM, the next job sends me a missed-run alert.
+
+**Done when** (copied from the phase file)
+
+- [ ] Replays of 3 past days run end to end, and the picks, price checks and leans look sensible.
+- [ ] The parity test passes on 20 games from 2026.
+- [ ] Task Scheduler runs the jobs on my laptop, and credit use stays inside the budget.
+- [ ] **Partner check:** first-pitch times are right in Manila time for a night game and a game after midnight, and two runs of `daily` leave no duplicate picks.
+
+## Phase 5, the blend, betting rules, backtest and gate: built, waiting for the checks
+
+The full steps are in [phases/phase-5.md](phases/phase-5.md). All 10 steps are built, run on the real data in the cloud and pushed (PR #4).
 
 - [x] 1. `odds.py`: implied probability (1 ÷ decimal odds), fair probabilities with the bookmaker’s margin (“vig”) removed, and American to decimal odds. Note: Implied chance, the bookmaker's margin, no-vig chances, American odds and the reference haircut, re-using Phase 2's formulas.
 - [x] 2. `blend.py`: fit result \~ logit(market no-vig chance at 3 PM) + logit(model) on the development seasons with odds (2021–2025), and report the model’s weight with its 95% range (success criterion 3). The blended chance uses these weights, stored as settings. Note: Fitted by maximum likelihood on the walk-forward chances and the stored odds; criterion 3 read season by season; `python manage.py blend` writes reports/blend_<version>.md and `--save` writes [blend] (refused during the paper test). Design rules for all of Phase 5 are in docs/decisions.md, written before any real result.
