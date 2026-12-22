@@ -1,6 +1,6 @@
 # Progress
 
-**Working now:** Claude (cloud session for Myyo), since 2:28 PM Dec 22 (Manila): Phase 7 step 6, then the checks. Phases 5 and 6 are merged (PR #4); the home-bonus change and Phase 7's rest are on PR #5.
+**Working now:** nobody (Claude's cloud session stopped at 4:45 PM Dec 22, Manila: Phase 7 is built on PR #5, waiting for Myyo's merge and the checks).
 
 ## Current phase: Phase 7, the Telegram bot and bet logging: built, waiting for the checks
 
