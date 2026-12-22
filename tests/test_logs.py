@@ -91,3 +91,13 @@ def test_file_only_lines_skip_the_screen(tmp_path):
     get_logger("hello").error("hello failed: Telegram refused", extra=FILE_ONLY)
     assert "Telegram refused" in next(tmp_path.glob("*.log")).read_text(encoding="utf-8")
     assert screen.getvalue() == ""
+
+
+def test_without_a_screen_lines_still_reach_the_file(tmp_path, monkeypatch):
+    # pythonw.exe (how Task Scheduler runs the jobs) has no screen: sys.stderr is None
+    monkeypatch.setattr("sys.stderr", None)
+    clock = Clock(datetime(2027, 4, 1, 7, 0, tzinfo=UTC))
+    root = setup_logging(tmp_path / "logs", clock=clock)
+    get_logger("daily").warning("No odds yet")
+    assert len(root.handlers) == 1  # the file only
+    assert "WARNING  ps5.daily: No odds yet" in (tmp_path / "logs" / "2027-04-01.log").read_text(encoding="utf-8")

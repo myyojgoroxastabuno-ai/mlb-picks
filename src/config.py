@@ -258,7 +258,7 @@ def check_settings(settings: Settings) -> None:
     if not isinstance(settings.features.elo.margin_of_victory, bool):
         problems.append("features.elo.margin_of_victory should be true or false")
     for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed",
-                 "pipeline.closing_minutes_before", "pipeline.early_start_minutes"):
+                 "pipeline.closing_minutes_before", "pipeline.early_start_minutes", "pipeline.lock_wait_minutes"):
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             problems.append(f"{name} = {value!r} should be a whole number of at least 0")

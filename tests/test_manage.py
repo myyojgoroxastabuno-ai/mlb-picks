@@ -158,3 +158,22 @@ def test_switches_to_the_project_venv_only_when_needed(tmp_path):
     assert manage.venv_switch(["doctor"], tmp_path, "/usr", {}) == [str(python), str(tmp_path / "manage.py"), "doctor"]
     assert manage.venv_switch(["doctor"], tmp_path, str(tmp_path / ".venv"), {}) is None  # already inside
     assert manage.venv_switch(["doctor"], tmp_path, "/usr", {"PS5_NO_VENV_SWITCH": "1"}) is None
+
+
+def test_a_job_report_also_goes_to_the_log_file(project, monkeypatch, capsys):
+    from src.logs import setup_logging
+
+    setup_logging(project / "logs")
+    manage.report("daily", "No picks today.\nThe edges were too small.")
+    assert capsys.readouterr().out == "No picks today.\nThe edges were too small.\n"
+    [log_file] = (project / "logs").iterdir()
+    assert "ps5.daily: Report:\nNo picks today.\nThe edges were too small." in log_file.read_text(encoding="utf-8")
+
+
+def test_scheduled_runs_have_no_screen(monkeypatch):
+    # pythonw.exe gives no sys.stdout or sys.stderr: printing and the UTF-8 switch must not fail
+    monkeypatch.setattr("sys.stdout", None)
+    monkeypatch.setattr("sys.stderr", None)
+    manage.utf8_output()
+    print("nowhere")
+    assert manage.explain_error(RuntimeError("boom"), ["daily"]) == 1

@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -48,11 +48,12 @@ from src.model.dataset import MONEYLINE
 from src.model.explain import GameNames
 from src.model.predict import LivePredictions, predict_games
 from src.model.registry import Entry, Registry
+from src.pipeline.alerts import deadline
 from src.pipeline.closing import outside_window
 from src.pipeline.ledger import ledger_now
 from src.pipeline.sources import Job
 from src.pipeline.tables import OPEN, PICK, PRICE_CHECK, DayRun, OddsCall, Parlay, Pick, Snapshot
-from src.timeutil import MANILA, UTC, format_manila, prediction_moment
+from src.timeutil import format_manila, prediction_moment
 
 SIDES = ("home", "away")
 
@@ -114,12 +115,6 @@ def choose_model(registry: Registry, market: str = MONEYLINE) -> tuple[Entry | N
         return latest, (f"No model is live yet, so the newest candidate {latest.version} made these chances. "
                         f"Before the paper test starts, make it live: python manage.py promote {latest.version}")
     return None, "No saved model yet, so no chances: train one with python manage.py train"
-
-
-def deadline(day: date, settings: Any) -> datetime:
-    """The picks deadline for a US date: 3:30 PM Manila that day (go-live bar 4d), in UTC."""
-    clock = time.fromisoformat(settings.success.picks_deadline_manila)
-    return datetime.combine(day, clock, tzinfo=MANILA).astimezone(UTC)
 
 
 Predictor = Callable[[Job, Entry, list[SlateGame], dict[str, WeatherInfo]], LivePredictions]

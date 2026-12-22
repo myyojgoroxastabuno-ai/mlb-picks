@@ -21,6 +21,7 @@
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
+    python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -33,13 +34,16 @@ import logging
 import os
 import subprocess
 import sys
+import time
 import traceback
-from datetime import date
+from contextlib import AbstractContextManager, nullcontext
+from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from src.config import Config
+    from src.pipeline.sources import Job
 
 ROOT = Path(__file__).resolve().parent
 NO_SWITCH = "PS5_NO_VENV_SWITCH"  # set to 1 to stop the automatic switch to .venv
@@ -533,6 +537,36 @@ def cmd_gate(args: argparse.Namespace) -> int:
     return 0
 
 
+def report(job: str, text: str) -> None:
+    """Print a job's report, and keep a copy in today's log file: a scheduled run has no screen."""
+    from src.logs import FILE_ONLY, get_logger
+
+    print(text)
+    get_logger(job).info("Report:\n%s", text, extra=FILE_ONLY)
+
+
+def pipeline_lock(config: Config, job: str, replay: bool) -> AbstractContextManager[object]:
+    """data/job.lock for a live run, so two jobs never run at once. A replay writes replay.db: no lock needed."""
+    from src.logs import get_logger
+    from src.pipeline.lock import job_lock
+
+    return nullcontext() if replay else job_lock(config, job, on_wait=get_logger(job).info)
+
+
+def missed_daily_alert(config: Config, job: Job, now: datetime) -> None:
+    """The missed-run alert: sent by the first job after 3:30 PM if the day's picks weren't made."""
+    from src.bot.send import send_message
+    from src.logs import get_logger
+    from src.pipeline.alerts import check_missed_daily
+
+    text = check_missed_daily(job, now, send=lambda message: send_message(config, message))
+    if text:
+        get_logger("alerts").warning(text)
+
+
+REPLAY_NOTE = "\n(A replay: saved in {db}, never in the paper test's live.db.)"
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from src.bot.send import send_message
     from src.db import job_run
@@ -541,41 +575,49 @@ def cmd_daily(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc, prediction_moment
 
     config = load()
-    now = now_utc()
-    day, replay = resolve_day(args.date, now, config.settings)
-    job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
-    try:
-        with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
-            result = run_daily(job, day, prediction_moment(day) if replay else now)
-            run.message = result.summary()
-    finally:
-        job.dbs.dispose()
-    print(result.text)
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "daily", replay):
+        now = now_utc()  # after any wait for the lock
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
+        try:
+            with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
+                result = run_daily(job, day, prediction_moment(day) if replay else now)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("daily", result.text)
     if replay:
-        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
 
 
 def cmd_closing(args: argparse.Namespace) -> int:
     from src.db import job_run
     from src.pipeline.closing import render_closing, run_closing
+    from src.pipeline.lock import JobLock
     from src.pipeline.sources import open_job, resolve_day
     from src.timeutil import now_utc
 
     config = load()
-    now = now_utc()
-    day, replay = resolve_day(args.date, now, config.settings)
-    job = open_job(config, ROOT, replay)
-    try:
-        with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
-            result = run_closing(job, day, now)
-            run.message = result.summary()
-        text = render_closing(job, day, result)
-    finally:
-        job.dbs.dispose()
-    print(text)
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "closing", replay) as lock:
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay)
+        # while it waits for a wave, the closing job lets go of the lock, so the hourly update can run
+        wait = lock.sleep if isinstance(lock, JobLock) else time.sleep
+        try:
+            with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_closing(job, day, now, wait=wait)
+                run.message = result.summary()
+            text = render_closing(job, day, result)
+        finally:
+            job.dbs.dispose()
+    report("closing", text)
     if replay:
-        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
 
 
@@ -586,16 +628,19 @@ def cmd_results(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc
 
     config = load()
-    now = now_utc()
-    day, replay = resolve_day(args.date, now, config.settings)
-    job = open_job(config, ROOT, replay)
-    try:
-        with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
-            result = run_results(job, day, results_moment(day, config.settings) if replay else now)
-            run.message = result.summary()
-    finally:
-        job.dbs.dispose()
-    print(result.text)
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "results", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        job = open_job(config, ROOT, replay)
+        try:
+            with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_results(job, day, results_moment(day, config.settings) if replay else now)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("results", result.text)
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
     return 0
@@ -608,19 +653,22 @@ def cmd_update(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc
 
     config = load()
-    now = now_utc()
-    day, replay = resolve_day(args.date, now, config.settings)
-    at = update_moment(day, config.settings) if replay else now
-    job = open_job(config, ROOT, replay)
-    try:
-        with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
-            result = run_update(job, day, at)
-            run.message = result.summary()
-    finally:
-        job.dbs.dispose()
-    print(render_update(result, at, replay))
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "update", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = update_moment(day, config.settings) if replay else now
+        job = open_job(config, ROOT, replay)
+        try:
+            with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
+                missed_daily_alert(config, job, now)
+                result = run_update(job, day, at)
+                run.message = result.summary()
+        finally:
+            job.dbs.dispose()
+    report("update", render_update(result, at, replay))
     if replay:
-        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+        print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
 
 
@@ -632,15 +680,32 @@ def cmd_odds(args: argparse.Namespace) -> int:
     from src.timeutil import now_utc, prediction_moment
 
     config = load()
-    now = now_utc()
-    day, replay = resolve_day(args.date, now, config.settings)
-    at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
-    job = open_job(config, ROOT, replay)
-    try:
-        logged = log_book_price(job, day, args.number, args.price, at)
-    finally:
-        job.dbs.dispose()
-    print(logged.text)
+    _, replay = resolve_day(args.date, now_utc(), config.settings)
+    with pipeline_lock(config, "odds", replay):
+        now = now_utc()
+        day, replay = resolve_day(args.date, now, config.settings)
+        at = prediction_moment(day) + timedelta(minutes=30) if replay else now  # a replay: 3:30 PM that day
+        job = open_job(config, ROOT, replay)
+        try:
+            logged = log_book_price(job, day, args.number, args.price, at)
+        finally:
+            job.dbs.dispose()
+    report("odds", logged.text)
+    return 0
+
+
+def cmd_tasks(args: argparse.Namespace) -> int:
+    from pathlib import PureWindowsPath
+
+    from src.pipeline.tasks import instructions, write_tasks
+    from src.timeutil import manila_today
+
+    config = load()
+    out = ROOT / "data" / "tasks"
+    written = write_tasks(config.settings, ROOT, out, manila_today().isoformat())
+    print(instructions(written, PureWindowsPath(out)))
+    if os.name != "nt":
+        print("\n(This isn't Windows: the files name this computer's folders. Run the command on the laptop.)")
     return 0
 
 
@@ -809,6 +874,13 @@ def build_parser() -> argparse.ArgumentParser:
     odds.add_argument("price", type=float, help="my book's decimal odds, like 1.95")
     odds.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     odds.set_defaults(func=cmd_odds)
+    tasks = commands.add_parser(
+        "tasks", help="write the Windows Task Scheduler entries for the four jobs, and how to add them",
+        description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
+                    "the times from the [pipeline] settings, waking the laptop and catching up on missed starts. "
+                    "Prints the schtasks lines that add them to Windows.",
+    )
+    tasks.set_defaults(func=cmd_tasks)
     return parser
 
 
