@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-22 (5:05 PM), Claude (cloud session for Myyo)
+
+- Done: Myyo merged PR #5 (Phase 7) and PR #6, which adds a simple menu: double-click `PS5.bat` (or run `python manage.py menu`) and pick a number. `python manage.py tasks --add` now adds the Task Scheduler entries without pasting. 924 tests pass.
+- Next: on the laptop, run `git pull`, double-click `PS5.bat` and choose "Check that everything works". Then do the Phase 7 checks in the README and decide which model to promote before Opening Day.
+- Problems: none new.
+
 ## 2026-12-22 (4:45 PM), Claude (cloud session for Myyo)
 
 - Done: Phase 7 steps 1, 2, 3, 5 and 6 on PR #5 (step 4 was merged in PR #4). That covers the 3 PM message and the other five message types through an outbox; the alerts; the Telegram commands; the listener (`python manage.py bot`, a 5th Task Scheduler entry); and the launch. The launch is the start date of Wed 24 Mar 2027 for 8 weeks, the gate's verdict sent after the last day, bar 4d counting the message's arrival by 3:30 PM, `launch-check` and `docs/when-something-breaks.md`. 898 tests pass.
