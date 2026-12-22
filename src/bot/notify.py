@@ -1,7 +1,7 @@
 """Hand the jobs' messages to the outbox (src/bot/outbox.py), which sends each one once.
 
-The daily job calls send_daily() after the 3 PM run is saved, and the update job calls
-send_update() with its changes. Every live job first calls send_waiting(), which tries again
+The daily job calls send_daily() after the 3 PM run is saved, the update job send_update()
+with its changes, and the results job send_results(). Every live job first calls send_waiting(), which tries again
 the messages Telegram didn't take in the last messages.retry_hours hours (no internet at 3 PM,
 say).
 
@@ -19,12 +19,37 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.bot.messages import UpdateView, daily_message, mlb_reason, short_names, titles, update_text
+from src.bot.messages import (
+    ResultLine,
+    ResultsDay,
+    ResultsView,
+    UpdateView,
+    daily_message,
+    mlb_reason,
+    results_text,
+    short_names,
+    titles,
+    update_text,
+)
 from src.bot.outbox import Delivery, Send, deliver, flush
 from src.data.errors import DataError
 from src.data.teams import TeamCodes
+from src.db import ShadowLean
+from src.pipeline.results import Results, profit_for, side_outcome
 from src.pipeline.sources import Job
-from src.pipeline.tables import PICK, DayRun, LiveGame, Parlay, Pick
+from src.pipeline.tables import (
+    DROPPED,
+    PICK,
+    PLACED,
+    PRICE_CHECK,
+    Bet,
+    DayRun,
+    LiveGame,
+    OddsCall,
+    OddsQuote,
+    Parlay,
+    Pick,
+)
 from src.pipeline.update import Updated
 
 
@@ -103,3 +128,67 @@ def send_update(job: Job, result: Updated, at: datetime, send: Send | None) -> D
         return None
     first = min(u.update_id for u in result.updates if u.update_id is not None)
     return deliver(job.dbs.live, f"update:{first}", "update", result.day, text, at, send)
+
+
+def _result_day(session: Session, job: Job, teams: TeamCodes | None, day: date, main: bool,
+                graded: set[int]) -> ResultsDay:
+    """One date's part of the results message: on the main date everything, on an earlier one what was graded now."""
+    picks = list(session.scalars(select(Pick).where(Pick.us_date == day).order_by(Pick.number)))
+    games = {g.game_id: g for g in session.scalars(select(LiveGame).where(LiveGame.us_date == day))}
+    mine: dict[int, list[Bet]] = {}
+    for bet in session.scalars(select(Bet).where(Bet.us_date == day, Bet.action == PLACED).order_by(Bet.id)):
+        mine.setdefault(bet.pick_id, []).append(bet)
+    out = ResultsDay(day)
+    for pick in picks:
+        bets = mine.get(pick.id, [])
+        if (pick.kind == PICK and not main and pick.id not in graded) or (pick.kind != PICK and not bets):
+            continue
+        game = games.get(pick.game_id)
+        title, _ = titles(pick, game, short_names(game, teams))
+        if game is not None and game.game_number:
+            title = title.replace(f", game {game.game_number}", f" (game {game.game_number})")
+        outcome = pick.outcome or side_outcome(pick.market, pick.side, pick.line, game)  # type: ignore[arg-type]
+        own = [(int(b.stake or 0), float(b.price or 0), profit_for(outcome, b.stake or 0, b.price or 0)
+                if outcome else None) for b in bets]
+        out.lines.append(ResultLine(pick.number, title, pick.kind == PICK, pick.price,
+                                    pick.outcome if pick.kind == PICK else outcome, pick.profit, pick.clv,
+                                    dropped=pick.state == DROPPED, mine=own))
+    parlay = session.scalars(select(Parlay).where(Parlay.us_date == day)).one_or_none()
+    if parlay is not None and (main or parlay.outcome is not None):
+        out.parlay = (len(json.loads(parlay.legs)), parlay.outcome, parlay.profit)
+    if main:
+        out.checks_clv = [p.clv for p in picks if p.kind == PRICE_CHECK and p.clv is not None and p.id not in mine]
+        clvs = [x.clv for x in session.scalars(select(ShadowLean).where(ShadowLean.us_date == day))
+                if x.clv is not None]
+        out.leans, out.leans_clv = len(clvs), (sum(clvs) / len(clvs) if clvs else None)
+        run = session.get(DayRun, day)
+        if run is not None and run.status != "no_games":
+            played = {g for g, x in games.items() if x.state not in ("postponed", "cancelled")}
+            closed = set(session.scalars(select(OddsQuote.game_id).join(OddsCall, OddsQuote.call_id == OddsCall.id)
+                                         .where(OddsCall.us_date == day, OddsCall.kind == "closing")))
+            out.played, out.closed = len(played), len(played & closed)
+    return out
+
+
+def results_view(job: Job, result: Results) -> ResultsView:
+    """The results run's dates: the main one in full, earlier ones (a suspended game, say) for what was graded now."""
+    teams = team_codes(job)
+    graded = set(result.graded.picks)
+    days = []
+    with Session(job.dbs.live) as session:
+        for day in sorted(set(result.graded.dates)):
+            main = day == result.day
+            if main or day in result.graded.parlays or session.scalars(
+                    select(Pick.id).where(Pick.us_date == day, Pick.id.in_(graded))).first() is not None:
+                days.append(_result_day(session, job, teams, day, main, graded))
+    risk = result.ledger.risk
+    return ResultsView(days, result.ledger.bankroll, float(risk.start), int(risk.streak), result.ledger.paused,
+                       job.replay)
+
+
+def send_results(job: Job, result: Results, at: datetime, send: Send | None) -> Delivery | None:
+    """Send the results message once. None on a day with nothing to report."""
+    text = results_text(results_view(job, result))
+    if text is None:
+        return None
+    return deliver(job.dbs.live, f"results:{result.day.isoformat()}", "results", result.day, text, at, send)

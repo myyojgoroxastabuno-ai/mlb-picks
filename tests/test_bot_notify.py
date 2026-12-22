@@ -9,10 +9,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.bot.notify import daily_key, send_daily, send_update, send_waiting, team_codes
+from src.bot.notify import daily_key, send_daily, send_results, send_update, send_waiting, team_codes
 from src.db import Incident, open_databases
 from src.model.registry import Registry
+from src.pipeline.bet_log import log_placed
 from src.pipeline.daily import run_daily
+from src.pipeline.results import run_results
 from src.pipeline.sources import Job
 from src.pipeline.tables import Message
 from src.pipeline.update import run_update
@@ -158,3 +160,22 @@ def test_a_postponement_names_the_game_and_cancels_its_picks(made):
     assert delivery.text.split("\n\n")[1] == (
         "Game postponed: Mets at Braves, Mon 15 Jun.\n"
         "Price check 2 is cancelled. If you already bet, check your book's rules; most void the bet.")
+
+
+def test_the_results_go_out_once_with_my_bets(made, monkeypatch):
+    import src.pipeline.results as results
+
+    monkeypatch.setattr(results, "add_box_scores", lambda job, until, now, graded: None)
+    job, sources = made
+    log_placed(job, DAY, 1, 2.10, 100, utc("2026-06-15T08:00"))
+    sources.games[0] = replace(GAMES[0], state="final", away_score=2, home_score=5)
+    sources.games[1] = replace(GAMES[1], state="final", away_score=4, home_score=1)
+    at, phone = utc("2026-06-16T06:00"), Phone()  # 2 PM Manila the next day
+    delivery = send_results(job, run_results(job, DAY, at), at, phone)
+    assert delivery.key == "results:2026-06-15" and phone.got == [delivery.text]
+    blocks = delivery.text.split("\n\n")
+    assert blocks[0] == "Results for Mon 15 Jun (US date)"
+    assert blocks[1].startswith("1) Yankees to win vs Red Sox at ")
+    assert ": WON, +" in blocks[1] and "You placed 100 at 2.10: +110 PHP." in blocks[1]
+    assert blocks[2].startswith("Day: 1 won, +") and "Closing prices: 0 of 2 games" in blocks[2]
+    assert send_results(job, run_results(job, DAY, at), at, phone).already and len(phone.got) == 1

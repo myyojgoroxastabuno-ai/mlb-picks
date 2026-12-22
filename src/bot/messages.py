@@ -440,3 +440,127 @@ def update_text(at: datetime, views: list[UpdateView], min_edge: float, replay: 
         else:
             blocks += [_change_block(v, min_edge) for v in group]
     return "\n\n".join(blocks)
+
+
+# ---------------------------------------------------------------- results (the results job, 2 PM)
+
+
+@dataclass
+class ResultLine:
+    """A strong pick's result (or a price check I bet on), with my own bets on it."""
+
+    number: int
+    title: str  # like "Nationals to win vs Tigers (game 2)"
+    strong: bool
+    price: float
+    outcome: str | None  # win, loss, push or void; None while its game isn't over
+    profit: float | None
+    clv: float | None
+    dropped: bool = False  # my book's price was below the minimum, so it wasn't bet
+    mine: list[tuple[int, float, float | None]] = field(default_factory=list)  # my bets: stake, price, profit
+
+
+@dataclass
+class ResultsDay:
+    day: date
+    lines: list[ResultLine] = field(default_factory=list)
+    parlay: tuple[int, str | None, float | None] | None = None  # legs, outcome, profit
+    checks_clv: list[float] = field(default_factory=list)  # price checks I didn't bet, in number order
+    leans: int = 0  # shadow leans with a closing price
+    leans_clv: float | None = None  # their average CLV (close minus 3 PM no-vig chance)
+    played: int = 0  # games played that date (the main date only)
+    closed: int = 0  # of those, games with a closing price
+
+
+@dataclass
+class ResultsView:
+    days: list[ResultsDay]
+    bankroll: float
+    start: float
+    streak: int
+    paused: str | None
+    replay: bool = False
+
+
+OUTCOME_WORDS = {"win": "WON", "loss": "LOST", "push": "PUSH", "void": "VOID"}
+
+
+def _php(value: float) -> str:
+    return f"{value:+,.0f} PHP"
+
+
+def _result_line(r: ResultLine) -> str:
+    head = f"{r.number}) {r.title}" + ("" if r.strong else " (price check)")
+    if not r.strong:
+        state = "not a strong pick"
+    elif r.dropped:
+        state = "not bet: your book's price was below the minimum"
+    elif r.outcome is None:
+        state = "waiting for the game to finish"
+    else:
+        state = f"{OUTCOME_WORDS[r.outcome]}, {_php(r.profit or 0)}"
+    notes = [f"CLV {r.clv:+.1%}"] if r.clv is not None else []
+    for stake, price, profit in r.mine:
+        notes.append(f"You placed {stake:,} at {price:.2f}" + (f": {_php(profit)}" if profit is not None else ""))
+    return f"{head} at {r.price:.2f}: {state}" + (f"\n   {'. '.join(notes)}." if notes else "")
+
+
+def _checks_line(clvs: list[float]) -> str:
+    n = len(clvs)
+    toward = sum(c > 0 for c in clvs)
+    if toward == 0:
+        how = f"the market moved against {'it' if n == 1 else f'all {n}'}"
+    elif toward == n:
+        how = f"the market moved our way on {'it' if n == 1 else f'all {n}'}"
+    else:
+        how = f"the market moved our way on {toward} of {n}"
+    return f"Price checks not bet: {how} (CLV {', '.join(f'{c:+.1%}' for c in clvs)})."
+
+
+def _leans_line(day: ResultsDay) -> str | None:
+    if not day.leans or day.leans_clv is None:
+        return None
+    return f"Shadow leans: {day.leans}, average CLV {day.leans_clv * 100:+.2f} points."
+
+
+def _day_line(d: ResultsDay) -> str:
+    graded = [r for r in d.lines if r.strong and r.outcome is not None]
+    words = (("win", "won"), ("loss", "lost"), ("push", "pushed"), ("void", "void"))
+    counts = ", ".join(f"{n} {word}" for n, word in ((sum(r.outcome == o for r in graded), w) for o, w in words) if n)
+    parlay = d.parlay is not None and d.parlay[1] is not None
+    total = sum(r.profit or 0 for r in graded) + ((d.parlay[2] or 0) if parlay and d.parlay else 0)
+    return f"Day: {counts or 'nothing graded yet'}, {_php(total)}{' with the parlay' if parlay else ''}."
+
+
+def results_text(view: ResultsView) -> str | None:
+    """The 2 PM results message, or None when there's nothing to report (a day without games)."""
+    days = [d for d in view.days if d.lines or d.parlay or d.leans or d.checks_clv or d.played]
+    if not days:
+        return None
+    change = (view.bankroll - view.start) / view.start if view.start else 0.0
+    money = f"Bankroll {view.bankroll:,.0f} PHP (start {view.start:,.0f}, {change:+.1%})."
+    stops = f"Stop rules: picks are paused ({view.paused})." if view.paused else "Stop rules: none."
+    streak = f"Losses in a row: {view.streak}. {stops}"
+    blocks = []
+    for i, d in enumerate(days):
+        top = [REPLAY_LINE] if view.replay and i == 0 else []
+        last = i == len(days) - 1
+        head = f"Results for {day_label(d.day)} (US date)"
+        closing = (f"Closing prices: {d.closed} of {d.played} games, so some CLV is missing."
+                   if d.closed < d.played else None)
+        extras = [x for x in (_checks_line(d.checks_clv) if d.checks_clv else None, _leans_line(d), closing) if x]
+        if not d.lines and d.parlay is None:
+            blocks.append("\n".join([*top, f"{head}: no strong picks.", *([money, streak] if last else []), *extras]))
+            continue
+        body = [_result_line(r) for r in d.lines]
+        if d.parlay is not None:
+            legs, outcome, profit = d.parlay
+            state = f"{OUTCOME_WORDS[outcome]}, {_php(profit or 0)}" if outcome else "waiting for its games"
+            body.append(f"Parlay ({legs} legs): {state}")
+        blocks += ["\n".join([*top, head]), "\n".join(body)]
+        if last:
+            blocks.append("\n".join([_day_line(d), money, streak, *extras,
+                                     "CLV above 0 means we beat the closing price.", "Today's picks come at 3:00 PM."]))
+        else:
+            blocks.append("\n".join([_day_line(d), *extras]))
+    return "\n\n".join(blocks)

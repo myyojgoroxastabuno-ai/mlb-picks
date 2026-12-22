@@ -671,6 +671,7 @@ def cmd_closing(args: argparse.Namespace) -> int:
 
 
 def cmd_results(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_results
     from src.db import job_run
     from src.pipeline.results import results_moment, run_results
     from src.pipeline.sources import open_job, resolve_day
@@ -681,16 +682,20 @@ def cmd_results(args: argparse.Namespace) -> int:
     with pipeline_lock(config, "results", replay):
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
+        at = results_moment(day, config.settings) if replay else now
+        send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
             with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
                 missed_daily_alert(config, job, now)
                 waiting = send_waiting(config, job, now)
-                result = run_results(job, day, results_moment(day, config.settings) if replay else now)
+                result = run_results(job, day, at)
                 run.message = result.summary()
+            delivery = send_results(job, result, at, send)
         finally:
             job.dbs.dispose()
-    report("results", result.text + (f"\n{waiting}" if waiting else ""))
+    extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    report("results", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
     return 0
@@ -953,6 +958,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "to data/mlb.db, and check the stop rules. Task Scheduler runs it at 2:00 PM Manila.",
     )
     results.add_argument("--date", type=date_arg, help="replay this past US date's grading, like 2026-06-15")
+    results.add_argument("--send", action="store_true",
+                         help="send a replay's results to Telegram too, marked as a replay (a live run always sends)")
     results.set_defaults(func=cmd_results)
     update = commands.add_parser(
         "update", help="check the day's picks again: new starters, postponements (--date replays a past day)",

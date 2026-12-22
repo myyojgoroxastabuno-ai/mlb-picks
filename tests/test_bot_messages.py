@@ -13,6 +13,9 @@ from src.bot.messages import (
     REPLAY_LINE,
     DayView,
     PickView,
+    ResultLine,
+    ResultsDay,
+    ResultsView,
     UpdateView,
     confidence,
     daily_message,
@@ -21,6 +24,7 @@ from src.bot.messages import (
     mlb_reason,
     paper_test_line,
     quote_books,
+    results_text,
     tidy_reason,
     titles,
     update_text,
@@ -393,3 +397,77 @@ def test_a_suspended_game_and_a_replay():
 
 def test_mlbs_reason_for_a_called_off_game():
     assert mlb_reason("Suspended: Rain") == "rain" and mlb_reason("Postponed") is None and mlb_reason(None) is None
+
+
+# ---------------------------------------------------------------- results
+
+
+def mock_results(**values) -> ResultsView:
+    """The mock-up's results for 2 July."""
+    day = ResultsDay(DAY, lines=[
+        ResultLine(1, "Rockies to win vs Astros", True, 3.08, "loss", -100.0, -0.085),
+        ResultLine(2, "Nationals to win vs Tigers (game 2)", True, 2.31, "win", 131.0, 0.151,
+                   mine=[(100, 2.35, 135.0)]),
+        ResultLine(3, "Nationals to win vs Tigers (game 1)", True, 2.38, "loss", -100.0, -0.013)],
+        parlay=(3, "loss", -100.0), checks_clv=[-0.055, -0.021, -0.014], leans=17, leans_clv=0.0089, played=15,
+        closed=15)
+    base = dict(days=[day], bankroll=10509.0, start=10000.0, streak=1, paused=None)
+    base.update(values)
+    return ResultsView(**base)
+
+
+def test_the_results_read_like_the_approved_mock_up():
+    assert results_text(mock_results()) == (
+        "Results for Wed 2 Jul (US date)\n\n"
+        "1) Rockies to win vs Astros at 3.08: LOST, -100 PHP\n"
+        "   CLV -8.5%.\n"
+        "2) Nationals to win vs Tigers (game 2) at 2.31: WON, +131 PHP\n"
+        "   CLV +15.1%. You placed 100 at 2.35: +135 PHP.\n"
+        "3) Nationals to win vs Tigers (game 1) at 2.38: LOST, -100 PHP\n"
+        "   CLV -1.3%.\n"
+        "Parlay (3 legs): LOST, -100 PHP\n\n"
+        "Day: 1 won, 2 lost, -169 PHP with the parlay.\n"
+        "Bankroll 10,509 PHP (start 10,000, +5.1%).\n"
+        "Losses in a row: 1. Stop rules: none.\n"
+        "Price checks not bet: the market moved against all 3 (CLV -5.5%, -2.1%, -1.4%).\n"
+        "Shadow leans: 17, average CLV +0.89 points.\n"
+        "CLV above 0 means we beat the closing price.\n"
+        "Today's picks come at 3:00 PM.")
+
+
+def test_results_of_a_day_without_strong_picks_are_short():
+    day = ResultsDay(DAY, checks_clv=[0.012], leans=13, leans_clv=-0.004, played=15, closed=14)
+    assert results_text(mock_results(days=[day], paused="you paused picks (exams week)")) == (
+        "Results for Wed 2 Jul (US date): no strong picks.\n"
+        "Bankroll 10,509 PHP (start 10,000, +5.1%).\n"
+        "Losses in a row: 1. Stop rules: picks are paused (you paused picks (exams week)).\n"
+        "Price checks not bet: the market moved our way on it (CLV +1.2%).\n"
+        "Shadow leans: 13, average CLV -0.40 points.\n"
+        "Closing prices: 14 of 15 games, so some CLV is missing.")
+    assert results_text(mock_results(days=[ResultsDay(DAY)])) is None  # no games: nothing to send
+
+
+def test_a_late_game_a_dropped_pick_a_void_and_a_bet_price_check():
+    day = ResultsDay(DAY, lines=[
+        ResultLine(1, "Rockies to win vs Astros", True, 3.08, None, None, None),
+        ResultLine(2, "Mets to win at Braves", True, 2.10, None, None, None, dropped=True),
+        ResultLine(3, "Cubs to win vs Reds", True, 1.95, "void", 0.0, None),
+        ResultLine(4, "Blue Jays to win vs Yankees", False, 2.02, "win", None, 0.02, mine=[(100, 2.15, 115.0)])],
+        played=2, closed=2)
+    text = results_text(mock_results(days=[day]))
+    assert "1) Rockies to win vs Astros at 3.08: waiting for the game to finish\n" in text
+    assert "2) Mets to win at Braves at 2.10: not bet: your book's price was below the minimum\n" in text
+    assert "3) Cubs to win vs Reds at 1.95: VOID, +0 PHP\n" in text
+    assert ("4) Blue Jays to win vs Yankees (price check) at 2.02: not a strong pick\n"
+            "   CLV +2.0%. You placed 100 at 2.15: +115 PHP.") in text
+    assert "Day: 1 void, +0 PHP." in text
+
+
+def test_an_earlier_days_late_result_gets_its_own_part():
+    earlier = ResultsDay(date(2025, 7, 1), lines=[ResultLine(4, "Red Sox to win vs Reds", True, 1.90, "win", 90.0,
+                                                             0.01)])
+    text = results_text(mock_results(days=[earlier, mock_results().days[0]], replay=True))
+    blocks = text.split("\n\n")
+    assert blocks[0] == f"{REPLAY_LINE}\nResults for Tue 1 Jul (US date)"
+    assert blocks[2] == "Day: 1 won, +90 PHP."
+    assert blocks[3] == "Results for Wed 2 Jul (US date)"
