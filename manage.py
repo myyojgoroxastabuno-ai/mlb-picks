@@ -20,6 +20,7 @@
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
+    python manage.py weekly           the week's summary, Monday to Sunday (the results job sends it on Mondays)
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
     python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
@@ -671,14 +672,16 @@ def cmd_closing(args: argparse.Namespace) -> int:
 
 
 def cmd_results(args: argparse.Namespace) -> int:
-    from src.bot.notify import send_results
+    from src.bot.notify import send_results, send_weekly
     from src.db import job_run
     from src.pipeline.results import results_moment, run_results
     from src.pipeline.sources import open_job, resolve_day
+    from src.pipeline.weekly import week_of
     from src.timeutil import now_utc
 
     config = load()
     _, replay = resolve_day(args.date, now_utc(), config.settings)
+    weekly = None
     with pipeline_lock(config, "results", replay):
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
@@ -692,9 +695,13 @@ def cmd_results(args: argparse.Namespace) -> int:
                 result = run_results(job, day, at)
                 run.message = result.summary()
             delivery = send_results(job, result, at, send)
+            if day.weekday() == 6:  # Sunday's games end the week: Monday's summary goes out too
+                weekly = send_weekly(job, week_of(day), at, send)
         finally:
             job.dbs.dispose()
     extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    if weekly is not None:
+        extra += message_report(weekly.text, weekly.describe())
     report("results", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
@@ -729,6 +736,29 @@ def cmd_update(args: argparse.Namespace) -> int:
     report("update", render_update(result, at, replay) + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
+    return 0
+
+
+def cmd_weekly(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_weekly, weekly_message
+    from src.pipeline.sources import current_slate, open_job
+    from src.pipeline.weekly import last_full_week, week_of
+    from src.timeutil import now_utc
+
+    config = load()
+    now = now_utc()
+    first = week_of(args.date) if args.date else last_full_week(current_slate(now, config.settings))
+    job = open_job(config, ROOT, args.replay)
+    try:
+        if args.send:
+            delivery = send_weekly(job, first, now, telegram(config))
+            text = None if delivery is None else message_report(delivery.text, delivery.describe()).lstrip()
+        else:
+            text = weekly_message(job, first, now)
+    finally:
+        job.dbs.dispose()
+    db = config.settings.paths.replay_db if args.replay else config.settings.paths.live_db
+    report("weekly", text or f"No games in the week from {first:%a %d %b %Y} in {db}: nothing to sum up.")
     return 0
 
 
@@ -972,6 +1002,17 @@ def build_parser() -> argparse.ArgumentParser:
     update.add_argument("--send", action="store_true",
                         help="send a replay's update to Telegram too, marked as a replay (a live run always sends)")
     update.set_defaults(func=cmd_update)
+    weekly = commands.add_parser(
+        "weekly", help="the week's summary (Mon to Sun US dates): picks, CLV, leans, baselines (--send)",
+        description="Sum up a week of US dates, Monday to Sunday: strong picks with ROI and CLV and their likely "
+                    "ranges, shadow leans' CLV, price checks, parlays, every home team and every favorite at the "
+                    "same prices, and what you placed and skipped. The results job sends it every Monday by itself; "
+                    "this shows it (and --send sends it, once).",
+    )
+    weekly.add_argument("--date", type=date_arg, help="the week holding this US date (default: the last full week)")
+    weekly.add_argument("--replay", action="store_true", help="read data/replay.db instead of the paper test's live.db")
+    weekly.add_argument("--send", action="store_true", help="send it to Telegram too (only once a week)")
+    weekly.set_defaults(func=cmd_weekly)
     odds = commands.add_parser(
         "odds", help="log my book's price for a pick or price check, like: odds 3 1.95",
         description="Log my book's decimal price for today's pick or price check NUMBER (the numbers are in the 3 PM "

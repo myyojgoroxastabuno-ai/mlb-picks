@@ -28,15 +28,18 @@ from src.bot.messages import (
     tidy_reason,
     titles,
     update_text,
+    weekly_text,
     why_no_picks,
 )
 from src.data.teams import TeamCodes
 from src.db import open_databases
+from src.model.metrics import Range
 from src.model.registry import Registry
 from src.pipeline.daily import run_daily
 from src.pipeline.ledger import add_event
 from src.pipeline.sources import Job
 from src.pipeline.tables import DayRun, LiveGame, Pick
+from src.pipeline.weekly import Extreme, Week
 from tests.pipeline_helpers import (
     REPLAY_DAY,
     FakeSources,
@@ -471,3 +474,52 @@ def test_an_earlier_days_late_result_gets_its_own_part():
     assert blocks[0] == f"{REPLAY_LINE}\nResults for Tue 1 Jul (US date)"
     assert blocks[2] == "Day: 1 won, +90 PHP."
     assert blocks[3] == "Results for Wed 2 Jul (US date)"
+
+
+# ---------------------------------------------------------------- the weekly summary
+
+
+def mock_week(**values) -> Week:
+    """The mock-up's week of 7 to 13 July 2025."""
+    base = dict(first=date(2025, 7, 7), test_week=4, test_weeks=8, games=95, strong=21, won=11, lost=10, staked=2100.0,
+                profit=383.0, roi=Range(0.182, -0.28, 0.70, 21), pick_clv=Range(-0.013, -0.036, 0.010, 21),
+                leans=Range(0.0102, 0.0045, 0.0157, 76), checks=21, checks_clv=-0.007, parlays=7, parlays_won=1,
+                parlay_profit=445.0, baselines={"home": 0.092, "favorite": -0.145},
+                best=Extreme("Royals to win vs Mets", date(2025, 7, 13), 0.097, "win"),
+                worst=Extreme("Athletics to win vs Braves", date(2025, 7, 10), -0.139, "win"),
+                placed=15, skipped=6, skipped_low=4, book_prices=23, bankroll=10828.0, start=10000.0, streak=2)
+    base.update(values)
+    return Week(**base)
+
+
+def test_the_weekly_summary_reads_like_the_approved_mock_up():
+    assert weekly_text(mock_week()) == (
+        "Week 4 of 8: Mon 7 to Sun 13 Jul (US dates)\n\n"
+        "Strong picks: 21 (11 won, 10 lost).\n"
+        "Profit +383 PHP on 2,100 staked: ROI +18.2%, likely between -28% and +70%. One week proves little.\n"
+        "CLV of picks: -1.3% (likely -3.6% to +1.0%).\n"
+        "Shadow leans: 76, CLV +1.02 points (likely +0.45 to +1.57). This feeds the go-live gate.\n"
+        "Price checks: 21, CLV -0.7%.\n"
+        "Parlays: 1 of 7 won, +445 PHP (tracked separately).\n\n"
+        "Same 95 games, 100 PHP each at the same prices: every home team +9.2%, every favorite -14.5%.\n\n"
+        "Best CLV: Royals to win vs Mets, Sun 13 Jul, +9.7% (won).\n"
+        "Worst CLV: Athletics to win vs Braves, Thu 10 Jul, -13.9% (won).\n\n"
+        "You placed 15 and skipped 6 (4 because the price was below the minimum). Book prices logged: 23 of the "
+        "100 the gate needs.\n"
+        "Bankroll 10,828 PHP (start 10,000). Losses in a row: 2.")
+
+
+def test_a_quiet_week_outside_the_paper_test():
+    text = weekly_text(mock_week(first=date(2025, 6, 30), test_week=None, strong=0, won=0, lost=0, staked=0.0,
+                                 profit=0.0,
+                                 roi=None, pick_clv=None, checks=0, parlays=0, baselines={}, best=None, worst=None,
+                                 placed=0, skipped=0, skipped_low=0), replay=True)
+    assert text.startswith("REPLAY of a past week, not real picks.\nWeek of Mon 30 Jun to Sun 6 Jul (US dates)\n\n"
+                           "No strong picks this week. Skipping is part of the plan.\nShadow leans: 76")
+    assert "Price checks" not in text and "Same" not in text and "Best CLV" not in text
+    assert "You placed 0 and skipped 0. Book prices logged: 23 of the 100 the gate needs." in text
+
+
+def test_a_week_whose_last_pick_waits():
+    text = weekly_text(mock_week(strong=22))
+    assert "Strong picks: 22 (11 won, 10 lost, 1 not graded yet)." in text

@@ -564,3 +564,63 @@ def results_text(view: ResultsView) -> str | None:
         else:
             blocks.append("\n".join([_day_line(d), *extras]))
     return "\n\n".join(blocks)
+
+
+# ---------------------------------------------------------------- the weekly summary (Mondays)
+
+
+def _week_span(first: date, last: date) -> str:
+    if first.month == last.month:
+        return f"{first:%a} {first.day} to {day_label(last)}"
+    return f"{day_label(first)} to {day_label(last)}"
+
+
+def _range(r: Any, scale: float = 100.0, unit: str = "%", digits: int = 1) -> str:
+    return f"{r.low * scale:+.{digits}f}{unit} to {r.high * scale:+.{digits}f}{unit}"
+
+
+def weekly_text(week: Any, replay: bool = False) -> str:
+    """The Monday summary of a week of US dates (src/pipeline/weekly.py Week), as in the approved mock-up."""
+    span = _week_span(week.first, week.last)
+    head = (f"Week {week.test_week} of {week.test_weeks}: {span} (US dates)" if week.test_week
+            else f"Week of {span} (US dates)")
+    picks = []
+    if week.strong:
+        counts = ", ".join(f"{n} {word}" for n, word in ((week.won, "won"), (week.lost, "lost"),
+                                                        (week.pushed, "pushed"), (week.void, "void"),
+                                                        (week.strong - week.picks, "not graded yet")) if n)
+        picks.append(f"Strong picks: {week.strong} ({counts}).")
+        if week.roi is not None:
+            picks.append(f"Profit {week.profit:+,.0f} PHP on {week.staked:,.0f} staked: ROI {week.roi.mean:+.1%}, "
+                         f"likely between {week.roi.low:+.0%} and {week.roi.high:+.0%}. One week proves little.")
+    else:
+        picks.append("No strong picks this week. Skipping is part of the plan.")
+    if week.pick_clv is not None:
+        picks.append(f"CLV of picks: {week.pick_clv.mean:+.1%} (likely {_range(week.pick_clv)}).")
+    if week.leans is not None:
+        picks.append(f"Shadow leans: {week.leans.count}, CLV {week.leans.mean * 100:+.2f} points (likely "
+                     f"{_range(week.leans, unit='', digits=2)}). This feeds the go-live gate.")
+    if week.checks:
+        clv = f", CLV {week.checks_clv:+.1%}" if week.checks_clv is not None else ""
+        picks.append(f"Price checks: {week.checks}{clv}.")
+    if week.parlays:
+        picks.append(f"Parlays: {week.parlays_won} of {week.parlays} won, {week.parlay_profit:+,.0f} PHP "
+                     "(tracked separately).")
+    blocks = ["\n".join((["REPLAY of a past week, not real picks."] if replay else []) + [head]), "\n".join(picks)]
+    if week.baselines:
+        names = {"home": "every home team", "favorite": "every favorite"}
+        flat = ", ".join(f"{names[k]} {v:+.1%}" for k, v in week.baselines.items())
+        blocks.append(f"Same {week.games} games, {week.stake:,} PHP each at the same prices: {flat}.")
+    extremes = []
+    words = {"win": "won", "loss": "lost", "push": "push", "void": "void", None: "not graded yet"}
+    for label, x in (("Best", week.best), ("Worst", week.worst)):
+        if x is not None:
+            extremes.append(f"{label} CLV: {x.title}, {day_label(x.day)}, {x.clv:+.1%} ({words[x.outcome]}).")
+    if extremes:
+        blocks.append("\n".join(extremes))
+    low = f" ({week.skipped_low} because the price was below the minimum)" if week.skipped_low else ""
+    blocks.append("\n".join([
+        f"You placed {week.placed} and skipped {week.skipped}{low}. Book prices logged: {week.book_prices} of the "
+        f"{week.book_prices_needed} the gate needs.",
+        f"Bankroll {week.bankroll:,.0f} PHP (start {week.start:,.0f}). Losses in a row: {week.streak}."]))
+    return "\n\n".join(blocks)

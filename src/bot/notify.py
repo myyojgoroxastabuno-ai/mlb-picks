@@ -1,7 +1,8 @@
 """Hand the jobs' messages to the outbox (src/bot/outbox.py), which sends each one once.
 
 The daily job calls send_daily() after the 3 PM run is saved, the update job send_update()
-with its changes, and the results job send_results(). Every live job first calls send_waiting(), which tries again
+with its changes, and the results job send_results(), plus send_weekly() after Sunday's games
+(Monday 2 PM in Manila). Every live job first calls send_waiting(), which tries again
 the messages Telegram didn't take in the last messages.retry_hours hours (no internet at 3 PM,
 say).
 
@@ -30,6 +31,7 @@ from src.bot.messages import (
     short_names,
     titles,
     update_text,
+    weekly_text,
 )
 from src.bot.outbox import Delivery, Send, deliver, flush
 from src.data.errors import DataError
@@ -51,6 +53,7 @@ from src.pipeline.tables import (
     Pick,
 )
 from src.pipeline.update import Updated
+from src.pipeline.weekly import PickNamer, weekly_summary
 
 
 def daily_key(day: date, status: str) -> str:
@@ -192,3 +195,25 @@ def send_results(job: Job, result: Results, at: datetime, send: Send | None) -> 
     if text is None:
         return None
     return deliver(job.dbs.live, f"results:{result.day.isoformat()}", "results", result.day, text, at, send)
+
+
+def pick_namer(teams: TeamCodes | None) -> PickNamer:
+    """A pick's title with short team names, for the weekly summary."""
+    def name(pick: Pick, game: LiveGame | None) -> str:
+        return titles(pick, game, short_names(game, teams))[0]
+    return name
+
+
+def weekly_message(job: Job, first: date, at: datetime | None = None) -> str | None:
+    """The summary of the week from Monday `first`, or None if the week had no games."""
+    with Session(job.dbs.live) as session:
+        week = weekly_summary(session, job.settings, first, pick_namer(team_codes(job)), at)
+    return None if week is None else weekly_text(week, job.replay)
+
+
+def send_weekly(job: Job, first: date, at: datetime, send: Send | None) -> Delivery | None:
+    """Send the week's summary once. None for a week without games."""
+    text = weekly_message(job, first, at)
+    if text is None:
+        return None
+    return deliver(job.dbs.live, f"weekly:{first.isoformat()}", "weekly", first, text, at, send)

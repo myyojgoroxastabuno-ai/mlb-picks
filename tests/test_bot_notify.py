@@ -9,7 +9,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.bot.notify import daily_key, send_daily, send_results, send_update, send_waiting, team_codes
+from src.bot.notify import (
+    daily_key,
+    send_daily,
+    send_results,
+    send_update,
+    send_waiting,
+    send_weekly,
+    team_codes,
+)
 from src.db import Incident, open_databases
 from src.model.registry import Registry
 from src.pipeline.bet_log import log_placed
@@ -179,3 +187,14 @@ def test_the_results_go_out_once_with_my_bets(made, monkeypatch):
     assert ": WON, +" in blocks[1] and "You placed 100 at 2.10: +110 PHP." in blocks[1]
     assert blocks[2].startswith("Day: 1 won, +") and "Closing prices: 0 of 2 games" in blocks[2]
     assert send_results(job, run_results(job, DAY, at), at, phone).already and len(phone.got) == 1
+
+
+def test_the_weekly_summary_goes_out_once(made):
+    job, _ = made
+    phone, at = Phone(), utc("2026-06-22T06:00")
+    delivery = send_weekly(job, DAY, at, phone)
+    assert delivery.key == "weekly:2026-06-15" and phone.got == [delivery.text]
+    assert delivery.text.startswith("Week of Mon 15 to Sun 21 Jun (US dates)\n\nStrong picks: 1 (1 not graded yet).")
+    assert "Price checks: 1." in delivery.text
+    assert send_weekly(job, DAY, at, phone).already and len(phone.got) == 1
+    assert send_weekly(job, DAY - timedelta(days=7), at, phone) is None  # a week without games
