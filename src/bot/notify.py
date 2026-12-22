@@ -18,17 +18,21 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from src.bot.messages import (
+    REPLAY_LINE,
     ResultLine,
     ResultsDay,
     ResultsView,
     UpdateView,
     daily_message,
+    failed_text,
     mlb_reason,
     results_text,
     short_names,
+    stop_text,
     titles,
     update_text,
     weekly_text,
@@ -37,6 +41,8 @@ from src.bot.outbox import Delivery, Send, deliver, flush
 from src.data.errors import DataError
 from src.data.teams import TeamCodes
 from src.db import ShadowLean
+from src.pipeline.alerts import failed_key
+from src.pipeline.ledger import Ledger
 from src.pipeline.results import Results, profit_for, side_outcome
 from src.pipeline.sources import Job
 from src.pipeline.tables import (
@@ -51,6 +57,7 @@ from src.pipeline.tables import (
     OddsQuote,
     Parlay,
     Pick,
+    RiskEvent,
 )
 from src.pipeline.update import Updated
 from src.pipeline.weekly import PickNamer, weekly_summary
@@ -217,3 +224,31 @@ def send_weekly(job: Job, first: date, at: datetime, send: Send | None) -> Deliv
     if text is None:
         return None
     return deliver(job.dbs.live, f"weekly:{first.isoformat()}", "weekly", first, text, at, send)
+
+
+# ---------------------------------------------------------------- alerts
+
+
+def send_stop_alert(job: Job, ledger: Ledger, at: datetime, send: Send | None) -> list[Delivery]:
+    """The stop-rule alerts: one each time a stop rule fires (the 25% drop, or 5 losses in a row with the
+    self-review). A stop fires again only after I cleared it (/resume restart or /resume reviewed)."""
+    risk = ledger.risk
+    stops = [kind for kind, holds in (("drawdown", risk.stopped), ("review", risk.review_needed)) if holds]
+    deliveries = []
+    for kind in stops:
+        clears = "restart" if kind == "drawdown" else "review_done"
+        with Session(job.dbs.live) as session:
+            cleared = len(session.scalars(select(RiskEvent.id).where(RiskEvent.kind == clears,
+                                                                     RiskEvent.at <= at)).all())
+        text = stop_text(kind, risk.streak, risk.bankroll, risk.start)
+        if job.replay:
+            text = f"{REPLAY_LINE}\n{text}"
+        deliveries.append(deliver(job.dbs.live, f"alert:stop:{kind}:{cleared}", "alert", None, text, at, send))
+    return deliveries
+
+
+def send_failure_alert(engine: Engine, job_name: str, day: date, error: str, at: datetime,
+                       send: Send | None) -> Delivery:
+    """The alert when a scheduled job stops with an error (its text already cleaned of secrets): once a job
+    and US date, so an hourly job that keeps failing doesn't send it every hour."""
+    return deliver(engine, failed_key(job_name, day), "alert", day, failed_text(job_name, day, error), at, send)

@@ -9,10 +9,14 @@ So a repeat run never sends a message twice, and a missed one isn't lost.
 
 A replay (python manage.py daily --date ...) saves its messages in data/replay.db and sends them
 only when asked to (--send), so rehearsals never reach my phone by accident.
+
+Alerts from code that only knows a send(text) function (the health check) go through
+outbox_sender(), which gives each alert a key of its own.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -48,6 +52,12 @@ class Delivery:
         if self.error == NOT_ASKED:
             return f"Telegram: not sent ({NOT_ASKED})."
         return f"Telegram: not sent ({self.error}). The next job tries again."
+
+
+class OutboxError(Exception):
+    """Telegram didn't take a message; it's saved, and the next job tries again."""
+
+    queued = True  # the message waits in the outbox
 
 
 def late_line(made_at: datetime) -> str:
@@ -87,6 +97,21 @@ def flush(engine: Engine, send: Send, now: datetime, within: timedelta) -> list[
         if not delivery.sent:
             break
     return done
+
+
+def outbox_sender(engine: Engine, send: Send | None, now: datetime, kind: str = "alert") -> Send | None:
+    """A send(text) function that goes through the outbox: each text is saved, sent once and retried if
+    it fails. It raises OutboxError when Telegram didn't take the text, so the caller can report it."""
+    if send is None:
+        return None
+
+    def through_outbox(text: str) -> None:
+        digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
+        delivery = deliver(engine, f"{kind}:{now:%Y%m%dT%H%M%S}:{digest}", kind, None, text, now, send)
+        if not delivery.sent:
+            raise OutboxError(delivery.error or "not sent")
+
+    return through_outbox
 
 
 def unsent(engine: Engine) -> list[Message]:

@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.bot.outbox import NOT_ASKED, deliver, flush, late_line, unsent
+from src.bot.outbox import NOT_ASKED, OutboxError, deliver, flush, late_line, outbox_sender, unsent
 from src.db import open_databases
 from src.pipeline.tables import Message
 from tests.pipeline_helpers import utc
@@ -112,3 +112,19 @@ def test_long_errors_are_cut(live):
     phone.down = "x" * 1000
     failed = deliver(live, "k", "alert", None, "Alert", AT, phone)
     assert len(failed.error) == 300 and len(saved(live)[0].error) == 300
+
+
+def test_the_outbox_sender_saves_each_alert_and_says_when_telegram_failed(live):
+    assert outbox_sender(live, None, AT) is None
+    phone = Phone()
+    send = outbox_sender(live, phone, AT)
+    send("⚠️ PS5 alert: one")
+    send("⚠️ PS5 alert: two")
+    assert phone.got == ["⚠️ PS5 alert: one", "⚠️ PS5 alert: two"]
+    phone.down = "no internet"
+    with pytest.raises(OutboxError, match="no internet") as caught:
+        outbox_sender(live, phone, AT + timedelta(hours=1))("⚠️ PS5 alert: three")
+    assert caught.value.queued
+    rows = saved(live)
+    assert [r.kind for r in rows] == ["alert"] * 3 and len({r.key for r in rows}) == 3
+    assert [r.text for r in unsent(live)] == ["⚠️ PS5 alert: three"]

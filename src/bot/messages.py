@@ -624,3 +624,47 @@ def weekly_text(week: Any, replay: bool = False) -> str:
         f"{week.book_prices_needed} the gate needs.",
         f"Bankroll {week.bankroll:,.0f} PHP (start {week.start:,.0f}). Losses in a row: {week.streak}."]))
     return "\n\n".join(blocks)
+
+
+# ---------------------------------------------------------------- alerts: a stop rule, a job that failed
+
+
+SELF_REVIEW = (
+    "1. Did you bet only the suggested picks, at the suggested stakes?",
+    "2. Were your prices at or above the lowest odds shown?",
+    "3. Do the {n} losses share a cause: the same team, the same kind of pick, a data problem or a late starter "
+    "change?",
+    "4. Was their CLV above 0? If yes, the market agreed with us and the losses are likely bad luck. If no, the "
+    "model may be off: tell Claude.",
+)
+
+
+def stop_text(kind: str, streak: int, bankroll: float, start: float) -> str:
+    """The stop-rule alert: 5 losses in a row (with the self-review) or the bankroll 25% below its start."""
+    if kind == "review":
+        return "\n".join([f"⛔ PS5: picks are paused after {streak} losses in a row.",
+                          "Shadow leans are still logged. Picks restart when you finish this self-review:",
+                          *[q.format(n=streak) for q in SELF_REVIEW],
+                          "When you're done, send /resume reviewed"])
+    drop = (start - bankroll) / start if start else 0.0
+    return (f"⛔ PS5: all picks are paused. The bankroll is {bankroll:,.0f} PHP, {drop:.0%} below its start of "
+            f"{start:,.0f} PHP.\nThis is the stop rule from the Brief: read the checklist in Part C of "
+            "docs/master-prompt.md before anything else.\nPicks restart only when you send /resume restart")
+
+
+JOB_MEANING = {
+    "daily": "no picks or price checks yet for this US date",
+    "update": "a starter change or a postponement may not be checked until the next hourly run",
+    "closing": "closing prices may be missing, so some CLV can't be measured (the gate needs 90% of games)",
+    "results": "the picks aren't graded and the bankroll isn't updated until it runs",
+}
+
+
+def failed_text(job: str, day: date, error: str) -> str:
+    """The alert when a scheduled job stops with an error."""
+    error = error.strip().rstrip(".") or "an unknown error"
+    return "\n".join([f"⚠️ PS5 alert: the {job} job failed for US date {day_label(day)}",
+                      f"What broke: {error[:300]}.",
+                      f"What it means: {JOB_MEANING.get(job, 'its work for the day is not done')}.",
+                      f"What to do: run python manage.py {job} again on the laptop (repeating it is safe). If it "
+                      "fails again, show Claude the message and today's file in logs/."])

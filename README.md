@@ -151,7 +151,7 @@ python manage.py health
 
 Like the backfill, it carries on after a stop and writes a report, `reports/extra_report_<date>.md`, with the weather and odds coverage by season. Seasons other than 2025 show "paid month not bought": we chose to paper-test before paying for The Odds API's past odds (see `docs/decisions.md`).
 
-`health` checks every data source (MLB, the weather forecast, The Odds API, the stored history, the live database and Telegram) and prints one line each. A broken source sends you a Telegram alert that says what broke, what it means and what to do, and turns off the picks that need it until a later check finds it working; then a second message says it's fixed. `python manage.py health --test-alert` sends a practice alert, so you can see alerts reach your phone.
+`health` checks every data source (MLB, the weather forecast, The Odds API, the stored history, the live database and Telegram) and prints one line each. A broken source sends you a Telegram alert that says what broke, what it means and what to do, and turns off the picks that need it until a later check finds it working; then a second message says it's fixed. A warning, like The Odds API's credits running low, alerts without turning picks off. `python manage.py health --test-alert` sends a practice alert, so you can see alerts reach your phone.
 
 `python manage.py odds-check` is optional: it asks The Odds API which games it listed at 3 PM Manila on 5 past dates (1 credit each) and saves `reports/odds_check_<date>.md`. Run it before ever buying the paid month, and show Claude the result.
 
@@ -217,13 +217,16 @@ Each job's report gives times in Manila. They are listed here in the order a day
   - It saves each pick with a snapshot of the numbers behind it. Running it twice changes nothing.
   - It sends the 3 PM message to your Telegram: the strong picks, then the price checks with the `/odds` reply to send, then the parlay. A day without strong picks says "Skipping is part of the plan." A paused or blocked day says why there are no picks, and a day without games sends nothing. Each message goes out once. If Telegram can't be reached, the next job sends it with a "Sent late" line on top, for up to 12 hours.
   - A replay (`--date`) shows the message in its report but sends it only with `--send`, marked "REPLAY of a past day, not real picks.", so a rehearsal never looks like a real pick.
-- `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled".
+- `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled", and sends one Telegram update for what changed: a new starter and the new edge, a moved first pitch, or a postponed, cancelled or suspended game (with MLB's reason, like rain).
 - `closing`, every 15 minutes from 10:30 PM to 10:30 AM: takes the closing odds 5 minutes before each wave of games, at most 4 waves a day. CLV is measured against these prices.
 - `results`, at 2:00 PM the next day:
   - It grades the picks: win, loss, push or void.
   - It adds the closing-line value (CLV).
   - It saves yesterday's box scores into the history.
   - It updates the bankroll and checks the stop rules.
+  - It sends the results message: each strong pick with its result and CLV, your own bets, the parlay, the day, the bankroll, the losing streak and the leans' CLV. If a stop rule fired, a ⛔ alert follows: after 5 losses in a row it has the self-review questions, and picks restart with `/resume reviewed`; after the 25% drop, only `/resume restart` restarts them.
+  - After Sunday's games (Monday 2 PM in Manila), it also sends the weekly summary: the record, profit and CLV with their likely ranges, the shadow leans, what every home team and every favorite would have done, and the best and worst CLV. `python manage.py weekly` shows it again.
+- Alerts: a broken source, a missed 3 PM run, The Odds API's credits running low (counting our own monthly budget), a job that stops with an error, and the stop rules. Each says what broke, what it means and what to do, and goes out once. If Telegram can't be reached, the next job tries again, like any message.
 - `odds N PRICE` logs your book's price for pick or price check N, like `python manage.py odds 3 1.95`. The edge is worked out again at that price. A price check that reaches 3% becomes a strong pick, and a pick that falls below 3% is dropped. Phase 7 adds `/odds` in Telegram for the same thing.
 - `placed N PRICE STAKE` logs a bet you placed, like `python manage.py placed 1 3.10 100`. It warns you if the price is below the lowest odds worth taking, or if you bet more, or more often, than the plan suggests (a bigger stake, a 4th bet in a day, stakes over the daily cap, a bet while picks are paused, or a bigger stake right after a loss). `skip N REASON` logs a pick you didn't bet, and `note N TEXT` saves a note. Phase 7 adds `/placed`, `/skip` and `/note` in Telegram for the same things.
 
@@ -239,7 +242,7 @@ It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks
 
 - On game nights, keep the laptop plugged in and stay signed in. Locking the screen is fine.
 - Two jobs never run at once: one waits for the other to finish.
-- If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram.
+- If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram. If a job stops with an error, it sends an alert at once.
 - No window pops up when a job runs. Each job's report goes into `logs\<Manila date>.log`.
 
 ### If something goes wrong
@@ -272,6 +275,8 @@ It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks
 | `train --final` says the exam "already ran" | That's on purpose: the final exam runs once. Its report is in `reports/`. |
 | `promote` says the model is frozen | The paper test is running (`paper_test.start_date` in the settings). The Brief keeps the model fixed until it ends. |
 | A job says another Project PS5 job "was still running ... gave up without changing anything" | Usually the other job was just slow; the job runs again at its next time. If it keeps happening, open Task Manager, end any `pythonw` that seems stuck and run the job again. |
+| A Telegram alert says "the daily job failed" (or update, closing, results) | Run the job named in the alert again: repeating a job is safe. If it fails again, copy the alert and today's file in `logs\` into Claude and ask. |
+| A Telegram warning says The Odds API has few credits left | Nothing if the month ends within a few days: closing prices for picks and leans come first. Otherwise check your plan at the-odds-api.com. |
 | A Telegram alert says "the 3 PM picks ... weren't made by 3:30 PM" | Run `python manage.py daily` now (it still picks among the games that haven't started), then check that the laptop was on, awake and plugged in at 3 PM, and that `schtasks /Query /TN "Project PS5\daily"` shows the task. |
 | `daily` says a date "hasn't come yet" | `--date` replays only past days. Leave it out to work on today. |
 | The health check says players "have a temporary ID" | The Chadwick register wasn't loaded when the history was built, so today's starters can't find their history. Run `python manage.py backfill --redo`. |
@@ -377,20 +382,21 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `book_price.py` | `python manage.py odds N PRICE`: my book's price, the new edge, and promoting a price check. |
 | `ledger.py` | The paper test's bankroll and stop rules, worked out again from every settled bet. |
 | `tables.py` | The live tables: games, odds, picks, updates, parlays, snapshots, closing waves, alerts. |
-| `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM. |
+| `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM (sent through the outbox since Phase 7). |
 | `lock.py` | One job at a time: `data/job.lock`. |
 | `tasks.py` | `python manage.py tasks`: the four Windows Task Scheduler entries. |
 | `src/data/starters_live.py` | Today's games and probable starters from MLB's schedule, and what changed since the last look. |
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
 
-What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the commands and the other messages are next):
+What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the commands are next):
 
 | File | What it does |
 |---|---|
-| `src/bot/messages.py` | Every Telegram message, as approved: for now the 3 PM message, with short team names and a Low, Medium or High confidence on each pick. |
+| `src/bot/messages.py` | Every Telegram message, as approved: the 3 PM message (short team names, a Low, Medium or High confidence on each pick), updates and postponements, the results, the weekly summary, the stop-rule alerts and the failed-job alert. |
 | `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
-| `src/bot/notify.py` | Hands the jobs' messages to the outbox. |
+| `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
+| `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |
 | `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
 | `src/betting/behaviour.py` | The overbetting warnings: a bigger stake than suggested, a bet the plan didn't suggest, a 4th bet in a day, stakes over the daily cap, a bet while paused, and chasing after a loss. |
 

@@ -39,13 +39,13 @@ import subprocess
 import sys
 import time
 import traceback
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from src.config import Config
     from src.pipeline.sources import Job
@@ -260,6 +260,7 @@ def cmd_odds_check(args: argparse.Namespace) -> int:
 
 
 def cmd_health(args: argparse.Namespace) -> int:
+    from src.bot.outbox import outbox_sender
     from src.bot.send import send_message
     from src.data.health import default_checks, practice_alert, render, run_health
     from src.db import job_run, open_databases
@@ -273,8 +274,8 @@ def cmd_health(args: argparse.Namespace) -> int:
     dbs = open_databases(config)
     try:
         with job_run(dbs.live, "health", redact=config.secrets.redact) as run:
-            checks = default_checks(config, dbs.history, dbs.live_path, slate_date())
-            result = run_health(dbs.live, checks, send=lambda text: send_message(config, text))
+            checks = default_checks(config, dbs.history, dbs.live_path, slate_date(), live=dbs.live)
+            result = run_health(dbs.live, checks, send=outbox_sender(dbs.live, telegram(config), now_utc()))
             run.message = result.summary()
     finally:
         dbs.dispose()
@@ -560,13 +561,40 @@ def pipeline_lock(config: Config, job: str, replay: bool) -> AbstractContextMana
 
 def missed_daily_alert(config: Config, job: Job, now: datetime) -> None:
     """The missed-run alert: sent by the first job after 3:30 PM if the day's picks weren't made."""
-    from src.bot.send import send_message
     from src.logs import get_logger
     from src.pipeline.alerts import check_missed_daily
 
-    text = check_missed_daily(job, now, send=lambda message: send_message(config, message))
-    if text:
-        get_logger("alerts").warning(text)
+    delivery = check_missed_daily(job, now, send=telegram(config))
+    if delivery is not None:
+        log = get_logger("alerts")
+        log.warning(delivery.text.replace("\n", " | "))
+        if not delivery.sent:
+            log.warning("The alert wasn't sent: %s. The next job tries again.", delivery.error)
+
+
+@contextmanager
+def alert_on_failure(config: Config, job: Job, name: str, day: date, now: datetime) -> Iterator[None]:
+    """If a live job stops with an error, send an alert at once (once a job and US date), then let it stop."""
+    try:
+        yield
+    except Exception as err:
+        if not job.replay:
+            failure_alert(config, job, name, day, now, err)
+        raise
+
+
+def failure_alert(config: Config, job: Job, name: str, day: date, now: datetime, err: Exception) -> None:
+    from src.bot.notify import send_failure_alert
+    from src.logs import get_logger
+
+    log = get_logger("alerts")
+    error = config.secrets.redact(f"{type(err).__name__}: {err}")
+    try:
+        delivery = send_failure_alert(job.dbs.live, name, day, error, now, telegram(config))
+        if not delivery.sent:
+            log.warning("The failure alert wasn't sent: %s. The next job tries again.", delivery.error)
+    except Exception:  # the alert must never hide the job's own error
+        log.exception("Couldn't save or send the failure alert")
 
 
 REPLAY_NOTE = "\n(A replay: saved in {db}, never in the paper test's live.db.)"
@@ -620,11 +648,12 @@ def cmd_daily(args: argparse.Namespace) -> int:
         job = open_job(config, ROOT, replay, send=telegram(config))
         moment = prediction_moment(day) if replay else now
         try:
-            with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
-                result = run_daily(job, day, moment)
-                run.message = result.summary()
-            waiting = "" if replay else send_waiting(config, job, now)
-            delivery = send_daily(job, day, moment, send)
+            with alert_on_failure(config, job, "daily", day, now):
+                with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
+                    result = run_daily(job, day, moment)
+                    run.message = result.summary()
+                waiting = "" if replay else send_waiting(config, job, now)
+                delivery = send_daily(job, day, moment, send)
         finally:
             job.dbs.dispose()
     if delivery is None:
@@ -657,12 +686,13 @@ def cmd_closing(args: argparse.Namespace) -> int:
         # while it waits for a wave, the closing job lets go of the lock, so the hourly update can run
         wait = lock.sleep if isinstance(lock, JobLock) else time.sleep
         try:
-            with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                waiting = send_waiting(config, job, now)
-                result = run_closing(job, day, now, wait=wait)
-                run.message = result.summary()
-            text = render_closing(job, day, result)
+            with alert_on_failure(config, job, "closing", day, now):
+                with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_closing(job, day, now, wait=wait)
+                    run.message = result.summary()
+                text = render_closing(job, day, result)
         finally:
             job.dbs.dispose()
     report("closing", text + (f"\n{waiting}" if waiting else ""))
@@ -672,7 +702,7 @@ def cmd_closing(args: argparse.Namespace) -> int:
 
 
 def cmd_results(args: argparse.Namespace) -> int:
-    from src.bot.notify import send_results, send_weekly
+    from src.bot.notify import send_results, send_stop_alert, send_weekly
     from src.db import job_run
     from src.pipeline.results import results_moment, run_results
     from src.pipeline.sources import open_job, resolve_day
@@ -689,17 +719,22 @@ def cmd_results(args: argparse.Namespace) -> int:
         send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
-            with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                waiting = send_waiting(config, job, now)
-                result = run_results(job, day, at)
-                run.message = result.summary()
-            delivery = send_results(job, result, at, send)
-            if day.weekday() == 6:  # Sunday's games end the week: Monday's summary goes out too
-                weekly = send_weekly(job, week_of(day), at, send)
+            with alert_on_failure(config, job, "results", day, now):
+                with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_results(job, day, at)
+                    run.message = result.summary()
+                delivery = send_results(job, result, at, send)
+                stops = send_stop_alert(job, result.ledger, at, send)
+                if day.weekday() == 6:  # Sunday's games end the week: Monday's summary goes out too
+                    weekly = send_weekly(job, week_of(day), at, send)
         finally:
             job.dbs.dispose()
     extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    for stop in stops:
+        if not stop.already:  # a stop rule's alert goes out once; later runs don't repeat it
+            extra += message_report(stop.text, stop.describe())
     if weekly is not None:
         extra += message_report(weekly.text, weekly.describe())
     report("results", result.text + extra + (f"\n{waiting}" if waiting else ""))
@@ -724,12 +759,13 @@ def cmd_update(args: argparse.Namespace) -> int:
         send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
-            with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                waiting = send_waiting(config, job, now)
-                result = run_update(job, day, at)
-                run.message = result.summary()
-            delivery = send_update(job, result, at, send)
+            with alert_on_failure(config, job, "update", day, now):
+                with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_update(job, day, at)
+                    run.message = result.summary()
+                delivery = send_update(job, result, at, send)
         finally:
             job.dbs.dispose()
     extra = "" if delivery is None else message_report(delivery.text, delivery.describe())

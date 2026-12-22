@@ -87,6 +87,8 @@ class SourceCheck:
     source: str  # a key of SOURCES
     status: str  # ok, warn or fail
     detail: str  # what was checked, or what broke
+    meaning: str | None = None  # what it means for picks, when it isn't the source's usual meaning
+    fix: str | None = None  # what to do, when it isn't the source's usual fix
 
     @property
     def name(self) -> str:
@@ -152,8 +154,13 @@ def check_weather(fetcher: Fetcher, url: str, latitude: float, longitude: float,
     return SourceCheck("weather", OK, f"answers; {len(hourly['time'])} hours of today's forecast look normal")
 
 
-def check_odds(config: Config, fetcher: Fetcher, low_credits: int) -> SourceCheck:
-    """The Odds API's free list of sports: the key works, and how many credits are left this month."""
+LOW_CREDITS_MEANING = "closing prices for picks and leans come first; other closing waves may be skipped"
+LOW_CREDITS_FIX = "nothing if the month ends within a few days. Otherwise check your plan at the-odds-api.com."
+
+
+def check_odds(config: Config, fetcher: Fetcher, low_credits: int, budget: Any = None) -> SourceCheck:
+    """The Odds API's free list of sports: the key works, and how many credits are left this month, from the
+    plan and from our own monthly budget (budget: src/data/odds_live.py's Budget, or None), whichever is less."""
     from src.data.odds_api import OddsApi, OddsApiError
 
     try:
@@ -164,9 +171,14 @@ def check_odds(config: Config, fetcher: Fetcher, low_credits: int) -> SourceChec
     except (FetchError, OddsApiError) as err:
         return SourceCheck("odds", FAIL, f"it didn't answer: {err}")
     left = api.counter.remaining
+    detail = f"{left} credits left this month" if left is not None else ""
+    if budget is not None and (left is None or budget.left < left):
+        left = max(budget.left, 0)
+        detail = f"{left} credits left in this month's budget of {budget.monthly}"
     if left is not None and left < low_credits:
-        return SourceCheck("odds", WARN, f"only {left} credits left this month; picks stop when they run out")
-    return SourceCheck("odds", OK, "answers" + (f"; {left:,} credits left this month" if left is not None else ""))
+        return SourceCheck("odds", WARN, f"{detail} (warning below {low_credits})", LOW_CREDITS_MEANING,
+                           LOW_CREDITS_FIX)
+    return SourceCheck("odds", OK, "answers" + (f"; {detail}" if detail else ""))
 
 
 TEMPORARY_ID_SHARE = 0.05  # a few new players the register doesn't know yet are normal; more means it wasn't read
@@ -236,9 +248,20 @@ def a_ballpark(engine: Engine) -> tuple[float, float]:
 Checks = Sequence[tuple[str, Callable[[], SourceCheck]]]  # (source key, the check) pairs
 
 
+def odds_budget(live: Engine | None, settings: Any) -> Any:
+    """This month's odds budget from live.db (src/data/odds_live.py), or None without the database."""
+    if live is None:
+        return None
+    from src.data.odds_live import load_budget
+
+    with Session(live) as session:
+        return load_budget(session, settings, now_utc().date())
+
+
 def default_checks(config: Config, history: Engine, live_path: Any, day: date, transport: Any = None,
-                   telegram_transport: Any = None) -> Checks:
-    """Every check, ready to run, in the order the report shows them."""
+                   telegram_transport: Any = None, live: Engine | None = None) -> Checks:
+    """Every check, ready to run, in the order the report shows them. With live.db's engine, the odds check
+    also counts this month's own odds budget."""
     settings = config.settings
     fetcher = Fetcher.from_config(config, transport)
     latitude, longitude = a_ballpark(history)
@@ -247,7 +270,7 @@ def default_checks(config: Config, history: Engine, live_path: Any, day: date, t
                                   settings.health.late_games_allowed)),
         ("weather", lambda: check_weather(fetcher, settings.sources.open_meteo_previous_runs_url, latitude,
                                           longitude, day)),
-        ("odds", lambda: check_odds(config, fetcher, settings.health.low_odds_credits)),
+        ("odds", lambda: check_odds(config, fetcher, settings.health.low_odds_credits, odds_budget(live, settings))),
         ("history", lambda: check_history(history, settings.history.last_season)),
         ("live", lambda: check_live(live_path, settings.paths.live_db_max_mb)),
         ("telegram", lambda: check_telegram(config, telegram_transport)),
@@ -262,19 +285,20 @@ def alert_text(check: SourceCheck) -> str:
     source = SOURCES[check.source]
     heading = "PS5 warning" if check.status == WARN else "PS5 alert"
     lines = [f"⚠️ {heading}: {source.name} needs a look", f"What broke: {check.detail.rstrip('.')}.",
-             f"What it means: {source.meaning}.", f"What to do: {source.fix}"]
+             f"What it means: {check.meaning or source.meaning}.", f"What to do: {check.fix or source.fix}"]
     if check.status == FAIL and source.blocks:
         markets = " and ".join("moneyline" if m == "moneyline" else "totals" for m in source.blocks)
         lines.append(f"{markets.capitalize()} picks are off until a health check finds it working.")
     return "\n".join(lines)
 
 
-def fixed_text(source_key: str, was_blocking: bool, still_broken: Sequence[str]) -> str:
-    """The message once a source works again."""
+def fixed_text(source_key: str, was_blocking: bool, still_broken: Sequence[str], was_warning: bool = False) -> str:
+    """The message once a source works again (or, after a warning, looks normal again)."""
     name = SOURCES[source_key].name
+    words = "looks normal again" if was_warning else "works again"
     if still_broken:
-        return f"✅ PS5: {name} works again. Still broken: {', '.join(still_broken)}."
-    return f"✅ PS5: {name} works again." + (" Picks are back on." if was_blocking else "")
+        return f"✅ PS5: {name} {words}. Still broken: {', '.join(still_broken)}."
+    return f"✅ PS5: {name} {words}." + (" Picks are back on." if was_blocking else "")
 
 
 @dataclass
@@ -286,6 +310,7 @@ class HealthRun:
     closed: list[str] = field(default_factory=list)  # sources fixed this run
     sent: list[str] = field(default_factory=list)  # messages that went to Telegram
     unsent: list[str] = field(default_factory=list)  # messages Telegram couldn't take
+    queued: bool = False  # the unsent messages wait in the outbox, which tries them again
 
     @property
     def failed(self) -> bool:
@@ -314,14 +339,15 @@ def record(live: Engine, checks: Iterable[SourceCheck], send: Callable[[str], An
     with Session(live) as session, session.begin():
         current = {i.source: i for i in open_incidents(session)}
         messages = []
-        fixed: list[tuple[str, bool]] = []
+        fixed: list[tuple[str, bool, bool]] = []
         for check in run.checks:
             incident = current.get(check.source)
             if check.status == OK:
                 if incident is not None:
                     incident.closed_at = now
                     run.closed.append(check.source)
-                    fixed.append((check.source, incident.severity == FAIL and bool(incident.blocks)))
+                    fixed.append((check.source, incident.severity == FAIL and bool(incident.blocks),
+                                  incident.severity == WARN))
                 continue
             if incident is not None and incident.severity != check.status:
                 # A warning that became a failure (or the other way): close it and open the new one,
@@ -338,7 +364,7 @@ def record(live: Engine, checks: Iterable[SourceCheck], send: Callable[[str], An
             else:
                 incident.detail = check.detail[:2000]
         still = [SOURCES[c.source].name for c in run.checks if c.status == FAIL]
-        messages += [fixed_text(key, blocking, still) for key, blocking in fixed]
+        messages += [fixed_text(key, blocking, still, warning) for key, blocking, warning in fixed]
     for text in messages:
         log.warning(text.replace("\n", " | "))
         if send is None:
@@ -350,6 +376,7 @@ def record(live: Engine, checks: Iterable[SourceCheck], send: Callable[[str], An
         except Exception as err:  # a broken Telegram mustn't hide the other problems
             log.error("Couldn't send the alert to Telegram: %s", err)
             run.unsent.append(text)
+            run.queued = run.queued or bool(getattr(err, "queued", False))
     return run
 
 
@@ -380,7 +407,8 @@ def render(run: HealthRun, now_text: str = "") -> str:
         lines.append("Every source answers and its data looks normal." if run.summary() == "all sources OK"
                      else "No source is broken, but something needs a look.")
     if run.unsent:
-        lines.append(f"{len(run.unsent)} message(s) couldn't reach Telegram; they're in today's log.")
+        lines.append(f"{len(run.unsent)} message(s) couldn't reach Telegram; they're in today's log."
+                     + (" The next job tries again." if run.queued else ""))
     return "\n".join(lines)
 
 

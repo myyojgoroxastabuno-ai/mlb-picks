@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from src.data.health import FAIL, OK, WARN, SourceCheck, picks_blocked, run_heal
 from src.data.mlb_api import MlbApi
 from src.data.tables import OddsLine, Weather
 from src.db import Databases, Incident, open_databases
+from src.timeutil import now_utc
 from tests.helpers import game_row, save_games, save_venues
 
 DAY = date(2027, 4, 2)
@@ -99,7 +101,7 @@ def test_a_warning_alerts_without_stopping_picks(dbs: Databases) -> None:
     assert "picks are off" not in phone.messages[0]
     assert blocked(dbs, "moneyline") == []
     run_health(dbs.live, [working("odds")], phone, NOW)
-    assert phone.messages[-1] == "✅ PS5: The Odds API works again."
+    assert phone.messages[-1] == "✅ PS5: The Odds API looks normal again."
 
 
 def test_a_warning_that_becomes_a_failure_stops_picks(dbs: Databases) -> None:
@@ -138,7 +140,21 @@ def test_picks_stop_even_when_the_alert_cant_reach_telegram(dbs: Databases) -> N
     run = run_health(dbs.live, [broken("mlb")], Phone(broken=True), NOW)
     assert len(run.unsent) == 1 and run.sent == []
     assert blocked(dbs, "moneyline") == ["mlb"]
-    assert "1 message(s) couldn't reach Telegram" in health.render(run)
+    assert "1 message(s) couldn't reach Telegram; they're in today's log." in health.render(run)
+    assert "tries again" not in health.render(run)
+
+
+def test_an_alert_through_the_outbox_is_tried_again_by_the_next_job(dbs: Databases) -> None:
+    from src.bot.outbox import flush, outbox_sender, unsent
+
+    run = run_health(dbs.live, [broken("mlb")], outbox_sender(dbs.live, Phone(broken=True), NOW), NOW)
+    assert len(run.unsent) == 1 and run.queued
+    assert health.render(run).endswith("they're in today's log. The next job tries again.")
+    [waiting] = unsent(dbs.live)
+    assert waiting.kind == "alert" and waiting.text.startswith("⚠️ PS5 alert: MLB Stats API needs a look")
+    phone = Phone()
+    [retry] = flush(dbs.live, phone, NOW + timedelta(hours=1), timedelta(hours=12))
+    assert retry.sent and "MLB Stats API needs a look" in phone.messages[0]
 
 
 # ---------------------------------------------------------------- the MLB check
@@ -229,18 +245,54 @@ def test_the_weather_check_passes_a_normal_forecast_and_catches_impossible_value
 # ---------------------------------------------------------------- the odds check
 
 
-def odds_check(config: Config, tmp_path: Path, reply: Reply) -> SourceCheck:
+def odds_check(config: Config, tmp_path: Path, reply: Reply, budget: Any = None) -> SourceCheck:
     fetcher = Fetcher(tmp_path, transport=lambda url, params, timeout: reply, sleep=lambda _: None)
-    return health.check_odds(config, fetcher, 50)
+    return health.check_odds(config, fetcher, 50, budget)
 
 
 def test_the_odds_check_reads_the_credits_left(config: Config, tmp_path: Path) -> None:
     fine = odds_check(config, tmp_path, Reply(200, b"[]", {"x-requests-remaining": "480", "x-requests-used": "20"}))
     assert (fine.status, fine.detail) == (OK, "answers; 480 credits left this month")
     low = odds_check(config, tmp_path, Reply(200, b"[]", {"x-requests-remaining": "30", "x-requests-used": "470"}))
-    assert low.status == WARN and "only 30 credits left" in low.detail
+    assert (low.status, low.detail) == (WARN, "30 credits left this month (warning below 50)")
     refused = odds_check(config, tmp_path, Reply(401, b'{"message": "API key is not valid."}'))
     assert refused.status == FAIL and "API key is not valid" in refused.detail
+
+
+def test_low_credits_count_our_own_budget_and_alert_in_the_approved_words(config: Config, tmp_path: Path) -> None:
+    @dataclass
+    class Budget:
+        left: int
+        monthly: int = 400
+
+    plenty = Reply(200, b"[]", {"x-requests-remaining": "480", "x-requests-used": "20"})
+    fine = odds_check(config, tmp_path, plenty, Budget(left=300))
+    assert (fine.status, fine.detail) == (OK, "answers; 300 credits left in this month's budget of 400")
+    low = odds_check(config, tmp_path, plenty, Budget(left=45))
+    assert (low.status, low.detail) == (WARN, "45 credits left in this month's budget of 400 (warning below 50)")
+    assert health.alert_text(low).split("\n") == [
+        "⚠️ PS5 warning: The Odds API needs a look",
+        "What broke: 45 credits left in this month's budget of 400 (warning below 50).",
+        "What it means: closing prices for picks and leans come first; other closing waves may be skipped.",
+        "What to do: nothing if the month ends within a few days. Otherwise check your plan at the-odds-api.com.",
+    ]
+    # the plan's own count wins when it's lower (credits spent outside this program)
+    short = odds_check(config, tmp_path, Reply(200, b"[]", {"x-requests-remaining": "20", "x-requests-used": "480"}),
+                       Budget(left=300))
+    assert short.detail == "20 credits left this month (warning below 50)"
+    overspent = odds_check(config, tmp_path, plenty, Budget(left=-4))
+    assert overspent.detail.startswith("0 credits left in this month's budget")
+
+
+def test_the_odds_budget_comes_from_live_db(dbs: Databases, config: Config) -> None:
+    from src.pipeline.tables import OddsCall
+
+    assert health.odds_budget(None, config.settings) is None
+    with Session(dbs.live) as session, session.begin():
+        session.add(OddsCall(us_date=now_utc().date(), source="odds_api", kind="3pm", taken_at=now_utc(), cost=2,
+                             remaining=478))
+    budget = health.odds_budget(dbs.live, config.settings)
+    assert (budget.monthly, budget.spent, budget.plan_remaining) == (400, 2, 478)
 
 
 def test_the_odds_check_fails_without_a_key(project: Path, tmp_path: Path) -> None:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import sys
+from datetime import UTC, date, datetime
 from importlib import metadata
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.orm import Session
@@ -177,3 +179,32 @@ def test_scheduled_runs_have_no_screen(monkeypatch):
     manage.utf8_output()
     print("nowhere")
     assert manage.explain_error(RuntimeError("boom"), ["daily"]) == 1
+
+
+def test_a_live_job_that_fails_alerts_at_once_without_secrets(config, fake_telegram):
+    dbs = open_databases(config)
+    try:
+        job = SimpleNamespace(replay=False, dbs=dbs)
+        day, now = date(2027, 4, 1), datetime(2027, 4, 1, 7, 1, tzinfo=UTC)
+        with pytest.raises(ValueError, match="FAKE-TOKEN"), manage.alert_on_failure(config, job, "daily", day, now):
+            raise ValueError("the reply to bot123456789:FAKE-TOKEN-FOR-TESTS was empty")
+        [alert] = [m["text"] for m in fake_telegram.sent]
+        assert alert.startswith("⚠️ PS5 alert: the daily job failed for US date Thu 1 Apr")
+        assert "What broke: ValueError: the reply to bot*** was empty." in alert and "FAKE-TOKEN" not in alert
+        with pytest.raises(ValueError), manage.alert_on_failure(config, job, "daily", day, now):
+            raise ValueError("again")  # the same job and day: no second alert
+        assert len(fake_telegram.sent) == 1
+        replay = SimpleNamespace(replay=True, dbs=dbs)
+        with pytest.raises(ValueError), manage.alert_on_failure(config, replay, "results", day, now):
+            raise ValueError("replay")  # a replay shows its error on the screen only
+        assert len(fake_telegram.sent) == 1
+    finally:
+        dbs.dispose()
+
+
+def test_a_broken_outbox_never_hides_the_jobs_own_error(config, fake_telegram):
+    job = SimpleNamespace(replay=False, dbs=SimpleNamespace(live=None))  # no database to save the alert in
+    at = datetime(2027, 4, 1, 13, tzinfo=UTC)
+    with pytest.raises(KeyError, match="gamePk"), manage.alert_on_failure(config, job, "update", date(2027, 4, 1), at):
+        raise KeyError("gamePk")
+    assert fake_telegram.sent == []

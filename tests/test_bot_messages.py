@@ -21,10 +21,12 @@ from src.bot.messages import (
     daily_message,
     daily_text,
     data_gap,
+    failed_text,
     mlb_reason,
     paper_test_line,
     quote_books,
     results_text,
+    stop_text,
     tidy_reason,
     titles,
     update_text,
@@ -523,3 +525,39 @@ def test_a_quiet_week_outside_the_paper_test():
 def test_a_week_whose_last_pick_waits():
     text = weekly_text(mock_week(strong=22))
     assert "Strong picks: 22 (11 won, 10 lost, 1 not graded yet)." in text
+
+
+# ---------------------------------------------------------------- alerts
+
+
+def test_the_stop_rule_alerts_match_the_approved_mock_ups():
+    assert stop_text("review", 5, 9_500, 10_000) == "\n".join([
+        "⛔ PS5: picks are paused after 5 losses in a row.",
+        "Shadow leans are still logged. Picks restart when you finish this self-review:",
+        "1. Did you bet only the suggested picks, at the suggested stakes?",
+        "2. Were your prices at or above the lowest odds shown?",
+        "3. Do the 5 losses share a cause: the same team, the same kind of pick, a data problem or a late starter "
+        "change?",
+        "4. Was their CLV above 0? If yes, the market agreed with us and the losses are likely bad luck. If no, the "
+        "model may be off: tell Claude.",
+        "When you're done, send /resume reviewed",
+    ])
+    assert stop_text("drawdown", 2, 7_480, 10_000) == (
+        "⛔ PS5: all picks are paused. The bankroll is 7,480 PHP, 25% below its start of 10,000 PHP.\n"
+        "This is the stop rule from the Brief: read the checklist in Part C of docs/master-prompt.md before anything "
+        "else.\nPicks restart only when you send /resume restart")
+
+
+def test_a_failed_job_says_what_broke_what_it_means_and_what_to_do():
+    text = failed_text("daily", date(2027, 4, 1), "ValueError: no model saved. ")
+    assert text.split("\n") == [
+        "⚠️ PS5 alert: the daily job failed for US date Thu 1 Apr",
+        "What broke: ValueError: no model saved.",
+        "What it means: no picks or price checks yet for this US date.",
+        "What to do: run python manage.py daily again on the laptop (repeating it is safe). If it fails again, show "
+        "Claude the message and today's file in logs/.",
+    ]
+    assert "What it means: closing prices may be missing" in failed_text("closing", date(2027, 4, 1), "x")
+    assert "What broke: an unknown error." in failed_text("weekly", date(2027, 4, 1), " ")
+    assert "What it means: its work for the day is not done." in failed_text("weekly", date(2027, 4, 1), "x")
+    assert len(failed_text("results", date(2027, 4, 1), "e" * 1_000)) < 700

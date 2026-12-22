@@ -9,10 +9,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from src.betting.risk import Risk
+from src.bot.messages import REPLAY_LINE
 from src.bot.notify import (
     daily_key,
     send_daily,
+    send_failure_alert,
     send_results,
+    send_stop_alert,
     send_update,
     send_waiting,
     send_weekly,
@@ -22,6 +26,7 @@ from src.db import Incident, open_databases
 from src.model.registry import Registry
 from src.pipeline.bet_log import log_placed
 from src.pipeline.daily import run_daily
+from src.pipeline.ledger import Ledger, add_event
 from src.pipeline.results import run_results
 from src.pipeline.sources import Job
 from src.pipeline.tables import Message
@@ -198,3 +203,51 @@ def test_the_weekly_summary_goes_out_once(made):
     assert "Price checks: 1." in delivery.text
     assert send_weekly(job, DAY, at, phone).already and len(phone.got) == 1
     assert send_weekly(job, DAY - timedelta(days=7), at, phone) is None  # a week without games
+
+
+# ---------------------------------------------------------------- alerts
+
+
+def stopped(review: bool = False, drawdown: bool = False, streak: int = 5, bankroll: float = 9_200) -> Ledger:
+    risk = Risk(10_000, 0.25, 5)
+    risk.review_needed, risk.stopped, risk.streak, risk.bankroll = review, drawdown, streak, bankroll
+    return Ledger(risk)
+
+
+def test_a_stop_rule_alerts_once_each_time_it_fires(make_job):
+    job, phone = make_job(FakeSources(GAMES, MARKET)), Phone()
+    assert send_stop_alert(job, stopped(), NOW, phone) == []  # no stop rule holds
+    [first] = send_stop_alert(job, stopped(review=True), NOW, phone)
+    assert first.sent and first.key == "alert:stop:review:0"
+    assert phone.got[0].startswith("⛔ PS5: picks are paused after 5 losses in a row.")
+    [again] = send_stop_alert(job, stopped(review=True, streak=6), NOW + timedelta(days=1), phone)
+    assert again.already and len(phone.got) == 1  # still the same stop: no new alert every afternoon
+    with Session(job.dbs.live) as session, session.begin():  # I finish the self-review (/resume reviewed)
+        add_event(session, "review_done", NOW + timedelta(days=2))
+    [later] = send_stop_alert(job, stopped(review=True), NOW + timedelta(days=9), phone)
+    assert later.sent and later.key == "alert:stop:review:1" and len(phone.got) == 2
+
+
+def test_both_stop_rules_send_their_own_alert(make_job):
+    job, phone = make_job(FakeSources(GAMES, MARKET)), Phone()
+    both = send_stop_alert(job, stopped(review=True, drawdown=True, bankroll=7_480), NOW, phone)
+    assert [d.key for d in both] == ["alert:stop:drawdown:0", "alert:stop:review:0"]
+    assert phone.got[0].startswith("⛔ PS5: all picks are paused. The bankroll is 7,480 PHP, 25% below its start")
+    assert phone.got[0].endswith("Picks restart only when you send /resume restart")
+    assert phone.got[1].endswith("When you're done, send /resume reviewed")
+
+
+def test_a_replays_stop_alert_is_marked_and_kept_unless_sent(make_job):
+    job = make_job(FakeSources(GAMES, MARKET, replay=True))
+    [kept] = send_stop_alert(job, stopped(review=True), NOW, None)
+    assert not kept.sent and kept.text.startswith(f"{REPLAY_LINE}\n⛔ PS5: picks are paused")
+
+
+def test_a_failed_job_alerts_once_a_day(make_job):
+    job, phone = make_job(FakeSources(GAMES, MARKET)), Phone()
+    first = send_failure_alert(job.dbs.live, "update", DAY, "KeyError: 'gamePk'", NOW, phone)
+    assert first.sent and first.key == "alert:update-failed:2026-06-15"
+    assert phone.got == [first.text] and first.text.startswith("⚠️ PS5 alert: the update job failed for US date Mon")
+    assert send_failure_alert(job.dbs.live, "update", DAY, "KeyError: 'gamePk'", NOW + timedelta(hours=1),
+                              phone).already
+    assert len(phone.got) == 1

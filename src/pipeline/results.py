@@ -327,7 +327,7 @@ def run_results(job: Job, day: date, now: datetime) -> Results:
 
 
 def _stop_alert(job: Job, day: date, now: datetime, why: str) -> None:
-    """Note a stop rule once a day (Phase 7 sends it to Telegram)."""
+    """Note a stop rule once a day. The results job then sends its alert (src/bot/notify.py send_stop_alert)."""
     with Session(job.dbs.live) as live, live.begin():
         if live.scalars(select(Alert).where(Alert.kind == "stop_rule", Alert.us_date == day)).first() is None:
             live.add(Alert(kind="stop_rule", us_date=day, sent_at=now, text=f"Picks are paused: {why}"))
