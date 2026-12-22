@@ -154,7 +154,9 @@ def run_daily(job: Job, day: date, now: datetime, predict: Predictor = model_pre
     with Session(job.dbs.live) as live, live.begin():
         saved = live.get(DayRun, day)
         if saved is not None and saved.status != "blocked":
-            return Daily(day, saved.status, render_day(job, day), already=True, picks=saved.picks,
+            again = ("These picks were already made by an earlier run; this run changed nothing. "
+                     "Here they are again.\n\n")
+            return Daily(day, saved.status, again + render_day(job, day), already=True, picks=saved.picks,
                          price_checks=saved.price_checks, leans=saved.leans)
         if saved is not None:  # a day a broken source blocked made no picks or leans: try again
             live.delete(saved)

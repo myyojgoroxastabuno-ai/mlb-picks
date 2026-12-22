@@ -105,7 +105,9 @@ def test_running_daily_twice_makes_no_duplicates(world, config, capsys):
         assert [r.status for r in runs] == ["ok", "ok"] and "already made earlier" in runs[1].message
     finally:
         replay.dispose()
-    assert first.split("(A replay")[0] == second.split("(A replay")[0]
+    again = "These picks were already made by an earlier run; this run changed nothing. Here they are again.\n\n"
+    assert second.startswith(again)
+    assert first.split("(A replay")[0] == second.removeprefix(again).split("(A replay")[0]
 
 
 def test_a_day_that_hasnt_come_is_refused(world, capsys):

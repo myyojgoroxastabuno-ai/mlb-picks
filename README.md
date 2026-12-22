@@ -6,7 +6,7 @@ Project PS5 is our personal MLB picks assistant. Each day at 3 PM Manila it will
 - Where the build stands is in [PROGRESS.md](PROGRESS.md), and the work diary is [LOG.md](LOG.md).
 - Each phase's instructions are in [phases/](phases/), and the full plan is [docs/master-prompt.md](docs/master-prompt.md).
 
-**Status:** Phases 0 (setup) and 1 (game history) are built. Next: Phase 0's laptop checks, then the first real backfill on the laptop and Phase 1's checks (see Done when in [PROGRESS.md](PROGRESS.md)).
+**Status:** Phases 0 to 6 are built: setup, game history, weather and odds history, features, the model, the blend and backtest, and the daily jobs. Next is Phase 7, the Telegram messages and commands. The laptop still needs its own backfill and each phase's Partner checks (see Done when in [PROGRESS.md](PROGRESS.md)).
 
 ---
 
@@ -198,6 +198,47 @@ Each takes under a minute and writes a report in `reports/`.
 - `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Until the paper test has data it rehearses on the backtest, so it says NOT YET by design.
 - `python manage.py train --final` is the one-time 2026 final exam. Its model part ran on Dec 22 (`reports/final_exam_ml-20261221-1.md`), so running it now only says so. When the paid month brings 2026's odds, the same command runs the market part (the blend and backtest on 2026) once. Never run it on a second model: it refuses.
 
+### 12. The daily jobs and Task Scheduler (Phase 6)
+
+Four jobs run each day. Try them on a past day first. With `--date`, a job replays that day using only what was known then. It saves into `data/replay.db`, never into the paper test's `live.db`, and it uses no odds credits.
+
+```powershell
+python manage.py daily --date 2025-07-01
+python manage.py closing --date 2025-07-01
+python manage.py update --date 2025-07-01
+python manage.py results --date 2025-07-01
+```
+
+Each job's report gives times in Manila. They are listed here in the order a day happens:
+
+- `daily`, at 3:00 PM:
+  - It reads today's games and probable starters, the weather forecast, the 3 PM odds and the model's chances, then blends the model with the market.
+  - It makes the strong picks, the price checks, the parlay and the shadow leans.
+  - It saves each pick with a snapshot of the numbers behind it. Running it twice changes nothing.
+- `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled".
+- `closing`, every 15 minutes from 10:30 PM to 10:30 AM: takes the closing odds 5 minutes before each wave of games, at most 4 waves a day. CLV is measured against these prices.
+- `results`, at 2:00 PM the next day:
+  - It grades the picks: win, loss, push or void.
+  - It adds the closing-line value (CLV).
+  - It saves yesterday's box scores into the history.
+  - It updates the bankroll and checks the stop rules.
+- `odds N PRICE` logs your book's price for pick or price check N, like `python manage.py odds 3 1.95`. The edge is worked out again at that price. A price check that reaches 3% becomes a strong pick, and a pick that falls below 3% is dropped. Phase 7 adds `/odds` in Telegram for the same thing.
+
+Without `--date`, a job works on today and writes into `live.db`. `daily` and `closing` spend The Odds API's credits, about 10 a day, and the budget keeps them under 400 a month.
+
+**Let Windows run the jobs.** Do this once, on the laptop:
+
+```powershell
+python manage.py tasks
+```
+
+It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks` lines. Paste those lines into PowerShell to add the jobs to Windows. It also prints the power settings that let the laptop wake up for the jobs.
+
+- On game nights, keep the laptop plugged in and stay signed in. Locking the screen is fine.
+- Two jobs never run at once: one waits for the other to finish.
+- If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram.
+- No window pops up when a job runs. Each job's report goes into `logs\<Manila date>.log`.
+
 ### If something goes wrong
 
 | What you see | What to do |
@@ -227,6 +268,12 @@ Each takes under a minute and writes a report in `reports/`.
 | `gate` says NOT YET | Expected until the paper test has enough data: the report lists which bars passed and which can't be measured yet. |
 | `train --final` says the exam "already ran" | That's on purpose: the final exam runs once. Its report is in `reports/`. |
 | `promote` says the model is frozen | The paper test is running (`paper_test.start_date` in the settings). The Brief keeps the model fixed until it ends. |
+| A job says another Project PS5 job "was still running ... gave up without changing anything" | Usually the other job was just slow; the job runs again at its next time. If it keeps happening, open Task Manager, end any `pythonw` that seems stuck and run the job again. |
+| A Telegram alert says "the 3 PM picks ... weren't made by 3:30 PM" | Run `python manage.py daily` now (it still picks among the games that haven't started), then check that the laptop was on, awake and plugged in at 3 PM, and that `schtasks /Query /TN "Project PS5\daily"` shows the task. |
+| `daily` says a date "hasn't come yet" | `--date` replays only past days. Leave it out to work on today. |
+| The health check says players "have a temporary ID" | The Chadwick register wasn't loaded when the history was built, so today's starters can't find their history. Run `python manage.py backfill --redo`. |
+| `odds` says a pick has started, was cancelled or doesn't exist | Use the number shown in today's picks, before that game's first pitch. |
+| The 3 PM report says the odds budget refused a call | The month's credits are nearly used up. Closing prices for picks and leans come first; the report says what was skipped. |
 | Anything else | Copy the whole message into Claude and ask. |
 
 ---
@@ -315,6 +362,25 @@ What Phase 5 added, in `src/betting/` (and `src/model/exam.py`):
 | `jobs.py` | What `blend`, `backtest` and `gate` do, step by step. |
 | `src/model/exam.py` | The 2026 final exam: the model part, then the market part, each once. |
 
+What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
+
+| File | What it does |
+|---|---|
+| `sources.py` | Where each job's data comes from: live (MLB, Open-Meteo, The Odds API) or a replay (saved schedules, stored odds and weather), and which US date a job works on. |
+| `daily.py` | The 3 PM job: games, starters, weather, odds, chances, the blend, picks, price checks, leans and their snapshots. |
+| `update.py` | The hourly re-check: new starters, postponements and moved start times. |
+| `closing.py` | The closing odds in at most 4 waves, planned again at every run. |
+| `results.py` | Grading, CLV, the day's box scores into the history, and the stop-rule alert. |
+| `book_price.py` | `python manage.py odds N PRICE`: my book's price, the new edge, and promoting a price check. |
+| `ledger.py` | The paper test's bankroll and stop rules, worked out again from every settled bet. |
+| `tables.py` | The live tables: games, odds, picks, updates, parlays, snapshots, closing waves, alerts. |
+| `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM. |
+| `lock.py` | One job at a time: `data/job.lock`. |
+| `tasks.py` | `python manage.py tasks`: the four Windows Task Scheduler entries. |
+| `src/data/starters_live.py` | Today's games and probable starters from MLB's schedule, and what changed since the last look. |
+| `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
+| `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
+
 Tests mirror the code: `src/config.py` is tested by `tests/test_config.py`, `src/data/retrosheet.py` by `tests/test_data_retrosheet.py`, and so on. Saved sample data for tests goes in `tests/samples/`; the Retrosheet, MLB and Chadwick samples there are made up in each source's real layout, and each folder's README says what's in it.
 
 ### Settings, and overriding them
@@ -401,9 +467,41 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
 - **The gate** (`gate.py`): (a) shadow leans' CLV above zero with its 95% range; (b) CLV at my logged book prices above zero with its range, over at least 100 prices; (c) the model's average chance for its favored side within 3 points of how often that side won; (d) on time on 95% of game days, closing prices for 90% of games and no data incident in 14 days. PASS needs all four; profit is shown but never decides.
 - **The final exam** (`src/model/exam.py`): `train --final` doesn't retrain (the saved model was already trained through 2025). The model part ran once on Dec 22 on all 2,469 games of 2026: log loss 0.6825 against Elo with starters' 0.6814 (gain -0.0011, range -0.0034 to +0.0014), so criterion 2's 2026 part is not met. It still beat always-home and Pythagorean. It also gave home teams 54.7% on average while they won 52.9%: it was calibrated on 2025, a strong year for home teams (54.3%). The result is recorded in `models/registry.json`, so it can't run twice; the market part runs once when 2026's odds exist.
 
+### The daily pipeline (Phase 6)
+
+- **What is known when.** Every job follows the Prediction contract. The 3 PM job uses results of earlier US dates, the announced probable starters, forecasts made 24 hours ahead and odds posted before 3 PM. Live picks skip a game whose starter isn't announced, a game already under way, and a game MLB lists as postponed, cancelled or the end of a suspended game.
+- **Live or replay** (`sources.py`). Without `--date`, a job works on the current slate: the US date whose 3 PM has passed (a start up to 15 minutes early counts). With `--date` it replays a past day into `data/replay.db`. A replay uses MLB's schedule for that day, with each game shown as it was before first pitch, plus the odds and weather stored in `data/mlb.db`. For 2025, the opening prices stand in for 3 PM. A replay never changes `data/mlb.db` or `live.db`.
+- **The 3 PM job** (`daily.py`):
+  - The steps run in this order: health checks, the slate, which games can have a pick, the model, the weather, one odds call, chances, the blend, the day's plan, leans.
+  - Everything is saved in one go: one `days` row per US date, the picks and price checks, the parlay, the shadow leans, a snapshot of each one's features, odds and model version, and every game's 3 PM prediction.
+  - A second run finds the day's row and changes nothing. A day blocked by bad data is tried again on the next run.
+- **Updates** (`update.py`):
+  - The job compares MLB's listing with the last look.
+  - A new starter re-runs that game. A fresh quote is used if the budget allows, otherwise the 3 PM one. The pick becomes "still good" or "changed", with the new chance and edge.
+  - A postponement or cancellation cancels the game's picks, and they're graded void.
+  - MLB moves a rained-out game's official date to its make-up day. The game still counts as postponed on the day it was listed (found by the real replays, see `docs/decisions.md`).
+- **Closing waves** (`closing.py`):
+  - Games that start at the same time share a wave. While there are more than 4 waves, the two neighbouring waves that make the shortest wave join.
+  - A wave is taken 5 minutes before its first game, by one call filtered to start times from that moment on.
+  - The plan is made again at every run, so moved and postponed games follow.
+  - A run waits for a wave that's due before the next run, letting go of the job lock while it waits.
+- **Results** (`results.py`):
+  - Picks are graded as "action": a pick stands even if a starter changed.
+  - Moneyline: a tie, postponement or cancellation is void. Totals: exactly the line is a push, and a game cut short is void.
+  - CLV is measured at the last closing price taken before first pitch.
+  - Yesterday's box scores go into `data/mlb.db` through the same internal format as Retrosheet's, so tomorrow's features see them.
+  - The bankroll is worked out again from every settled bet (`ledger.py`), and a stop rule sends one alert.
+- **My book's price** (`book_price.py`): the edge is worked out again at my price. A price check that reaches 3% becomes a strong pick if the day still has room (3 picks, 2 a game, the 6% cap). Every price is logged for go-live bar 4b.
+- **The odds budget** (`src/data/odds_live.py`): about 10 credits a day (2 at 3 PM, up to 4 closing waves of 2), counted from our own calls and kept under 400 a month. Calls for picks and leans come first when credits run short.
+- **The parity test** (`tests/test_data_parity.py`): 20 real games from May 2026 are read from both Retrosheet and MLB's box scores. Both sources must give the same game facts and identical features, which covers 1,409 numbers.
+- **On the laptop** (`tasks.py`, `lock.py`, `alerts.py`):
+  - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts.
+  - Live runs take `data/job.lock`. A job that finds it taken waits up to `pipeline.lock_wait_minutes` (20).
+  - The first update, closing or results run after 3:30 PM sends one missed-run alert if a game day has no 3 PM run.
+
 ### Logs
 
-Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, so you can see later what went wrong in a scheduled job.
+Each command writes plain-English lines to the screen and to `logs/<Manila date>.log`, for example `logs/2027-04-01.log`, with Manila times. Failures are logged too, and each daily job's report is copied into the log, so you can see later what a scheduled job did: it runs without a window.
 
 ### Tests
 
@@ -454,6 +552,21 @@ After `python manage.py backfill` has finished on one laptop:
 1. The worked examples against a calculator. 0.53 × 1.95 − 1 = 0.0335, a 3.35% edge; 1.03 ÷ 0.53 = 1.9434, shown as 1.95 (1.94 would give only 0.53 × 1.94 − 1 = 2.82%); and the reference price made 3% worse: 1.95 × 0.97 = 1.8915. The same numbers are in `tests/test_betting_edge.py` (`test_the_worked_edge_example`, `test_the_worked_minimum_odds_example_is_shown_rounded_up` and `test_the_reference_price_is_made_three_percent_worse_until_my_book_price_comes`). Run `python manage.py test -k "worked or reference_price"`.
 2. The stop rules fire at exactly 25% and 5 losses. In `tests/test_betting_risk.py`, `test_stop_1_fires_at_exactly_25_percent_below_the_start` leaves picks on at 7,501 PHP (24.99% below 10,000) and pauses them at exactly 7,500; `test_stop_2_fires_at_exactly_5_losses_in_a_row` leaves picks on after 4 losses and pauses them at the 5th. The backtest's versions are in `tests/test_betting_backtest.py`: `test_the_bankroll_stop_ends_the_seasons_betting_at_exactly_25_percent` and `test_five_losses_in_a_row_skip_the_next_game_day`. Run `python manage.py test -k "stop_1 or stop_2 or bankroll_stop or five_losses"`: 4 tests, all passing.
 3. One backtest number by hand: open `reports/backtest_2026-12-22_bets.csv` in Excel, keep the rows whose `kind` is `single`, and add up `profit` (about +1,247 PHP) and `stake` (18,800 PHP). Profit ÷ stake should match the report's ROI of +6.6%.
+
+### Partner checks for Phase 6
+
+1. First-pitch times in Manila. The cloud's replays of these days are in `reports/replays_2026-12-22.md`. On the laptop, after the backfill, run `python manage.py daily --date 2025-07-01` and `python manage.py daily --date 2025-07-02`, then check two games on mlb.com:
+   - A night game: Miami vs Minnesota on 1 July 2025 started at 6:40 PM in Miami (US Eastern). It must show as 6:40 AM Wed 2 Jul.
+   - A game after midnight in Manila: Pittsburgh vs St. Louis on 2 July 2025 started at 12:35 PM in Pittsburgh. It must show as 12:35 AM Thu 3 Jul.
+   - US Eastern is 12 hours behind Manila in summer.
+2. No duplicate picks:
+   - Run `python manage.py daily --date 2025-08-10` twice. The second run must start with "These picks were already made by an earlier run; this run changed nothing" and show the same picks.
+   - Open `data\replay.db` in DB Browser for SQLite (free) and look at the `picks` table: each pick appears once.
+   - Run `python manage.py test -k "twice or once"` too.
+3. Task Scheduler on the laptop:
+   - Run `python manage.py tasks` and add the four jobs.
+   - Then run `schtasks /Query /TN "Project PS5\daily" /V /FO LIST`. It should show the next run at 3:00:00 PM, "Wake the computer" on, and the command ending in `pythonw.exe`.
+   - On a game night, check `logs\<date>.log` the next morning: there should be a closing run every 15 minutes and an update every hour.
 
 ---
 

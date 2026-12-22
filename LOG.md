@@ -2,6 +2,12 @@
 
 Our work diary, newest entry first. Every `/wrap-up` adds an entry at the top, in a few lines: the date, who, what got done, what's next and any problems.
 
+## 2026-12-22 (1:02 PM), Claude (cloud session for Myyo)
+
+- Done: Phase 6 steps 1 to 8, one commit each: the results job (grading, CLV, box scores into the history, the bankroll and stop rules), the 3 PM daily job (picks, price checks, parlay, leans and snapshots, one run a date), the hourly update job (starter changes, postponements), closing odds in up to 4 waves, the odds budget (under 400 credits a month), my book's price (`odds N PRICE`), the parity test on 20 real 2026 games (identical features), and `python manage.py tasks` for Windows Task Scheduler, with one job at a time and the missed-run alert. Real replays of 1 and 2 July and 10 August 2025 ran end to end. 725 tests pass.
+- Next: Myyo approves the Phase 7 message mock-ups (Telegram); the Phase 6 partner checks in the README (first-pitch times, no duplicates, Task Scheduler on the laptop); the home-lean decision before the paper test; merging PR #4.
+- Problems: the replays found that MLB moves a rained-out game's official date to its make-up day, so the slate dropped the game and its pick would have stayed open (fixed, with a test in MLB's real shape). The cloud copy's history had temporary player IDs (fixed there; the health check now catches it). All 17 replayed picks and price checks were home teams.
+
 ## 2026-12-22 (1:15 AM), Claude (cloud session for Myyo)
 
 - Done: Phase 5 steps 1 to 10, one commit each: odds math, the blend (criterion 3 season by season, `blend --save`), edge and minimum odds, fixed stakes, the day's picks, price checks and parlay, shadow leans in `live.db`, both stop rules, the day-by-day backtest with its report, the go-live gate, and the one-time final exam. Real runs: the blend's model weight is +0.229 (range -0.285 to +0.744: can't tell yet) and its weights are in `[blend]`; the 2025 backtest made +6.6% ROI on 188 picks (likely -10.3% to +22.7%), picks' CLV -0.14%, shadow leans' CLV +0.73 points; the gate rehearsal says NOT YET by design. The exam's model part ran once on all 2,469 games of 2026: log loss 0.6825 against Elo with starters' 0.6814, so criterion 2's 2026 part is not met. 588 tests pass.

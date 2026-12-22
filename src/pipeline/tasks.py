@@ -146,7 +146,7 @@ def instructions(written: list[tuple[TaskPlan, Path]], windows_out: PureWindowsP
         often = "every hour" if plan.every_minutes == 60 else f"every {plan.every_minutes} minutes"
         when = f"{often} from {plan.start} to {plan.until}" if plan.every_minutes else f"every day at {plan.start}"
         lines.append(f"  {plan.job:<8} {when}")
-    lines += ["", "Task Scheduler files written. To add the four jobs to Windows, open a Command Prompt and run:", ""]
+    lines += ["", "Task Scheduler files written. To add the four jobs to Windows, paste these into PowerShell:", ""]
     for plan, path in written:
         lines.append(f'schtasks /Create /TN "{FOLDER}\\{plan.job}" /XML "{windows_out / path.name}" /F')
     lines += [
