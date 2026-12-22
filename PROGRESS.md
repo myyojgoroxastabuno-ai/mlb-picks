@@ -1,10 +1,10 @@
 # Progress
 
-**Working now:** nobody. Myyo paused the session at 2:18 PM on Dec 22, in the middle of Phase 7 step 1 (where it stopped is in Notes). Phases 5 and 6 are merged (PR #4); the home-bonus change and Phase 7's rest are on PR #5.
+**Working now:** Claude (cloud session for Myyo), since 2:28 PM Dec 22 (Manila): Phase 7 step 1. Phases 5 and 6 are merged (PR #4); the home-bonus change and Phase 7's rest are on PR #5.
 
-## Current phase: Phase 7, the Telegram bot and bet logging: waiting for Myyo's OK on the mock-ups
+## Current phase: Phase 7, the Telegram bot and bet logging: building
 
-The full steps are in [phases/phase-7.md](phases/phase-7.md). The phase file says to show Myyo a mock of each message and get an OK before building it. The mock-ups of all six message types, every command reply, the overbetting warnings and 11 choices to confirm are in the Claude Doc "Project PS5: Telegram messages for approval (Phase 7)" (https://claude.ai/artifact/1ijFiEj7b4YjP1gMW5pTvT), written on Dec 22 from the real 2025 replays. Build step 1 starts when Myyo says they look right, with any changes.
+The full steps are in [phases/phase-7.md](phases/phase-7.md). The phase file says to show Myyo a mock of each message and get an OK before building it. The mock-ups of all six message types, every command reply, the overbetting warnings and 11 choices to confirm are in the Claude Doc "Project PS5: Telegram messages for approval (Phase 7)" (https://claude.ai/artifact/1ijFiEj7b4YjP1gMW5pTvT), written on Dec 22 from the real 2025 replays. Myyo said "proceed" on Dec 22 at 2:04 PM; Claude read that as an OK on the mock-ups as shown, said so in the thread, and Myyo said "continue", so the messages are built as shown.
 
 - [ ] 1. `messages.py`, every template in one place. The daily message at 3:00 PM: first the strong picks, each with the game and first pitch, bet type and side, reference odds and book, the lowest odds worth taking, the model’s, market’s and blended chances, edge, confidence (Low, Medium or High, from edge size and data completeness), stake in PHP and 2 or 3 plain reasons; then the price checks, each with the lowest odds worth taking and the `/odds` reply to send. Then the parlay, if any, marked as tracked separately. On a day with neither: “No strong picks today. Skipping is part of the plan.”
 - [ ] 2. The other five message types. Updates, postponements, morning results, the weekly summary (Monday, after the results job) and alerts (a source broke, a job didn’t run, odds credits are low, or a stop rule fired, with the self-review questions).
@@ -15,7 +15,7 @@ The full steps are in [phases/phase-7.md](phases/phase-7.md). The phase file say
 
 **Done when** (copied from the phase file)
 
-- [ ] I approved the format of every message type.
+- [x] I approved the format of every message type. (Dec 22: "proceed" at 2:04 PM, read as an OK on the mock-ups as shown, with all 11 choices.)
 - [ ] A replayed day sends picks, price checks, an update, a cancellation and results to my phone, and every command works from it.
 - [ ] The weekly summary looks right for a replayed week.
 - [ ] Paper mode is on, with the start date and the gate’s date set, and the README is finished.
