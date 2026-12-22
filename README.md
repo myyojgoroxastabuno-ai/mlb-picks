@@ -12,7 +12,9 @@ Project PS5 is our personal MLB picks assistant. Each day at 3 PM Manila it will
 
 ## Beginner guide (Windows)
 
-You type the commands below in PowerShell, inside the `mlb-picks` folder. Each block is one command per line.
+**The easy way: the menu.** Once the one-time setup below is done, double-click `PS5.bat` in the `mlb-picks` folder. A window opens with a numbered list: type a number and press Enter. It covers the everyday things: today's picks, the paper test's stats, the checks, a job by hand when one didn't run, the Telegram bot, setting up the automatic jobs and getting the latest version. Each choice runs the same command you could type, then comes back to the list. To put the menu on your desktop: right-click `PS5.bat`, choose "Show more options", then "Send to" and "Desktop (create shortcut)". The same menu also opens with `python manage.py menu`.
+
+For the setup itself, and for anything the menu doesn't have, you type the commands below in PowerShell, inside the `mlb-picks` folder. Each block is one command per line.
 
 ### 1. One-time setup
 
@@ -238,7 +240,7 @@ Without `--date`, a job works on today and writes into `live.db`. `daily` and `c
 python manage.py tasks
 ```
 
-It writes five Task Scheduler files into `data\tasks\` and prints five `schtasks` lines: the four jobs, and the bot that answers your Telegram commands (step 13). Paste those lines into PowerShell to add them to Windows. It also prints the power settings that let the laptop wake up for the jobs.
+It writes five Task Scheduler files into `data\tasks\` and prints five `schtasks` lines: the four jobs, and the bot that answers your Telegram commands (step 13). Paste those lines into PowerShell to add them to Windows, or run `python manage.py tasks --add` (the menu's "Set up the automatic jobs") to add them in one go. It also prints the power settings that let the laptop wake up for the jobs.
 
 - On game nights, keep the laptop plugged in and stay signed in. Locking the screen is fine.
 - Two jobs never run at once: one waits for the other to finish.
@@ -449,6 +451,7 @@ What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22):
 | `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
 | `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
 | `src/bot/commands.py` | The Telegram commands and their replies, for my chat only (`python manage.py ask` tries one here). |
+| `src/menu.py`, `PS5.bat` | `python manage.py menu`, the numbered menu; `PS5.bat` opens it with a double-click. |
 | `src/pipeline/launch.py` | `python manage.py launch-check`: is everything set for the paper test? |
 | `src/bot/listener.py` | `python manage.py bot`: reads my commands from Telegram and answers them, and every minute sends the messages Telegram didn't take earlier. |
 | `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |

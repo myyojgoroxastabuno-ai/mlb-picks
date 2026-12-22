@@ -1,6 +1,6 @@
 # Progress
 
-**Working now:** nobody (Claude's cloud session stopped at 4:45 PM Dec 22, Manila: Phase 7 is built on PR #5, waiting for Myyo's merge and the checks).
+**Working now:** Claude (cloud session for Myyo), since 4:50 PM Dec 22 (Manila): a simple menu (Myyo asked for an easier way than typing commands). Phase 7 is merged (PR #5), waiting for the checks.
 
 ## Current phase: Phase 7, the Telegram bot and bet logging: built, waiting for the checks
 
@@ -122,6 +122,7 @@ All 11 steps are built and pushed (see `LOG.md` and the git history). Its Done w
 
 ## Notes
 
+- **The menu (Dec 22):** Myyo asked for a simpler way than typing commands; a terminal menu was enough. `PS5.bat` (double-click) opens `python manage.py menu`, whose choices run the usual commands; `tasks --add` adds the Task Scheduler entries without pasting.
 - **Before Opening Day (Dec 22):** `python manage.py launch-check` lists what's left. (1) Promote a moneyline model (`python manage.py promote ml-20261221-1`, or train another first): Myyo's call, since it's frozen for all 8 weeks. (2) Totals are Phase 4, step 7. (3) On the laptop: `python manage.py tasks` (now 5 entries, with the bot). (4) The lockout: MLB locked the players out on Dec 2, 2026; if the season moves, move `paper_test.start_date` with it before the day comes.
 - **Paid odds month: waiting.** On Dec 21 Myyo chose to paper-test first ("Lets paper money it first"), so The Odds API's paid month isn't bought. Phase 2 builds its download but doesn't run it, and until then only 2025 has past odds (see `docs/decisions.md`). **Reminder:** once the paper test shows promise (shadow leans' CLV above zero after about 4 weeks), raise the paid month with Myyo again; Myyo said yes to that reminder.
 - Myyo asked for Phases 2 to 7 to be built in the cloud session ("do as much phases as you can"), then on Dec 21 said "Stop at phase 4, or until usage ends", and at 12:11 AM on Dec 22 "Continue where you left off": Phase 5 was built in the cloud that night. PR #2 (Phases 2, 3 and the start of 4) was merged on Dec 21 and PR #3 (the rest of Phase 4) at 12:12 AM on Dec 22; Phase 5 is on PR #4, same branch `claude/project-thread-copzuw`. On Dec 22 Myyo said "Proceed with the other phases": Phase 6 was built in the cloud that day, also on PR #4. PR #4 (Phases 5 and 6, and Phase 7's step 4) was merged at 1:34 PM on Dec 22; the rest of Phase 7 goes on a new PR from the same branch, restarted from `main`.

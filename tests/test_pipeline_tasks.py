@@ -9,7 +9,7 @@ from pathlib import PureWindowsPath
 import pytest
 
 import manage
-from src.pipeline.tasks import FOLDER, NAMESPACE, TaskPlan, instructions, plans, write_tasks
+from src.pipeline.tasks import FOLDER, NAMESPACE, TaskPlan, instructions, plans, schtasks_lines, write_tasks
 
 NS = {"t": NAMESPACE}
 LAPTOP = PureWindowsPath(r"C:\Users\Myyo & Co\mlb-picks")  # a space and an & that XML must escape
@@ -114,3 +114,38 @@ def test_the_tasks_command_writes_the_files(project, monkeypatch, capsys):
     assert sorted(p.name for p in (project / "data" / "tasks").iterdir()) == [
         "ps5-bot.xml", "ps5-closing.xml", "ps5-daily.xml", "ps5-results.xml", "ps5-update.xml"]
     assert "schtasks /Create" in out
+
+
+def test_the_lines_that_add_the_entries(written):
+    lines = schtasks_lines(written, LAPTOP / "data" / "tasks")
+    assert lines[0] == ["schtasks", "/Create", "/TN", "Project PS5\\results", "/XML",
+                        r"C:\Users\Myyo & Co\mlb-picks\data\tasks\ps5-results.xml", "/F"]
+    jobs = ("results", "daily", "update", "closing", "bot")
+    assert [line[3] for line in lines] == [f"Project PS5\\{job}" for job in jobs]
+
+
+def test_add_runs_each_line_on_windows(project, monkeypatch, capsys):
+    import subprocess
+
+    ran = []
+
+    def fake_run(line, **kwargs):
+        ran.append(line)
+        failed = line[3].endswith("bot")
+        return subprocess.CompletedProcess(line, 1 if failed else 0, "", "Access is denied." if failed else "")
+
+    monkeypatch.setattr(manage, "ROOT", project)
+    monkeypatch.setattr(manage, "on_windows", lambda: True)
+    monkeypatch.setattr(manage.subprocess, "run", fake_run)
+    assert manage.main(["tasks", "--add"]) == 1
+    out = capsys.readouterr().out
+    assert len(ran) == 5 and "Added to Task Scheduler: Project PS5\\daily" in out
+    assert "Couldn't add Project PS5\\bot: Access is denied." in out
+    assert "These are the lines to try by hand in PowerShell" in out
+
+
+def test_add_does_nothing_outside_windows(project, monkeypatch, capsys):
+    monkeypatch.setattr(manage, "ROOT", project)
+    monkeypatch.setattr(manage.subprocess, "run", lambda *a, **k: pytest.fail("schtasks must not run here"))
+    assert manage.main(["tasks", "--add"]) == 0
+    assert "This isn't Windows" in capsys.readouterr().out
