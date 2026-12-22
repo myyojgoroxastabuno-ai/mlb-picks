@@ -150,7 +150,7 @@ def month_start(day: date) -> date:
     return day.replace(day=1)
 
 
-def refit(games: Games, before: date, min_games: int, level: float) -> Refit:
+def refit(games: Games, before: date, min_games: int, level: float, home_bonus: bool = True) -> Refit:
     """The blend as it could have been fitted on the first of a month: earlier counted games with odds only."""
     with_odds = games.with_odds()
     earlier = with_odds.take(with_odds.dates < np.datetime64(before))
@@ -159,7 +159,7 @@ def refit(games: Games, before: date, min_games: int, level: float) -> Refit:
         return Refit(before, count, BlendWeights(*MARKET_ONLY),
                      f"market alone: {count:,} earlier games with odds, fewer than {min_games:,}")
     try:
-        fit = fit_blend(earlier.y, earlier.market, earlier.model, level)
+        fit = fit_blend(earlier.y, earlier.market, earlier.model, level, intercept=home_bonus)
     except BlendError as err:
         return Refit(before, count, BlendWeights(*MARKET_ONLY), f"market alone: {err}")
     if fit.weights.model_weight <= 0:
@@ -215,7 +215,7 @@ def replay_season(games: Games, season: int, settings: Any, worse_by: float | No
     for day in sorted(by_day):
         if fitted_for != month_start(day):
             fitted_for = month_start(day)
-            found = refit(games, fitted_for, settings.blend.min_games, level)
+            found = refit(games, fitted_for, settings.blend.min_games, level, settings.blend.home_bonus)
             run.refits.append(Refit(day, found.games, found.weights, found.note))
             weights = found.weights
         offers = offers_for(games, np.array(by_day[day]), weights, worse_by)

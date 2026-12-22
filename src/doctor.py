@@ -234,9 +234,10 @@ COLORS = {OK: "\033[32m", WARN: "\033[33m", FAIL: "\033[31m"}
 LABELS = {OK: "OK", WARN: "WARN", FAIL: "FAIL"}
 
 
-def render(checks: list[Check], color: bool = False, now_text: str = "") -> str:
+def render(checks: list[Check], color: bool = False, now_text: str = "", command: str = "doctor",
+           ready: str = "Project PS5 is ready.") -> str:
     """The report as text: one line per check, with the fix under any line that isn't green."""
-    lines = [f"Project PS5 doctor{' · ' + now_text if now_text else ''}", ""]
+    lines = [f"Project PS5 {command.replace('-', ' ')}{' · ' + now_text if now_text else ''}", ""]
     width = max(len(c.name) for c in checks)
     indent = " " * (2 + 4 + 2 + width + 2)
     for check in checks:
@@ -252,13 +253,13 @@ def render(checks: list[Check], color: bool = False, now_text: str = "") -> str:
     lines.append("")
     if fails:
         if fails == 1:
-            lines.append("1 red line. Fix it, then run: python manage.py doctor")
+            lines.append(f"1 red line. Fix it, then run: python manage.py {command}")
         else:
-            lines.append(f"{fails} red lines. Fix them from the top, then run: python manage.py doctor")
+            lines.append(f"{fails} red lines. Fix them from the top, then run: python manage.py {command}")
     elif warns:
         lines.append(f"No red lines, {warns} warning{'s' if warns > 1 else ''} to look at.")
     else:
-        lines.append("All green. Project PS5 is ready.")
+        lines.append(f"All green. {ready}")
     return "\n".join(lines)
 
 

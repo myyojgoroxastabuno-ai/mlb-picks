@@ -110,6 +110,26 @@ def test_running_daily_twice_makes_no_duplicates(world, config, capsys):
     assert first.split("(A replay")[0] == second.removeprefix(again).split("(A replay")[0]
 
 
+def test_a_replay_shows_its_message_and_sends_it_only_with_send(world, capsys, monkeypatch):
+    sent = []
+
+    def fake_telegram(method, token, payload):
+        sent.append(payload)
+        return {"ok": True, "result": {"message_id": len(sent)}}
+
+    monkeypatch.setattr("src.bot.send.requests_transport", fake_telegram)
+    assert manage.main(["daily", "--date", REPLAY_DAY]) == 0
+    out = capsys.readouterr().out
+    assert "The Telegram message:\n" in out and "REPLAY of a past day, not real picks.\n" in out
+    assert "MLB for Mon 15 Jun (US date): 2 strong picks, 1 price check" in out
+    assert "Telegram: not sent (a replay sends only with --send)." in out and sent == []
+    assert manage.main(["daily", "--date", REPLAY_DAY, "--send"]) == 0
+    assert "Telegram: sent." in capsys.readouterr().out
+    assert len(sent) == 1 and sent[0]["text"].startswith("REPLAY of a past day, not real picks.\nMLB for Mon 15 Jun")
+    assert manage.main(["daily", "--date", REPLAY_DAY, "--send"]) == 0
+    assert "Telegram: already sent earlier." in capsys.readouterr().out and len(sent) == 1
+
+
 def test_a_day_that_hasnt_come_is_refused(world, capsys):
     assert manage.main(["daily", "--date", "2099-04-01"]) == 1
     assert "hasn't come yet" in capsys.readouterr().err

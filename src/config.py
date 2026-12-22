@@ -257,8 +257,17 @@ def check_settings(settings: Settings) -> None:
         problems.append("features.run_diff_games should be a list of game counts, like [10, 30]")
     if not isinstance(settings.features.elo.margin_of_victory, bool):
         problems.append("features.elo.margin_of_victory should be true or false")
+    if not isinstance(settings.blend.home_bonus, bool):
+        problems.append("blend.home_bonus should be true or false")
+    share("messages.medium_edge")
+    share("messages.high_edge")
+    medium, high = settings.messages.medium_edge, settings.messages.high_edge
+    if isinstance(medium, (int, float)) and isinstance(high, (int, float)) and not medium < high:
+        problems.append(f"messages.medium_edge = {medium!r} should be below messages.high_edge = {high!r}")
     for name in ("data_checks.max_games_short", "data_checks.max_games_over", "health.late_games_allowed",
-                 "pipeline.closing_minutes_before", "pipeline.early_start_minutes", "pipeline.lock_wait_minutes"):
+                 "pipeline.closing_minutes_before", "pipeline.early_start_minutes", "pipeline.lock_wait_minutes",
+                 "pipeline.command_wait_minutes",
+                 "messages.early_season_days", "messages.retry_hours"):
         value = settings.get_path(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             problems.append(f"{name} = {value!r} should be a whole number of at least 0")

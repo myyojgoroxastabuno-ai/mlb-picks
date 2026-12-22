@@ -145,6 +145,7 @@ closing_minutes_before = 5      # each wave's closing snapshot is taken 5 minute
 early_start_minutes = 15        # a job started up to 15 minutes before 3 PM still works on that day (clock drift)
 doubleheader_gap_minutes = 210  # a doubleheader's game 2 without a set time is planned 3.5 hours after game 1
 lock_wait_minutes = 20          # a job that finds another one running waits up to this long for it (0: no wait)
+command_wait_minutes = 2        # a Telegram command that writes waits up to this long for a running job
 
 [health]
 low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month
@@ -155,15 +156,27 @@ late_games_allowed = 2         # yesterday's games still not final at 3 PM: more
 #                               + model_weight x logit(model chance)).
 # Fitted by python manage.py blend --save on every development season with odds (2025 until the
 # paid month; see reports/blend_<version>.md); refit only between seasons, never during the paper test.
-intercept = 0.0765              # the blend's starting point
-market_weight = 0.7036          # weight on the market's no-vig chance at 3 PM
-model_weight = 0.2295           # weight on the model (0 would leave the market alone deciding)
+home_bonus = false              # false: no intercept, so the blend adds no bonus of its own to home teams (docs/decisions.md, Dec 22)
+intercept = 0.0000              # the blend's starting point (a home bonus); always 0 while home_bonus is false
+market_weight = 0.8360          # weight on the market's no-vig chance at 3 PM
+model_weight = 0.1491           # weight on the model (0 would leave the market alone deciding)
 min_games = 1000                # the blend is fitted only on at least 1,000 games with odds; with fewer it stays the market
+
+[messages]
+# The Telegram messages (Phase 7). Confidence on a strong pick: Low for an edge under medium_edge or any data gap
+# (a starter with little data, an opener, a neutral site, the season's first days, or no weather for totals);
+# Medium from medium_edge with full data; High from high_edge with full data.
+medium_edge = 0.05              # confidence Medium from a 5% edge
+high_edge = 0.08                # confidence High from an 8% edge
+early_season_days = 10          # the season's first 10 days count as a data gap (0: never)
+retry_hours = 12                # a message Telegram didn't take is tried again by the next jobs for 12 hours
 
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test
-start_date = ""                 # the paper test's first day, like "2027-03-25" (Manila); empty until it starts.
-                                # While it runs, the model is frozen: python manage.py promote refuses.
+start_date = "2027-03-24"       # the paper test's first US date: Opening Day 2027 as MLB lists it (its 3 PM message
+                                # is at 3 PM Manila the same date). Move it if the season moves (the lockout):
+                                # python manage.py launch-check compares it with MLB. While the test runs, the
+                                # model and the blend are frozen: python manage.py promote refuses.
 
 [success]
 # The Brief's success criteria, fixed before building.

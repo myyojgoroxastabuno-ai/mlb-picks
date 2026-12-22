@@ -86,3 +86,13 @@ def test_a_name_that_fits_no_team_or_two_teams_gives_none(teams: TeamCodes) -> N
     assert names.team_id("Sox") is None  # Red Sox or White Sox?
     assert names.team_id("Springfield Isotopes") is None
     assert names.team_id("") is None
+
+
+def test_short_names_for_the_messages(teams: TeamCodes) -> None:
+    assert teams.short_name(111, 2026) == "Red Sox" and teams.short_name(141, 2026) == "Blue Jays"
+    assert teams.short_name(114, 2021) == "Indians" and teams.short_name(114, 2022) == "Guardians"
+    assert teams.short_name(133, 2024) == teams.short_name(133, 2025) == "Athletics"
+    assert teams.short_name(147, 2030) == "Yankees"  # a season the file doesn't list yet: the latest name
+    assert teams.short_name(999, 2026) == "team 999"
+    names = {teams.short_name(r.team_id, 2026) for r in teams.rows if r.first_season <= 2026 <= r.last_season}
+    assert len(names) == 30  # no two teams share a short name

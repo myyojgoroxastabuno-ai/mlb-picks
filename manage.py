@@ -16,14 +16,18 @@
     python manage.py blend            fit the blend of market and model, write its report (--save)
     python manage.py backtest         replay the seasons with odds day by day (--from, --to)
     python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
-    python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
+    python manage.py daily            the 3 PM job: picks, price checks and leans, sent to Telegram (--date replays)
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
     python manage.py update           check the day's picks again: new starters, postponements (--date replays)
+    python manage.py weekly           the week's summary, Monday to Sunday (the results job sends it on Mondays)
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
     python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
-    python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
+    python manage.py bot              listen for my Telegram commands while the laptop is on
+    python manage.py launch-check     is everything set for the paper test?
+    python manage.py ask /today       answer a Telegram command here, without Telegram (--date rehearses)
+    python manage.py tasks            write the Windows Task Scheduler entries for the jobs and the bot
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -38,13 +42,13 @@ import subprocess
 import sys
 import time
 import traceback
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from src.config import Config
     from src.pipeline.sources import Job
@@ -259,6 +263,7 @@ def cmd_odds_check(args: argparse.Namespace) -> int:
 
 
 def cmd_health(args: argparse.Namespace) -> int:
+    from src.bot.outbox import outbox_sender
     from src.bot.send import send_message
     from src.data.health import default_checks, practice_alert, render, run_health
     from src.db import job_run, open_databases
@@ -272,8 +277,8 @@ def cmd_health(args: argparse.Namespace) -> int:
     dbs = open_databases(config)
     try:
         with job_run(dbs.live, "health", redact=config.secrets.redact) as run:
-            checks = default_checks(config, dbs.history, dbs.live_path, slate_date())
-            result = run_health(dbs.live, checks, send=lambda text: send_message(config, text))
+            checks = default_checks(config, dbs.history, dbs.live_path, slate_date(), live=dbs.live)
+            result = run_health(dbs.live, checks, send=outbox_sender(dbs.live, telegram(config), now_utc()))
             run.message = result.summary()
     finally:
         dbs.dispose()
@@ -531,7 +536,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
     dbs = open_databases(config)
     try:
         with job_run(dbs.live, "gate", redact=config.secrets.redact) as run:
-            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version)
+            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version, live=dbs.live)
             run.message = f"{job.result.verdict} on {job.result.data.source}"
     finally:
         dbs.dispose()
@@ -559,20 +564,77 @@ def pipeline_lock(config: Config, job: str, replay: bool) -> AbstractContextMana
 
 def missed_daily_alert(config: Config, job: Job, now: datetime) -> None:
     """The missed-run alert: sent by the first job after 3:30 PM if the day's picks weren't made."""
-    from src.bot.send import send_message
     from src.logs import get_logger
     from src.pipeline.alerts import check_missed_daily
 
-    text = check_missed_daily(job, now, send=lambda message: send_message(config, message))
-    if text:
-        get_logger("alerts").warning(text)
+    delivery = check_missed_daily(job, now, send=telegram(config))
+    if delivery is not None:
+        log = get_logger("alerts")
+        log.warning(delivery.text.replace("\n", " | "))
+        if not delivery.sent:
+            log.warning("The alert wasn't sent: %s. The next job tries again.", delivery.error)
+
+
+@contextmanager
+def alert_on_failure(config: Config, job: Job, name: str, day: date, now: datetime) -> Iterator[None]:
+    """If a live job stops with an error, send an alert at once (once a job and US date), then let it stop."""
+    try:
+        yield
+    except Exception as err:
+        if not job.replay:
+            failure_alert(config, job, name, day, now, err)
+        raise
+
+
+def failure_alert(config: Config, job: Job, name: str, day: date, now: datetime, err: Exception) -> None:
+    from src.bot.notify import send_failure_alert
+    from src.logs import get_logger
+
+    log = get_logger("alerts")
+    error = config.secrets.redact(f"{type(err).__name__}: {err}")
+    try:
+        delivery = send_failure_alert(job.dbs.live, name, day, error, now, telegram(config))
+        if not delivery.sent:
+            log.warning("The failure alert wasn't sent: %s. The next job tries again.", delivery.error)
+    except Exception:  # the alert must never hide the job's own error
+        log.exception("Couldn't save or send the failure alert")
 
 
 REPLAY_NOTE = "\n(A replay: saved in {db}, never in the paper test's live.db.)"
 
 
-def cmd_daily(args: argparse.Namespace) -> int:
+def telegram(config: Config) -> Callable[[str], Any]:
+    """Send a message to my chat (src/bot/send.py)."""
     from src.bot.send import send_message
+
+    return lambda text: send_message(config, text)
+
+
+def send_waiting(config: Config, job: Job, now: datetime) -> str:
+    """Try again the messages Telegram didn't take in the last few hours (live runs only). Returns a report line."""
+    from src.bot.notify import send_waiting as retry
+    from src.logs import get_logger
+
+    tried = retry(job, now, telegram(config))
+    if not tried:
+        return ""
+    sent = sum(d.sent for d in tried)
+    line = f"Telegram: sent {sent} earlier message{'s' if sent != 1 else ''} that had failed."
+    if sent < len(tried):
+        line += f" Still failing: {tried[-1].error}"
+        get_logger("telegram").warning(line)
+    return line
+
+
+def message_report(text: str | None, describe: str) -> str:
+    """The message part of a job's report: the text as Telegram shows it, then whether it went out."""
+    if text is None:
+        return f"\n\n{describe}"
+    return f"\n\nThe Telegram message:\n{'-' * 40}\n{text}\n{'-' * 40}\n{describe}"
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_daily
     from src.db import job_run
     from src.pipeline.daily import run_daily
     from src.pipeline.sources import open_job, resolve_day
@@ -580,17 +642,32 @@ def cmd_daily(args: argparse.Namespace) -> int:
 
     config = load()
     _, replay = resolve_day(args.date, now_utc(), config.settings)
+    if args.send and not replay:
+        print("(--send is only for replays: a live run always sends its message.)")
     with pipeline_lock(config, "daily", replay):
         now = now_utc()  # after any wait for the lock
         day, replay = resolve_day(args.date, now, config.settings)
-        job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
+        send = telegram(config) if args.send or not replay else None
+        job = open_job(config, ROOT, replay, send=telegram(config))
+        moment = prediction_moment(day) if replay else now
         try:
-            with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
-                result = run_daily(job, day, prediction_moment(day) if replay else now)
-                run.message = result.summary()
+            with alert_on_failure(config, job, "daily", day, now):
+                with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
+                    result = run_daily(job, day, moment)
+                    run.message = result.summary()
+                waiting = "" if replay else send_waiting(config, job, now)
+                delivery = send_daily(job, day, moment, send)
         finally:
             job.dbs.dispose()
-    report("daily", result.text)
+    if delivery is None:
+        extra = message_report(None, "No Telegram message: nothing is sent on a day without games.")
+    else:
+        extra = message_report(delivery.text, delivery.describe())
+        if not delivery.sent and send is not None:
+            from src.logs import get_logger
+
+            get_logger("telegram").warning("The 3 PM message wasn't sent: %s", delivery.error)
+    report("daily", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
@@ -612,45 +689,68 @@ def cmd_closing(args: argparse.Namespace) -> int:
         # while it waits for a wave, the closing job lets go of the lock, so the hourly update can run
         wait = lock.sleep if isinstance(lock, JobLock) else time.sleep
         try:
-            with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                result = run_closing(job, day, now, wait=wait)
-                run.message = result.summary()
-            text = render_closing(job, day, result)
+            with alert_on_failure(config, job, "closing", day, now):
+                with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_closing(job, day, now, wait=wait)
+                    run.message = result.summary()
+                text = render_closing(job, day, result)
         finally:
             job.dbs.dispose()
-    report("closing", text)
+    report("closing", text + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
     return 0
 
 
 def cmd_results(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_gate, send_results, send_stop_alert, send_weekly
     from src.db import job_run
     from src.pipeline.results import results_moment, run_results
     from src.pipeline.sources import open_job, resolve_day
+    from src.pipeline.weekly import week_of
     from src.timeutil import now_utc
 
     config = load()
     _, replay = resolve_day(args.date, now_utc(), config.settings)
+    weekly = gate = None
     with pipeline_lock(config, "results", replay):
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
+        at = results_moment(day, config.settings) if replay else now
+        send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
-            with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                result = run_results(job, day, results_moment(day, config.settings) if replay else now)
-                run.message = result.summary()
+            with alert_on_failure(config, job, "results", day, now):
+                with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_results(job, day, at)
+                    run.message = result.summary()
+                delivery = send_results(job, result, at, send)
+                stops = send_stop_alert(job, result.ledger, at, send)
+                if day.weekday() == 6:  # Sunday's games end the week: Monday's summary goes out too
+                    weekly = send_weekly(job, week_of(day), at, send)
+                gate = send_gate(job, day, now, send)  # once the paper test's last day is graded
         finally:
             job.dbs.dispose()
-    report("results", result.text)
+    extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    for stop in stops:
+        if not stop.already:  # a stop rule's alert goes out once; later runs don't repeat it
+            extra += message_report(stop.text, stop.describe())
+    if weekly is not None:
+        extra += message_report(weekly.text, weekly.describe())
+    if gate is not None and not gate.already:
+        extra += message_report(gate.text, gate.describe())
+    report("results", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
     return 0
 
 
 def cmd_update(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_update
     from src.db import job_run
     from src.pipeline.sources import open_job, resolve_day
     from src.pipeline.update import render_update, run_update, update_moment
@@ -662,17 +762,45 @@ def cmd_update(args: argparse.Namespace) -> int:
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
         at = update_moment(day, config.settings) if replay else now
+        send = telegram(config) if args.send or not replay else None
         job = open_job(config, ROOT, replay)
         try:
-            with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
-                missed_daily_alert(config, job, now)
-                result = run_update(job, day, at)
-                run.message = result.summary()
+            with alert_on_failure(config, job, "update", day, now):
+                with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
+                    missed_daily_alert(config, job, now)
+                    waiting = send_waiting(config, job, now)
+                    result = run_update(job, day, at)
+                    run.message = result.summary()
+                delivery = send_update(job, result, at, send)
         finally:
             job.dbs.dispose()
-    report("update", render_update(result, at, replay))
+    extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
+    report("update", render_update(result, at, replay) + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(REPLAY_NOTE.format(db=config.settings.paths.replay_db))
+    return 0
+
+
+def cmd_weekly(args: argparse.Namespace) -> int:
+    from src.bot.notify import send_weekly, weekly_message
+    from src.pipeline.sources import current_slate, open_job
+    from src.pipeline.weekly import last_full_week, week_of
+    from src.timeutil import now_utc
+
+    config = load()
+    now = now_utc()
+    first = week_of(args.date) if args.date else last_full_week(current_slate(now, config.settings))
+    job = open_job(config, ROOT, args.replay)
+    try:
+        if args.send:
+            delivery = send_weekly(job, first, now, telegram(config))
+            text = None if delivery is None else message_report(delivery.text, delivery.describe()).lstrip()
+        else:
+            text = weekly_message(job, first, now)
+    finally:
+        job.dbs.dispose()
+    db = config.settings.paths.replay_db if args.replay else config.settings.paths.live_db
+    report("weekly", text or f"No games in the week from {first:%a %d %b %Y} in {db}: nothing to sum up.")
     return 0
 
 
@@ -737,6 +865,138 @@ def cmd_note(args: argparse.Namespace) -> int:
     from src.pipeline.bet_log import log_note
 
     return log_action(args, "note", lambda job, day, at: log_note(job, day, args.number, " ".join(args.text), at))
+
+
+def bot_context(config: Config, job: Job, replay_day: date | None) -> Callable[..., Any]:
+    """What each bot command works on: the latest 3 PM message's US date when I sent it (a rehearsal: the
+    replayed day, at 3:30 PM)."""
+    from datetime import timedelta
+
+    from sqlalchemy.orm import Session
+
+    from src.bot.commands import Context, latest_day
+    from src.timeutil import now_utc, prediction_moment
+
+    def lock(name: str) -> AbstractContextManager[object]:
+        from src.pipeline.lock import command_lock
+
+        return nullcontext() if job.replay else command_lock(config, name)  # a rehearsal writes replay.db only
+
+    def make(sent_at: datetime | None = None) -> Context:
+        if replay_day is not None:  # a rehearsal: 3:30 PM that day, as the other replayed commands use
+            return Context(job, replay_day, prediction_moment(replay_day) + timedelta(minutes=30), lock)
+        now = now_utc()
+        sent = min(sent_at, now) if sent_at is not None else now
+        with Session(job.dbs.live) as session:
+            return Context(job, latest_day(session, sent, config.settings), sent, lock, read_at=now)
+
+    return make
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    from src.bot.commands import answer
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    day, replay = resolve_day(args.date, now_utc(), config.settings) if args.date else (None, False)
+    job = open_job(config, ROOT, replay)
+    try:
+        reply = answer(" ".join(args.words), "here", "here", bot_context(config, job, day if replay else None))
+    finally:
+        job.dbs.dispose()
+    report("ask", reply or "")
+    return 0
+
+
+def cmd_bot(args: argparse.Namespace) -> int:
+    from src.data.errors import DataError
+    from src.pipeline.lock import JobBusyError, JobLock
+    from src.pipeline.sources import resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    replay_day = None
+    if args.replay:
+        replay_day, replay = resolve_day(args.replay, now_utc(), config.settings)
+        if not replay:
+            raise DataError("--replay rehearses on a past US date; leave it out to listen for today's commands.")
+    folder = config.path(config.settings.paths.live_db).parent
+    single = JobLock(folder / "bot.lock", "bot", 0)  # one listener at a time (Task Scheduler starts it often)
+    try:
+        single.acquire()
+    except JobBusyError:
+        print("The bot is already listening on this laptop (data/bot.lock is taken). Nothing to do.")
+        return 0
+    try:
+        return listen(config, args, replay_day, folder)
+    finally:
+        single.release()
+
+
+def listen(config: Config, args: argparse.Namespace, replay_day: date | None, folder: Path) -> int:
+    """The bot's work, once it holds data/bot.lock."""
+    from src.bot.commands import answer
+    from src.bot.listener import Listener, OffsetStore
+    from src.bot.send import Telegram
+    from src.logs import get_logger
+    from src.pipeline.lock import JobBusyError, JobLock
+    from src.pipeline.sources import open_job
+
+    bot = Telegram.from_config(config)
+    job = open_job(config, ROOT, replay_day is not None)
+    make = bot_context(config, job, replay_day)
+
+    def respond(text: str, chat: Any, sent: datetime) -> str | None:
+        return answer(text, chat, bot.chat_id, lambda: make(sent))
+
+    def flush(now: datetime) -> None:
+        try:  # only while no job runs: a job sends the waiting messages itself, and none may go twice
+            with JobLock(folder / "job.lock", "outbox", 0):
+                line = send_waiting(config, job, now)
+            if line:
+                get_logger("bot").info(line)
+        except JobBusyError:
+            pass
+
+    listener = Listener(bot, OffsetStore(folder / "telegram_offset.txt"), respond,
+                        None if replay_day is not None else flush)
+    try:
+        if args.once:
+            listener.maybe_flush()
+            listener.poll(wait=0)
+            report("bot", f"Answered {listener.handled} message(s); ignored {listener.ignored} from other chats.")
+            return 0
+        what = f"rehearsing on {replay_day} (data/replay.db)" if replay_day else "for your commands"
+        print(f"The bot is listening {what}. Leave this window open; press Ctrl+C to stop.")
+        listener.run()
+    except KeyboardInterrupt:
+        print("Stopped.")
+    finally:
+        job.dbs.dispose()
+    return 0
+
+
+def cmd_launch_check(args: argparse.Namespace) -> int:
+    from src.data.mlb_api import MlbApi
+    from src.doctor import FAIL, render, use_color
+    from src.model.registry import Registry
+    from src.pipeline.launch import launch_checks
+    from src.pipeline.paper_test import CALLED_OFF
+    from src.timeutil import format_manila, now_utc, slate_date
+
+    config = load()
+    now = now_utc()
+    api = MlbApi.from_config(config)
+
+    def opening(first: date) -> tuple[date, int]:
+        games = api.schedule(first, first, f"schedule/launch-{first}.json", 0.0)
+        return api.season_start(first.year), sum(g.state not in CALLED_OFF for g in games)
+
+    checks = launch_checks(config.settings, ROOT, Registry.load(ROOT), slate_date(now), opening)
+    print(render(checks, use_color(sys.stdout), f"{format_manila(now)}, Manila", "launch-check",
+                 "Set for the paper test. Run python manage.py doctor too (secrets, databases, Telegram)."))
+    return 1 if any(c.status == FAIL for c in checks) else 0
 
 
 def cmd_tasks(args: argparse.Namespace) -> int:
@@ -879,10 +1139,13 @@ def build_parser() -> argparse.ArgumentParser:
     daily = commands.add_parser(
         "daily", help="the 3 PM job: today's picks, price checks and leans (--date replays a past day)",
         description="Make today's picks, price checks and shadow leans from the frozen model, the 3 PM odds and the "
-                    "money rules, and save each with a snapshot of its features and odds. A second run shows the "
-                    "saved picks again and changes nothing. --date replays a past day into data/replay.db.",
+                    "money rules, save each with a snapshot of its features and odds, and send the 3 PM message to "
+                    "Telegram. A second run shows the saved picks again and sends nothing new. --date replays a past "
+                    "day into data/replay.db; its message is shown, and sent only with --send.",
     )
     daily.add_argument("--date", type=date_arg, help="replay this past US date, like 2026-06-15")
+    daily.add_argument("--send", action="store_true",
+                       help="send a replay's message to Telegram too, marked as a replay (a live run always sends)")
     daily.set_defaults(func=cmd_daily)
     closing = commands.add_parser(
         "closing", help="the closing odds, in up to 4 waves just before first pitch (--date replays a past day)",
@@ -899,15 +1162,31 @@ def build_parser() -> argparse.ArgumentParser:
                     "to data/mlb.db, and check the stop rules. Task Scheduler runs it at 2:00 PM Manila.",
     )
     results.add_argument("--date", type=date_arg, help="replay this past US date's grading, like 2026-06-15")
+    results.add_argument("--send", action="store_true",
+                         help="send a replay's results to Telegram too, marked as a replay (a live run always sends)")
     results.set_defaults(func=cmd_results)
     update = commands.add_parser(
         "update", help="check the day's picks again: new starters, postponements (--date replays a past day)",
         description="Read the day's games from MLB again. A postponed or cancelled game cancels its picks; a new "
                     "starting pitcher re-runs that game with the frozen model and a fresh odds check, and marks each "
-                    "pick still good or changed. Task Scheduler runs it every hour from 9 PM to 10 AM Manila.",
+                    "pick still good or changed. Each change goes to Telegram once. Task Scheduler runs it every "
+                    "hour from 9 PM to 10 AM Manila.",
     )
     update.add_argument("--date", type=date_arg, help="replay this past US date's update, like 2026-06-15")
+    update.add_argument("--send", action="store_true",
+                        help="send a replay's update to Telegram too, marked as a replay (a live run always sends)")
     update.set_defaults(func=cmd_update)
+    weekly = commands.add_parser(
+        "weekly", help="the week's summary (Mon to Sun US dates): picks, CLV, leans, baselines (--send)",
+        description="Sum up a week of US dates, Monday to Sunday: strong picks with ROI and CLV and their likely "
+                    "ranges, shadow leans' CLV, price checks, parlays, every home team and every favorite at the "
+                    "same prices, and what you placed and skipped. The results job sends it every Monday by itself; "
+                    "this shows it (and --send sends it, once).",
+    )
+    weekly.add_argument("--date", type=date_arg, help="the week holding this US date (default: the last full week)")
+    weekly.add_argument("--replay", action="store_true", help="read data/replay.db instead of the paper test's live.db")
+    weekly.add_argument("--send", action="store_true", help="send it to Telegram too (only once a week)")
+    weekly.set_defaults(func=cmd_weekly)
     odds = commands.add_parser(
         "odds", help="log my book's price for a pick or price check, like: odds 3 1.95",
         description="Log my book's decimal price for today's pick or price check NUMBER (the numbers are in the 3 PM "
@@ -940,6 +1219,32 @@ def build_parser() -> argparse.ArgumentParser:
     skip.add_argument("reason", nargs="+", help="why, like: price too low")
     skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     skip.set_defaults(func=cmd_skip)
+    launch = commands.add_parser(
+        "launch-check", help="is everything set for the paper test? (dates, Opening Day, model, blend, tasks)",
+        description="One line for each thing the paper test needs: paper mode, the start date and the gate's date, "
+                    "MLB's own Opening Day (asked fresh), the live model, the blend and the Task Scheduler files. "
+                    "It changes nothing.",
+    )
+    launch.set_defaults(func=cmd_launch_check)
+    bot = commands.add_parser(
+        "bot", help="listen for my Telegram commands while the laptop is on (Ctrl+C stops it)",
+        description="Read my Telegram commands and answer them, and every minute send the messages Telegram "
+                    "didn't take earlier. Task Scheduler starts it when I sign in (python manage.py tasks).",
+    )
+    bot.add_argument("--replay", type=date_arg, help="rehearse the commands on a replayed US date, like 2025-07-02 "
+                                                    "(in data/replay.db)")
+    bot.add_argument("--once", action="store_true", help="answer the waiting messages once, then stop")
+    bot.set_defaults(func=cmd_bot)
+    ask = commands.add_parser(
+        "ask", help="answer a Telegram command here, without Telegram, like: ask /today",
+        description="Answer one of the bot's commands on this laptop, exactly as the bot would in Telegram: "
+                    "/today, /odds 4 2.15, /placed 1 3.10 100, /skip 1 reason, /note 1 text, /stats, /pause, "
+                    "/resume or /help. Commands that write take data/job.lock, like the jobs.",
+    )
+    ask.add_argument("words", nargs="+", help="the command and its words, like /odds 4 2.15")
+    ask.add_argument("--date", type=date_arg, help="rehearse on a replayed US date, like 2025-07-02 "
+                                                  "(in data/replay.db)")
+    ask.set_defaults(func=cmd_ask)
     note = commands.add_parser(
         "note", help="save a note on a pick, like: note 1 ArenaPlus only had 3.00",
         description="Save a note on today's pick or price check NUMBER.",
@@ -949,7 +1254,7 @@ def build_parser() -> argparse.ArgumentParser:
     note.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     note.set_defaults(func=cmd_note)
     tasks = commands.add_parser(
-        "tasks", help="write the Windows Task Scheduler entries for the four jobs, and how to add them",
+        "tasks", help="write the Windows Task Scheduler entries for the jobs and the bot, and how to add them",
         description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
                     "the times from the [pipeline] settings, waking the laptop and catching up on missed starts. "
                     "Prints the schtasks lines that add them to Windows.",

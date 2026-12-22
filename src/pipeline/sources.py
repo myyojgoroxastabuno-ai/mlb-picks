@@ -26,6 +26,7 @@ from typing import Any
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from src.bot.outbox import outbox_sender
 from src.config import Config
 from src.data.errors import DataError
 from src.data.fetch import Fetcher
@@ -41,7 +42,7 @@ from src.db import Databases, open_databases
 from src.features.timeline import WeatherInfo
 from src.model.registry import Registry
 from src.pipeline.tables import Forecast
-from src.timeutil import slate_date
+from src.timeutil import now_utc, slate_date
 
 PROBABLES = "probablePitcher"
 
@@ -91,8 +92,8 @@ class LiveSources:
         return weather_infos(found.rows), list(found.notes)
 
     def health(self, live: Engine, live_path: Path, day: date) -> HealthRun | None:
-        checks = default_checks(self.config, self.history, live_path, day, self.transport)
-        return run_health(live, checks, send=self.send)
+        checks = default_checks(self.config, self.history, live_path, day, self.transport, live=live)
+        return run_health(live, checks, send=outbox_sender(live, self.send, now_utc()))
 
 
 class ReplaySources:

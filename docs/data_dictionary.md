@@ -361,7 +361,7 @@ Key: `id`. One row per US date, game and market.
 | `made_at` | date and time, UTC | When it was made. | `2027-04-01 07:00:15` |
 | `features` | text (JSON) | Every feature the model was given. | `{"elo_home_win_prob": 0.57, ...}` |
 | `odds` | text (JSON) | The 3 PM quote it was priced from. | `{"home_price": 1.83, ...}` |
-| `detail` | text (JSON) | Starters, weather, chances and the blend's weights. | `{"blend": {"intercept": 0.0765, ...}}` |
+| `detail` | text (JSON) | Starters, weather, chances and the blend's weights. | `{"blend": {"intercept": 0.0, "market_weight": 0.836, ...}}` |
 
 ### risk_events (live.db, Phase 6)
 
@@ -395,10 +395,27 @@ Key: `id`. One row per US date and wave number.
 | `done_at` | date and time, UTC, may be empty | When it was taken. | `2027-04-01 22:30:04` |
 | `note` | text, may be empty | Like games it found no odds for. | `No odds for PHI202507010` |
 
+### messages (live.db, Phase 7)
+
+One row is: one Telegram message a job made, and whether it went out.
+Filled by: `src/bot/outbox.py`, through `src/bot/notify.py` (the jobs' messages and the stop-rule and failed-job alerts), `src/pipeline/alerts.py` (the missed-run alert) and `src/data/health.py` (source alerts, through `outbox_sender`).
+Key: `id`. `key` is unique, so a message is never sent twice.
+
+| Column | Type | Meaning | Example |
+|---|---|---|---|
+| `id` | whole number | Row number, given by the database. | `12` |
+| `key` | text, up to 60 characters | What the message is about: `daily:<US date>` (`daily-blocked:<US date>` for a blocked day's "no picks" message, so a later successful run still sends its picks), `update:<first pick_updates id>`, `results:<US date>`, `weekly:<Monday>`, `alert:missed-daily:<US date>`, `alert:<job>-failed:<US date>`, `alert:stop:<drawdown or review>:<times cleared before>` (a stop rule alerts again only after I cleared it), or `alert:<UTC time>:<text fingerprint>` for a health check's alert. | `daily:2027-04-01` |
+| `kind` | text, up to 12 characters | `daily`, `update`, `cancel`, `results`, `weekly` or `alert`. | `daily` |
+| `us_date` | date, may be empty | The US date it's about. | `2027-04-01` |
+| `text` | text | The message as made. A retry sends this same text, with a "Sent late" line on top. | `MLB for Thu 1 Apr (US date): 1 strong pick, 3 price checks ...` |
+| `made_at` | date and time, UTC | When the job made it. | `2027-04-01 07:00:12` |
+| `sent_at` | date and time, UTC, may be empty | When Telegram took it; empty until then. | `2027-04-01 07:00:13` |
+| `error` | text, may be empty | Why the last try failed. A replay's message has no error and no `sent_at` until it's sent with `--send`. | `Couldn't reach Telegram (ConnectTimeout).` |
+
 ### alerts (live.db, Phase 6)
 
-One row is: one alert that should go out once a day at most.
-Filled by: `src/pipeline/alerts.py` (`missed_daily`) and `results.py` (`stop_rule`).
+One row is: one alert that should go out once a day at most. Since Phase 7 every alert goes through the `messages` table above, which records whether it went out; this table keeps the days a stop rule held picks, and the missed-run alerts sent before Phase 7.
+Filled by: `results.py` (`stop_rule`); `src/pipeline/alerts.py` wrote `missed_daily` rows before Phase 7.
 Key: `id`. One row per kind and US date.
 
 | Column | Type | Meaning | Example |

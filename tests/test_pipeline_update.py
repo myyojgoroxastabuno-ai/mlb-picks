@@ -127,6 +127,28 @@ def test_a_change_after_first_pitch_or_a_new_time(made):
     assert [(u.number, u.detail) for u in moved.updates] == [(2, "first pitch moved to 8:20 AM Tue 16 Jun (Manila)")]
 
 
+def test_each_update_carries_what_its_message_needs(made):
+    job, sources = made
+    sources.games[0] = replace(GAMES[0], home_probable_id=503, home_probable_name="New Guy")
+    [update] = run_update(job, DAY, utc("2026-06-15T13:00"), predict=constant(0.70)).updates
+    assert (update.kind, update.game_id, update.starters) == ("starter", "NYA202606150", [("home", 502, "New Guy")])
+    assert update.model_chance == pytest.approx(0.70) and update.edge > 0.03 and update.min_odds < update.price
+    with Session(job.dbs.live) as session:
+        assert update.update_id == session.scalars(select(PickUpdate.id)).one()
+        assert update.pick_id == session.scalars(select(Pick.id).where(Pick.number == 1)).one()
+
+
+def test_a_suspended_game_is_told_once_and_keeps_its_pick(made):
+    job, sources = made
+    sources.games[0] = replace(GAMES[0], state="suspended", status="Suspended: Rain")
+    result = run_update(job, DAY, utc("2026-06-15T13:00"))
+    assert [(u.number, u.kind, u.state) for u in result.updates] == [(1, "suspended", "open")]
+    assert run_update(job, DAY, utc("2026-06-15T14:00")).updates == []
+    assert picks(job)["NYA202606150"].state == "open"
+    with Session(job.dbs.live) as session:
+        assert session.scalars(select(PickUpdate.reason)).all() == ["suspended"]
+
+
 def test_a_replayed_update_shows_the_days_postponements(project, config, monkeypatch, capsys):
     replay_world(project, config)
     monkeypatch.setattr(manage, "ROOT", project)

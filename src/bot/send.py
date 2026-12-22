@@ -35,12 +35,17 @@ class TelegramNetworkError(TelegramError):
     """Telegram couldn't be reached: no internet, or it took too long to answer."""
 
 
+class TelegramConflictError(TelegramError):
+    """Another program is reading this bot's messages (a second listener, or a webhook)."""
+
+
 def requests_transport(method: str, token: str, payload: dict[str, Any]) -> dict[str, Any]:
     """The real call to Telegram's Bot API over HTTPS."""
     import requests  # loaded only when a real call is made
 
+    timeout = TIMEOUT_SECONDS + int(payload.get("timeout") or 0)  # a long poll waits on Telegram's side first
     try:
-        response = requests.post(f"{API_URL}/bot{token}/{method}", json=payload, timeout=TIMEOUT_SECONDS)
+        response = requests.post(f"{API_URL}/bot{token}/{method}", json=payload, timeout=timeout)
     except requests.RequestException as err:
         # `from None` drops the original error, whose text includes the web address and so the token
         raise TelegramNetworkError(
@@ -70,7 +75,8 @@ def explain(method: str, reply: dict[str, Any]) -> str:
     if "bot was blocked" in text or "user is deactivated" in text:
         return "You blocked the bot in Telegram. Open the bot's chat and press Restart."
     if code == 409:
-        return "Another program is reading this bot's messages, or a webhook is set. Stop it and try again."
+        return ("Another program is reading this bot's messages: the bot running on another laptop, say, or a "
+                "webhook. Only one laptop may run the bot (python manage.py bot); stop the other one.")
     return f"Telegram refused {method}: {description} (error {code})."
 
 
@@ -118,7 +124,8 @@ class Telegram:
             if reply.get("error_code") == 429 and wait is not None and attempt < MAX_RETRIES:
                 self._sleep(min(float(wait), MAX_WAIT_SECONDS))
                 continue
-            raise TelegramError(self._scrub(explain(method, reply)))
+            error = TelegramConflictError if reply.get("error_code") == 409 else TelegramError
+            raise error(self._scrub(explain(method, reply)))
         raise TelegramError(f"Telegram kept asking us to wait, so {method} was given up.")
 
     def send(self, text: str, silent: bool = False) -> list[int]:
@@ -146,9 +153,35 @@ class Telegram:
 
 
 def split_text(text: str, limit: int = SAFE_MESSAGE_LENGTH) -> list[str]:
-    """Split a long message into parts Telegram accepts, breaking between lines where possible."""
+    """Split a long message into parts Telegram accepts.
+
+    Messages are made of blocks separated by a blank line (one pick, the price checks, the
+    parlay), so a part breaks between blocks; only a block too long on its own breaks between lines.
+    """
     if len(text) <= limit:
         return [text]
+    parts: list[str] = []
+    current = ""
+    for block in text.split("\n\n"):
+        joined = f"{current}\n\n{block}" if current else block
+        if len(joined) <= limit:
+            current = joined
+            continue
+        if current:
+            parts.append(current)
+        if len(block) <= limit:
+            current = block
+        else:  # one block longer than a whole message: break it between lines
+            pieces = _split_lines(block, limit)
+            parts += pieces[:-1]
+            current = pieces[-1] if pieces else ""
+    if current:
+        parts.append(current)
+    return [part.strip("\n") for part in parts if part.strip()]
+
+
+def _split_lines(text: str, limit: int) -> list[str]:
+    """Split text between lines, cutting a single line only when it's longer than a whole message."""
     parts: list[str] = []
     current = ""
     for line in text.splitlines(keepends=True):

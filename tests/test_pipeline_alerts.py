@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import manage
+from src.bot.outbox import flush
 from src.data.fetch import FetchError
 from src.data.starters_live import save_slate
 from src.db import open_databases
 from src.model.registry import Registry
-from src.pipeline.alerts import MISSED_DAILY, check_missed_daily, deadline
+from src.pipeline.alerts import check_missed_daily, deadline, failed_key, missed_key
 from src.pipeline.sources import Job
-from src.pipeline.tables import Alert, DayRun
+from src.pipeline.tables import DayRun, Message
 from tests.pipeline_helpers import REPLAY_DAY, FakeSources, slate_game, us_day, utc
 
 DAY = us_day(REPLAY_DAY)
@@ -42,9 +44,10 @@ class Outbox:
         self.sent.append(text)
 
 
-def alerts(the_job) -> list[Alert]:
+def alerts(the_job) -> list[Message]:
+    """The alerts in the outbox."""
     with Session(the_job.dbs.live) as session:
-        found = list(session.scalars(select(Alert)))
+        found = list(session.scalars(select(Message).where(Message.kind == "alert")))
         session.expunge_all()
     return found
 
@@ -64,15 +67,18 @@ def test_no_alert_before_the_deadline(job):
 
 def test_a_missed_day_is_alerted_once(job):
     the_job, outbox = job(FakeSources(GAMES, {})), Outbox()
-    text = check_missed_daily(the_job, NIGHT, outbox)
-    assert text is not None and "weren't made by 3:30 PM" in text and "python manage.py daily" in text
+    delivery = check_missed_daily(the_job, NIGHT, outbox)
+    assert delivery is not None and delivery.sent
+    text = delivery.text
+    assert text.startswith("⚠️ PS5 alert: the 3 PM picks for US date Mon 15 Jun weren't made by 3:30 PM")
+    assert "python manage.py daily" in text
     assert outbox.sent == [text]
     # the next update, the closing runs and next afternoon's results job stay quiet
     for later in ("2026-06-15T14:00", "2026-06-15T14:30", "2026-06-16T02:00", "2026-06-16T06:00"):
         assert check_missed_daily(the_job, utc(later), outbox) is None
     assert len(outbox.sent) == 1
     [alert] = alerts(the_job)
-    assert alert.kind == MISSED_DAILY and alert.us_date == DAY and alert.sent_at == NIGHT
+    assert alert.key == missed_key(DAY) and alert.us_date == DAY and alert.sent_at == NIGHT
 
 
 def test_no_alert_when_the_daily_job_ran(job):
@@ -117,12 +123,24 @@ def test_mlb_down_still_alerts(job):
 
 def test_an_alert_that_fails_to_send_is_tried_again(job):
     the_job = job(FakeSources(GAMES, {}))
-    text = check_missed_daily(the_job, NIGHT, Outbox(fail=RuntimeError("Telegram is down")))
-    assert text is not None and "(Not sent: Telegram is down)" in text
-    assert alerts(the_job) == []  # not recorded, so the next job tries again
+    delivery = check_missed_daily(the_job, NIGHT, Outbox(fail=RuntimeError("Telegram is down")))
+    assert delivery is not None and not delivery.sent and "Telegram is down" in (delivery.error or "")
+    # the next job doesn't make it again: the outbox tries the saved one, with a line saying it's late
     outbox = Outbox()
-    assert check_missed_daily(the_job, utc("2026-06-15T14:00"), outbox) is not None
-    assert len(outbox.sent) == 1 and len(alerts(the_job)) == 1
+    assert check_missed_daily(the_job, utc("2026-06-15T14:00"), outbox) is None
+    [retry] = flush(the_job.dbs.live, outbox, utc("2026-06-15T14:00"), timedelta(hours=12))
+    assert retry.sent and outbox.sent[0].startswith("(Sent late") and "weren't made by 3:30 PM" in outbox.sent[0]
+    [alert] = alerts(the_job)
+    assert alert.sent_at == utc("2026-06-15T14:00")
+
+
+def test_no_second_alert_after_the_daily_job_crashed(job):
+    the_job, outbox = job(FakeSources(GAMES, {})), Outbox()
+    with Session(the_job.dbs.live) as session, session.begin():
+        session.add(Message(key=failed_key("daily", DAY), kind="alert", us_date=DAY, text="the daily job failed",
+                            made_at=utc("2026-06-15T07:02"), sent_at=utc("2026-06-15T07:02")))
+    assert check_missed_daily(the_job, NIGHT, outbox) is None
+    assert outbox.sent == []
 
 
 def test_a_replay_never_alerts(job):

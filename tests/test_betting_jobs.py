@@ -159,3 +159,26 @@ def test_the_gate_command_rehearses_on_the_backtest(project, monkeypatch, capsys
     assert "(b) my book's prices beat the close: CAN'T MEASURE HERE" in out
     saved = list((project / "reports").glob("gate_*.md"))
     assert len(saved) == 1 and "NOT YET" in saved[0].read_text(encoding="utf-8")
+
+
+def test_once_the_paper_test_starts_the_gate_judges_its_own_data(project, monkeypatch, capsys) -> None:
+    from src.db import ShadowLean
+
+    monkeypatch.setattr(manage, "ROOT", project)
+    monkeypatch.setenv("PS5_PAPER_TEST_START_DATE", "2026-04-06")
+    monkeypatch.setattr("src.timeutil.now_utc", lambda: datetime(2026, 4, 20, 8, 0, tzinfo=UTC))
+    config = load_config(project, environ={})
+    databases = open_databases(config)
+    with Session(databases.live) as session, session.begin():
+        session.add(ShadowLean(game_id="NYA202604100", us_date=datetime(2026, 4, 10).date(), market="moneyline",
+                               side="home", model_version="ml-test", model_chance=0.6, market_3pm=0.55,
+                               market_close=0.57, clv=0.02, made_at=datetime(2026, 4, 10, 7, tzinfo=UTC)))
+    databases.dispose()
+    assert manage.main(["gate"]) == 0
+    out = capsys.readouterr().out
+    assert "The paper test started on 2026-04-06 (day 15 of 56): this is its gate so far." in out
+    assert "Go-live gate on the paper test so far (day 15 of 56; only its end can pass the gate): NOT YET" in out
+    assert "(a) shadow leans beat the 3 PM market: PASS" in out and "+2.00 points over 1 leans" in out
+    assert "(b) my book's prices beat the close: FAIL" in out
+    saved = list((project / "reports").glob("gate_*.md"))
+    assert len(saved) == 1 and "on the paper test's own data" in saved[0].read_text(encoding="utf-8")

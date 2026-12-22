@@ -10,6 +10,11 @@ seasons. The fit also answers success criterion 3: is the model's weight above z
 its 95% range above zero? A weight of zero means the model knows nothing the market doesn't,
 and the blend is just the market.
 
+The intercept is a bonus for every home team on top of the market's price. Since Dec 22 the
+blend for picks is fitted without one (setting blend.home_bonus = false): fitted on 2025
+alone, it made nearly every pick a home team, and its range included zero (docs/decisions.md).
+Criterion 3's test keeps its intercept, so its numbers are the same either way.
+
 The model's chances come from the walk-forward file of its saved version
 (models/<version>/walk_forward.csv), so every chance was made without seeing its season.
 The market's chances are read fresh from the odds table (src/betting/jobs.py), so the paid
@@ -49,7 +54,8 @@ class BlendWeights:
     @classmethod
     def from_settings(cls, settings: Any) -> BlendWeights:
         b = settings.blend
-        return cls(float(b.intercept), float(b.market_weight), float(b.model_weight))
+        intercept = float(b.intercept) if b.home_bonus else 0.0  # no home bonus: the intercept is never used
+        return cls(intercept, float(b.market_weight), float(b.model_weight))
 
     @property
     def market_only(self) -> bool:
@@ -94,17 +100,20 @@ class Fit:
         return "above zero" if low > 0 else ("below zero" if high < 0 else "can't tell")
 
 
-def fit_blend(y: np.ndarray, market: np.ndarray, model: np.ndarray, level: float = 0.95) -> Fit:
+def fit_blend(y: np.ndarray, market: np.ndarray, model: np.ndarray, level: float = 0.95,
+              intercept: bool = True) -> Fit:
     """Fit outcome ~ logit(market) + logit(model) by maximum likelihood (Newton's method), with standard errors.
 
     The errors come from the curvature of the fit at its best point (the usual logistic
-    regression errors), so the 95% range is weight +/- 1.96 errors.
+    regression errors), so the 95% range is weight +/- 1.96 errors. With intercept=False the
+    intercept is fixed at 0 (no home bonus), and its error is 0.
     """
     y = np.asarray(y, dtype=float)
     if len(y) < MIN_FIT_GAMES or len(np.unique(y)) < 2:
         raise BlendError(f"Only {len(y)} games with odds and a result: too few to fit the blend.")
-    x = np.column_stack([np.ones(len(y)), logit(market), logit(model)])
-    beta = np.array(MARKET_ONLY)  # start from "the market alone"
+    columns = [np.ones(len(y))] if intercept else []
+    x = np.column_stack([*columns, logit(market), logit(model)])
+    beta = np.array(MARKET_ONLY if intercept else MARKET_ONLY[1:])  # start from "the market alone"
     try:
         for _ in range(FIT_STEPS):
             p = logistic(x @ beta)
@@ -120,6 +129,8 @@ def fit_blend(y: np.ndarray, market: np.ndarray, model: np.ndarray, level: float
     if not np.all(np.isfinite(beta)) or not np.all(np.isfinite(covariance)):
         raise BlendError("The blend's fit didn't settle on these games; look at the odds for a broken source.")
     errors = np.sqrt(np.maximum(np.diag(covariance), 0.0))
+    if not intercept:  # the intercept was fixed at 0, not fitted
+        beta, errors = np.concatenate([[0.0], beta]), np.concatenate([[0.0], errors])
     return Fit(BlendWeights(*map(float, beta)), len(y), level, (float(errors[0]), float(errors[1]),
                                                                  float(errors[2])))
 
@@ -238,11 +249,21 @@ def attach_odds(games: Games, market: dict[str, float], market_close: dict[str, 
 
 @dataclass
 class BlendResult:
-    pooled: Fit
-    seasons: dict[int, Fit]
+    pooled: Fit  # the blend for picks: with an intercept only when blend.home_bonus is true
+    seasons: dict[int, Fit]  # criterion 3, season by season (always with an intercept)
     games: Games  # the games with odds it was fitted on
     level: float
     min_games: int
+    test: Fit | None = None  # criterion 3 on every season together, with an intercept; None: the same as pooled
+
+    @property
+    def criterion_fit(self) -> Fit:
+        """The fit criterion 3's numbers come from: always with an intercept."""
+        return self.test if self.test is not None else self.pooled
+
+    @property
+    def home_bonus(self) -> bool:
+        return self.test is None
 
     @property
     def criterion3(self) -> str:
@@ -266,11 +287,15 @@ class BlendResult:
 
     def log_losses(self) -> dict[str, float]:
         g = self.games
-        return {"market": log_loss(g.y, g.market), "model": log_loss(g.y, g.model),
-                "blend": log_loss(g.y, self.pooled.weights.home_chance(g.market, g.model))}
+        losses = {"market": log_loss(g.y, g.market), "model": log_loss(g.y, g.model),
+                  "blend": log_loss(g.y, self.pooled.weights.home_chance(g.market, g.model))}
+        if self.test is not None:
+            losses["with_bonus"] = log_loss(g.y, self.test.weights.home_chance(g.market, g.model))
+        return losses
 
 
-def blend_result(games: Games, level: float, min_games: int) -> BlendResult:
+def blend_result(games: Games, level: float, min_games: int, home_bonus: bool = True) -> BlendResult:
+    """Criterion 3 season by season, and the blend for picks (with a home bonus only if `home_bonus`)."""
     with_odds = games.with_odds()
     if not len(with_odds):
         raise BlendError("No development season has odds yet, so the blend can't be fitted. The free 2025 set "
@@ -279,15 +304,18 @@ def blend_result(games: Games, level: float, min_games: int) -> BlendResult:
     for season in sorted(set(with_odds.seasons.tolist())):
         one = with_odds.take(with_odds.seasons == season)
         seasons[int(season)] = fit_blend(one.y, one.market, one.model, level)
-    pooled = fit_blend(with_odds.y, with_odds.market, with_odds.model, level)
-    return BlendResult(pooled, seasons, with_odds, level, min_games)
+    test = fit_blend(with_odds.y, with_odds.market, with_odds.model, level)
+    if home_bonus:
+        return BlendResult(test, seasons, with_odds, level, min_games)
+    pooled = fit_blend(with_odds.y, with_odds.market, with_odds.model, level, intercept=False)
+    return BlendResult(pooled, seasons, with_odds, level, min_games, test=test)
 
 
 def render(result: BlendResult, version: str, when: str) -> str:
     """The blend report, in plain words."""
-    p = result.pooled
-    w = p.weights
-    low, high = p.model_range
+    p = result.pooled  # the blend for picks
+    c = result.criterion_fit  # criterion 3's fit, with an intercept
+    low, high = c.model_range
     losses = result.log_losses()
     seasons = ", ".join(map(str, result.seasons))
     pct = round(result.level * 100)
@@ -316,18 +344,12 @@ def render(result: BlendResult, version: str, when: str) -> str:
         "(made without seeing its season) and the market's no-vig chance at 3 PM (in 2025, the free set's opening "
         "consensus stands in for 3 PM).", "",
         "## In plain words", "",
-        f"The blend weighs the market's opinion and the model's. Here the model's weight is **{w.model_weight:+.3f}**, "
-        f"with a {pct}% range of {low:+.3f} to {high:+.3f}, and the market's weight is {w.market_weight:.3f}. "
-        "A model weight of 0 would mean the blend is just the market; a market weight of 1 with a model weight of "
-        "0 is the market exactly.", "",
+        "The blend weighs the market's opinion and the model's. In success criterion 3's test, the model's weight "
+        f"is **{c.weights.model_weight:+.3f}**, with a {pct}% range of {low:+.3f} to {high:+.3f}, and the market's "
+        f"weight is {c.weights.market_weight:.3f}. A model weight of 0 would mean the blend is just the market; a "
+        "market weight of 1 with a model weight of 0 is the market exactly.", "",
         verdict, "",
-        "## The fitted blend", "",
-        "blended chance (home team) = logistic(intercept + market weight x logit(market's chance) + model weight x "
-        "logit(model's chance)), and the away team gets 1 minus it.", "",
-        f"| | Value | {pct}% range |", "|---|---|---|",
-        f"| Intercept | {w.intercept:+.3f} | {p.range(0)[0]:+.3f} to {p.range(0)[1]:+.3f} |",
-        f"| Market weight | {w.market_weight:.3f} | {p.range(1)[0]:.3f} to {p.range(1)[1]:.3f} |",
-        f"| Model weight | {w.model_weight:+.3f} | {low:+.3f} to {high:+.3f} |", "",
+        *_fitted_blend(result, pct),
         "## By season (success criterion 3)", "",
         f"| Season | Games with odds | Model weight | {pct}% range | Verdict |", "|---|---|---|---|---|",
         *[f"| {season} | {f.games:,} | {f.weights.model_weight:+.3f} | {f.model_range[0]:+.3f} to "
@@ -337,7 +359,9 @@ def render(result: BlendResult, version: str, when: str) -> str:
         "| Chance | Log loss |", "|---|---|",
         f"| The market alone | {losses['market']:.4f} |",
         f"| The model alone | {losses['model']:.4f} |",
-        f"| The blend | {losses['blend']:.4f} |", "",
+        f"| The blend | {losses['blend']:.4f} |",
+        *([f"| The blend with a home bonus (not used) | {losses['with_bonus']:.4f} |"] if "with_bonus" in losses
+          else []), "",
         "The blend's number is measured on the same games it was fitted on, so it flatters the blend a little. "
         "The backtest avoids that: each month there uses weights fitted only on earlier games.", "",
         "## The settings", "",
@@ -346,6 +370,30 @@ def render(result: BlendResult, version: str, when: str) -> str:
         f"model_weight = {s.model_weight:.4f}", "```", "",
     ]
     return "\n".join(lines)
+
+
+def _fitted_blend(result: BlendResult, pct: int) -> list[str]:
+    """The report's section on the blend for picks: its formula and numbers, with or without a home bonus."""
+    p = result.pooled
+    w = p.weights
+    rows = [f"| Market weight | {w.market_weight:.3f} | {p.range(1)[0]:.3f} to {p.range(1)[1]:.3f} |",
+            f"| Model weight | {w.model_weight:+.3f} | {p.model_range[0]:+.3f} to {p.model_range[1]:+.3f} |"]
+    if result.home_bonus:
+        return ["## The fitted blend", "",
+                "blended chance (home team) = logistic(intercept + market weight x logit(market's chance) + model "
+                "weight x logit(model's chance)), and the away team gets 1 minus it.", "",
+                f"| | Value | {pct}% range |", "|---|---|---|",
+                f"| Intercept (a home bonus) | {w.intercept:+.3f} | {p.range(0)[0]:+.3f} to {p.range(0)[1]:+.3f} |",
+                *rows, ""]
+    c = result.criterion_fit
+    return ["## The fitted blend, with no home bonus", "",
+            "blended chance (home team) = logistic(market weight x logit(market's chance) + model weight x "
+            "logit(model's chance)), and the away team gets 1 minus it.", "",
+            "The intercept, a bonus for every home team on top of the market's price, is fixed at 0 (setting "
+            "`blend.home_bonus = false`, docs/decisions.md). Fitted on these games it would be "
+            f"{c.weights.intercept:+.3f}, with a {pct}% range of {c.range(0)[0]:+.3f} to {c.range(0)[1]:+.3f}.", "",
+            f"| | Value | {pct}% range |", "|---|---|---|",
+            "| Intercept (a home bonus) | 0, fixed | not fitted |", *rows, ""]
 
 
 def save_weights(settings_path: Path, weights: BlendWeights) -> None:

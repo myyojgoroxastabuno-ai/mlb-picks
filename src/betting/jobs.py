@@ -14,7 +14,7 @@ season) joined with the odds stored in data/mlb.db, read fresh so that seasons a
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from sqlalchemy import Engine, select
@@ -70,10 +70,13 @@ class BlendJob:
 
     def summary(self) -> str:
         r = self.result
-        low, high = r.pooled.model_range
-        text = (f"Blend for {self.entry.version} on {r.pooled.games:,} games with odds: model weight "
-                f"{r.pooled.weights.model_weight:+.3f} ({round(r.level * 100)}% range {low:+.3f} to {high:+.3f}); "
+        c = r.criterion_fit
+        low, high = c.model_range
+        text = (f"Blend for {self.entry.version} on {c.games:,} games with odds: model weight "
+                f"{c.weights.model_weight:+.3f} ({round(r.level * 100)}% range {low:+.3f} to {high:+.3f}); "
                 f"success criterion 3: {r.criterion3}")
+        if not r.home_bonus:
+            text += f"; the blend for picks has no home bonus ({r.pooled.weights.describe()})"
         if self.saved is not None:
             text += ("; settings now " + self.saved.describe() if not self.saved.market_only
                      else "; settings stay market-only")
@@ -88,7 +91,8 @@ def blend_job(config: Config, engine: Engine, registry: Registry, now: datetime,
                          "only between seasons. Run python manage.py blend without --save to see the report.")
     entry = choose(registry, version)
     games = load_games(engine, registry, entry)
-    result = blend_result(games, settings.success.confidence_level, settings.blend.min_games)
+    result = blend_result(games, settings.success.confidence_level, settings.blend.min_games,
+                          settings.blend.home_bonus)
     reports = config.root / "reports"
     reports.mkdir(exist_ok=True)
     report = reports / f"blend_{entry.version}.md"
@@ -166,20 +170,36 @@ class GateJob:
 
 
 def gate_job(config: Config, engine: Engine, registry: Registry, now: datetime,
-             version: str | None = None) -> GateJob:
-    """The go-live gate. Until the paper test logs its data (Phase 6), it rehearses on the backtest."""
+             version: str | None = None, live: Engine | None = None, today: date | None = None) -> GateJob:
+    """The go-live gate: on the paper test's own data (live.db) once it has started, else a rehearsal on the
+    backtest. `today` is the US date to judge as of (default: the current slate)."""
     settings = config.settings
     start = settings.paper_test.start_date
+    if start and live is not None:
+        from src.pipeline.paper_test import gate_data, paper_span
+        from src.timeutil import slate_date
+
+        span = paper_span(settings, today or slate_date(now))
+        if span is not None:
+            with Session(live) as session:
+                result = evaluate(gate_data(session, settings, span, now), settings)
+            note = (f"The paper test ran from {span.first} to {span.last}: this is its gate." if span.over else
+                    f"The paper test started on {span.first} (day {span.day} of {span.days}): this is its gate so "
+                    f"far. Only the full {span.weeks} weeks can pass it.")
+            return GateJob(result, _gate_report(config, now, "the paper test's own data", note, result), note)
     note = ("The paper test hasn't started, so this is a rehearsal on the backtest." if not start else
-            f"The paper test started on {start}; the gate on its own data comes with Phase 6 (the daily jobs log it). "
-            "This is a rehearsal on the backtest.")
+            f"The paper test starts on {start}, so this is a rehearsal on the backtest.")
     entry = choose(registry, version)
     games = load_games(engine, registry, entry)
     bt = run_backtest(games, backtest_seasons(config, None, None), settings, entry.version, what_if=())
     result = evaluate(from_backtest(bt), settings)
+    return GateJob(result, _gate_report(config, now, f"model {entry.version}", note, result), note)
+
+
+def _gate_report(config: Config, now: datetime, what: str, note: str, result: GateResult) -> Path:
     reports = config.root / "reports"
     reports.mkdir(exist_ok=True)
     report = reports / f"gate_{to_manila(now).date().isoformat()}.md"
-    report.write_text(f"# Go-live gate: {result.verdict}\n\nRun {format_manila(now)}, Manila, with model "
-                      f"{entry.version}. {note}\n\n```text\n{result.render()}```\n", encoding="utf-8")
-    return GateJob(result, report, note)
+    report.write_text(f"# Go-live gate: {result.verdict}\n\nRun {format_manila(now)}, Manila, on {what}. {note}\n\n"
+                      f"```text\n{result.render()}```\n", encoding="utf-8")
+    return report

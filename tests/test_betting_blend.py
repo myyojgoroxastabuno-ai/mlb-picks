@@ -215,3 +215,50 @@ def test_saving_needs_a_blend_section(tmp_path: Path) -> None:
 def test_logit_and_logistic_undo_each_other() -> None:
     p = np.array([0.2, 0.5, 0.8])
     assert logistic(logit(p)) == pytest.approx(p)
+
+
+# ---------------------------------------------------------------- no home bonus (Dec 22 decision)
+
+
+def test_a_fit_without_an_intercept_fixes_it_at_zero_and_finds_the_weights() -> None:
+    games = fake_games(n=20000, weights=(0.0, 1.0, 0.4), seed=11)
+    fit = fit_blend(games.y, games.market, games.model, intercept=False)
+    assert fit.weights.intercept == 0.0 and fit.errors[0] == 0.0 and fit.range(0) == (0.0, 0.0)
+    assert fit.weights.market_weight == pytest.approx(1.0, abs=0.15)
+    assert fit.weights.model_weight == pytest.approx(0.4, abs=0.1)
+    with_one = fit_blend(games.y, games.market, games.model)
+    assert with_one.errors[0] > 0  # the usual fit still has its intercept
+
+
+def test_without_a_home_bonus_criterion_3_is_unchanged_and_the_settings_get_no_intercept() -> None:
+    games = fake_games(n=6000, weights=(0.08, 1.0, 0.4))
+    with_bonus = blend_result(games, 0.95, 1000)
+    without = blend_result(games, 0.95, 1000, home_bonus=False)
+    assert with_bonus.home_bonus and not without.home_bonus
+    assert without.criterion3 == with_bonus.criterion3
+    assert without.criterion_fit.weights == with_bonus.pooled.weights  # criterion 3's numbers stay the same
+    assert {s: f.weights for s, f in without.seasons.items()} == {s: f.weights for s, f in with_bonus.seasons.items()}
+    assert without.pooled.weights.intercept == 0.0 and without.settings_weights.intercept == 0.0
+    assert without.pooled.weights.model_weight != with_bonus.pooled.weights.model_weight  # refitted, not just zeroed
+    assert set(without.log_losses()) == {"market", "model", "blend", "with_bonus"}
+    text = render(without, "v", "now")
+    assert "## The fitted blend, with no home bonus" in text and "| Intercept (a home bonus) | 0, fixed |" in text
+    assert f"Fitted on these games it would be {with_bonus.pooled.weights.intercept:+.3f}" in text
+    assert "intercept = 0.0000" in text and "The blend with a home bonus (not used)" in text
+
+
+def test_the_settings_blend_ignores_the_intercept_without_a_home_bonus() -> None:
+    class Blend:
+        home_bonus, intercept, market_weight, model_weight = False, 0.3, 0.9, 0.2
+
+    class Settings:
+        blend = Blend()
+
+    assert BlendWeights.from_settings(Settings()) == BlendWeights(0.0, 0.9, 0.2)
+    Blend.home_bonus = True
+    assert BlendWeights.from_settings(Settings()) == BlendWeights(0.3, 0.9, 0.2)
+
+
+def test_the_real_settings_have_no_home_bonus() -> None:
+    blend = tomllib.loads((ROOT / "config" / "settings.toml").read_text(encoding="utf-8"))["blend"]
+    assert blend["home_bonus"] is False and blend["intercept"] == 0.0

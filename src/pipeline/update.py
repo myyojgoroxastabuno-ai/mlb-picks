@@ -11,10 +11,12 @@ Each run:
    fresh odds check for that game alone (2 credits, only if the budget allows; else the 3 PM
    market), the blend and the edge. A pick is "still good" if its edge is still at least 3%, else
    "changed". A starter now TBD makes it "changed".
-4. A new first-pitch time is reported; the closing job follows it by itself.
+4. A new first-pitch time, or a game suspended part-way, is reported; the closing job follows a
+   new time by itself, and the results job grades a suspended game once it ends.
 
-Only games with a pick or price check are re-run, and nothing new is picked after 3 PM. Lineup
-checks wait for version 2. Phase 7 sends each update to Telegram.
+Every change is saved in pick_updates (a new time or a suspension keeps the pick's state), and
+the update carries what the Telegram message needs (src/bot/messages.py). Only games with a pick
+or price check are re-run, and nothing new is picked after 3 PM. Lineup checks wait for version 2.
 """
 
 from __future__ import annotations
@@ -51,14 +53,28 @@ def update_moment(day: date, settings: Any) -> datetime:
     return datetime.combine(day + timedelta(days=1), clock, tzinfo=MANILA).astimezone(UTC)
 
 
+STARTER, TBD, NO_MODEL, TIME, SUSPENDED = "starter", "tbd", "no_model", "time", "suspended"
+
+
 @dataclass
 class Update:
-    """One message-worthy change to a pick."""
+    """One message-worthy change to a pick, with what its Telegram message needs."""
 
     number: int
     label: str
     state: str  # still_good, changed or cancelled (or the state it keeps, for a time change)
     detail: str
+    kind: str = ""  # starter, tbd, no_model, postponed, cancelled, suspended or time
+    pick_id: int | None = None
+    update_id: int | None = None  # its pick_updates row
+    game_id: str | None = None
+    starters: list[tuple[str, Any, Any]] = field(default_factory=list)  # (side, before, after) for a new starter
+    model_chance: float | None = None  # after a re-run
+    chance: float | None = None  # the blended chance after a re-run
+    edge: float | None = None
+    price: float | None = None
+    min_odds: float | None = None
+    first_pitch: datetime | None = None  # a new first-pitch time
 
 
 @dataclass
@@ -100,7 +116,9 @@ def run_update(job: Job, day: date, now: datetime, predict: Predictor = model_pr
         kinds = {c.kind for c in game_changes}
         if kinds & {"postponed", "cancelled"}:
             why = "postponed" if "postponed" in kinds else "cancelled"
-            result.updates += _set_state(job, affected, CANCELLED, why, f"the game was {why}: void", now)
+            result.updates += _set_state(job, affected, CANCELLED, why, f"the game was {why}: void", now, kind=why)
+        elif SUSPENDED in kinds:
+            result.updates += _note(job, affected, SUSPENDED, "the game was suspended: graded once it ends", now)
         elif "starter" in kinds:
             if game.first_pitch_utc is not None and game.first_pitch_utc <= now:
                 result.notes.append(f"{game_id}: a starter changed after first pitch; the pick stands")
@@ -108,13 +126,14 @@ def run_update(job: Job, day: date, now: datetime, predict: Predictor = model_pr
             result.updates += recheck(job, day, now, game, affected, game_changes, predict)
         elif "time" in kinds and game.first_pitch_utc is not None:
             when = format_manila(game.first_pitch_utc)
-            result.updates += [Update(p.number, p.label, p.state, f"first pitch moved to {when} (Manila)")
-                               for p in affected]
+            result.updates += _note(job, affected, TIME, f"first pitch moved to {when} (Manila)", now,
+                                    first_pitch=game.first_pitch_utc)
     return result
 
 
 def _set_state(job: Job, picks: Sequence[Pick], state: str, reason: str, detail: str | dict[int, str],
-               now: datetime, chances: dict[int, tuple[float | None, float | None]] | None = None) -> list[Update]:
+               now: datetime, chances: dict[int, tuple[float | None, float | None]] | None = None, *,
+               kind: str, facts: dict[int, dict[str, Any]] | None = None) -> list[Update]:
     """Save a new state on each pick, with a pick_updates row that says why (one text, or one per pick ID)."""
     out = []
     with Session(job.dbs.live) as live, live.begin():
@@ -123,9 +142,26 @@ def _set_state(job: Job, picks: Sequence[Pick], state: str, reason: str, detail:
             chance, edge = (chances or {}).get(pick.id, (None, None))
             text = detail if isinstance(detail, str) else detail[pick.id]
             row.state, row.state_note, row.updated_at = state, text[:400], now
-            live.add(PickUpdate(pick_id=pick.id, at=now, reason=reason, state=state, detail=text, chance=chance,
-                                edge=edge))
-            out.append(Update(pick.number, pick.label, state, text))
+            saved = PickUpdate(pick_id=pick.id, at=now, reason=reason, state=state, detail=text, chance=chance,
+                               edge=edge)
+            live.add(saved)
+            live.flush()
+            out.append(Update(pick.number, pick.label, state, text, kind=kind, pick_id=pick.id, update_id=saved.id,
+                              game_id=pick.game_id, **(facts or {}).get(pick.id, {})))
+    return out
+
+
+def _note(job: Job, picks: Sequence[Pick], kind: str, detail: str, now: datetime,
+          first_pitch: datetime | None = None) -> list[Update]:
+    """Save a change that keeps each pick's state (a new time, a suspension) in pick_updates, so it's told once."""
+    out = []
+    with Session(job.dbs.live) as live, live.begin():
+        for pick in picks:
+            saved = PickUpdate(pick_id=pick.id, at=now, reason=kind, state=pick.state, detail=detail)
+            live.add(saved)
+            live.flush()
+            out.append(Update(pick.number, pick.label, pick.state, detail, kind=kind, pick_id=pick.id,
+                              update_id=saved.id, game_id=pick.game_id, first_pitch=first_pitch))
     return out
 
 
@@ -165,9 +201,11 @@ def recheck(job: Job, day: date, now: datetime, game: SlateGame, picks: Sequence
     """Re-run one game after a starter change and judge each of its picks again."""
     what = "; ".join(f"{c.side} starter: {c.before or 'TBD'} → {c.after or 'TBD'}" for c in changes
                      if c.kind == "starter")
+    starters = [(c.side, c.before, c.after) for c in changes if c.kind == "starter"]
+    same = {p.id: {"starters": starters} for p in picks}
     if not game.starters_known:
         return _set_state(job, picks, CHANGED, "starter", f"{what}. With a starter TBD the model can't judge it "
-                          "again: treat it as changed", now)
+                          "again: treat it as changed", now, kind=TBD, facts=same)
     try:
         entry = job.registry.get(picks[0].model_version)
         with Session(job.dbs.live) as live:
@@ -175,7 +213,7 @@ def recheck(job: Job, day: date, now: datetime, game: SlateGame, picks: Sequence
         prediction = predict(job, entry, [game], weather).predictions[game.game_id]
     except (RegistryError, DataError, FetchError, KeyError) as err:
         return _set_state(job, picks, CHANGED, "starter", f"{what}. The model couldn't run again ({err}): treat "
-                          "it as changed", now)
+                          "it as changed", now, kind=NO_MODEL, facts=same)
     quote, why = _fresh_quote(job, day, now, game)
     market_note = "fresh odds"
     if quote is None:
@@ -186,6 +224,7 @@ def recheck(job: Job, day: date, now: datetime, game: SlateGame, picks: Sequence
     details: dict[int, str] = {}
     chances: dict[int, tuple[float | None, float | None]] = {}
     states: dict[int, str] = {}
+    facts: dict[int, dict[str, Any]] = {}
     for pick in picks:
         market_home = quote.home_chance if quote and quote.home_chance is not None else (
             pick.market_chance if pick.side == "home" else 1 - pick.market_chance)
@@ -198,6 +237,8 @@ def recheck(job: Job, day: date, now: datetime, game: SlateGame, picks: Sequence
         good = is_strong(offer.edge, min_edge)
         states[pick.id] = STILL_GOOD if good else CHANGED
         chances[pick.id] = (round(chance, 6), round(offer.edge, 6))
+        facts[pick.id] = {"starters": starters, "model_chance": offer.model_chance, "chance": chance,
+                          "edge": offer.edge, "price": offer.price, "min_odds": offer.min_odds(min_edge)}
         verdict = (f"still worth it at {offer.min_odds(min_edge):.2f} or better" if good
                    else f"no longer strong: it now needs {offer.min_odds(min_edge):.2f} or better")
         details[pick.id] = (f"{what}. Model {pick.model_chance:.0%} → {offer.model_chance:.0%}; "
@@ -207,7 +248,8 @@ def recheck(job: Job, day: date, now: datetime, game: SlateGame, picks: Sequence
     for state in (STILL_GOOD, CHANGED):
         group = [p for p in picks if states[p.id] == state]
         if group:
-            out += _set_state(job, group, state, "starter", {p.id: details[p.id] for p in group}, now, chances)
+            out += _set_state(job, group, state, "starter", {p.id: details[p.id] for p in group}, now, chances,
+                              kind=STARTER, facts=facts)
     return sorted(out, key=lambda u: u.number)
 
 

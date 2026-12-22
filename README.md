@@ -151,7 +151,7 @@ python manage.py health
 
 Like the backfill, it carries on after a stop and writes a report, `reports/extra_report_<date>.md`, with the weather and odds coverage by season. Seasons other than 2025 show "paid month not bought": we chose to paper-test before paying for The Odds API's past odds (see `docs/decisions.md`).
 
-`health` checks every data source (MLB, the weather forecast, The Odds API, the stored history, the live database and Telegram) and prints one line each. A broken source sends you a Telegram alert that says what broke, what it means and what to do, and turns off the picks that need it until a later check finds it working; then a second message says it's fixed. `python manage.py health --test-alert` sends a practice alert, so you can see alerts reach your phone.
+`health` checks every data source (MLB, the weather forecast, The Odds API, the stored history, the live database and Telegram) and prints one line each. A broken source sends you a Telegram alert that says what broke, what it means and what to do, and turns off the picks that need it until a later check finds it working; then a second message says it's fixed. A warning, like The Odds API's credits running low, alerts without turning picks off. `python manage.py health --test-alert` sends a practice alert, so you can see alerts reach your phone.
 
 `python manage.py odds-check` is optional: it asks The Odds API which games it listed at 3 PM Manila on 5 past dates (1 credit each) and saves `reports/odds_check_<date>.md`. Run it before ever buying the paid month, and show Claude the result.
 
@@ -195,7 +195,7 @@ Each takes under a minute and writes a report in `reports/`.
 
 - `blend` mixes the market's chance with the model's (**the blend**) and asks whether the model adds anything the market doesn't already know (success criterion 3). It writes `reports/blend_<version>.md`. `python manage.py blend --save` writes the fitted weights into `[blend]` in `config/settings.toml`, but only between seasons, never during the paper test, and only if the rules in `docs/decisions.md` allow it. Until then the blend is market-only, so no pick can be strong.
 - `backtest` replays every development season that has odds, day by day, with all the money rules: which picks it would have sent, the stakes, the results, the bankroll and the stop rules. It writes `reports/backtest_<date>.md` with plain-words results, a likely range for the profit (the **luck check**), the closing-line value (**CLV**: did the price move our way after we bet?), a bankroll chart per season and every bet in a CSV. Until the paid month only 2025 has odds.
-- `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Until the paper test has data it rehearses on the backtest, so it says NOT YET by design.
+- `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Before the paper test starts it rehearses on the backtest, so it says NOT YET by design. Once `paper_test.start_date` is set and that day has come, it judges the paper test's own data in `live.db` (so far, until the 8 weeks are over).
 - `python manage.py train --final` is the one-time 2026 final exam. Its model part ran on Dec 22 (`reports/final_exam_ml-20261221-1.md`), so running it now only says so. When the paid month brings 2026's odds, the same command runs the market part (the blend and backtest on 2026) once. Never run it on a second model: it refuses.
 
 ### 12. The daily jobs and Task Scheduler (Phase 6)
@@ -215,13 +215,18 @@ Each job's report gives times in Manila. They are listed here in the order a day
   - It reads today's games and probable starters, the weather forecast, the 3 PM odds and the model's chances, then blends the model with the market.
   - It makes the strong picks, the price checks, the parlay and the shadow leans.
   - It saves each pick with a snapshot of the numbers behind it. Running it twice changes nothing.
-- `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled".
+  - It sends the 3 PM message to your Telegram: the strong picks, then the price checks with the `/odds` reply to send, then the parlay. A day without strong picks says "Skipping is part of the plan." A paused or blocked day says why there are no picks, and a day without games sends nothing. Each message goes out once. If Telegram can't be reached, the next job sends it with a "Sent late" line on top, for up to 12 hours.
+  - A replay (`--date`) shows the message in its report but sends it only with `--send`, marked "REPLAY of a past day, not real picks.", so a rehearsal never looks like a real pick.
+- `update`, every hour from 9:00 PM to 10:00 AM: checks the picks again when a starting pitcher changes, a game is postponed or a start time moves. It marks each pick "still good", "changed" or "cancelled", and sends one Telegram update for what changed: a new starter and the new edge, a moved first pitch, or a postponed, cancelled or suspended game (with MLB's reason, like rain).
 - `closing`, every 15 minutes from 10:30 PM to 10:30 AM: takes the closing odds 5 minutes before each wave of games, at most 4 waves a day. CLV is measured against these prices.
 - `results`, at 2:00 PM the next day:
   - It grades the picks: win, loss, push or void.
   - It adds the closing-line value (CLV).
   - It saves yesterday's box scores into the history.
   - It updates the bankroll and checks the stop rules.
+  - It sends the results message: each strong pick with its result and CLV, your own bets, the parlay, the day, the bankroll, the losing streak and the leans' CLV. If a stop rule fired, a ⛔ alert follows: after 5 losses in a row it has the self-review questions, and picks restart with `/resume reviewed`; after the 25% drop, only `/resume restart` restarts them.
+  - After Sunday's games (Monday 2 PM in Manila), it also sends the weekly summary: the record, profit and CLV with their likely ranges, the shadow leans, what every home team and every favorite would have done, and the best and worst CLV. `python manage.py weekly` shows it again.
+- Alerts: a broken source, a missed 3 PM run, The Odds API's credits running low (counting our own monthly budget), a job that stops with an error, and the stop rules. Each says what broke, what it means and what to do, and goes out once. If Telegram can't be reached, the next job tries again, like any message.
 - `odds N PRICE` logs your book's price for pick or price check N, like `python manage.py odds 3 1.95`. The edge is worked out again at that price. A price check that reaches 3% becomes a strong pick, and a pick that falls below 3% is dropped. Phase 7 adds `/odds` in Telegram for the same thing.
 - `placed N PRICE STAKE` logs a bet you placed, like `python manage.py placed 1 3.10 100`. It warns you if the price is below the lowest odds worth taking, or if you bet more, or more often, than the plan suggests (a bigger stake, a 4th bet in a day, stakes over the daily cap, a bet while picks are paused, or a bigger stake right after a loss). `skip N REASON` logs a pick you didn't bet, and `note N TEXT` saves a note. Phase 7 adds `/placed`, `/skip` and `/note` in Telegram for the same things.
 
@@ -233,14 +238,64 @@ Without `--date`, a job works on today and writes into `live.db`. `daily` and `c
 python manage.py tasks
 ```
 
-It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks` lines. Paste those lines into PowerShell to add the jobs to Windows. It also prints the power settings that let the laptop wake up for the jobs.
+It writes five Task Scheduler files into `data\tasks\` and prints five `schtasks` lines: the four jobs, and the bot that answers your Telegram commands (step 13). Paste those lines into PowerShell to add them to Windows. It also prints the power settings that let the laptop wake up for the jobs.
 
 - On game nights, keep the laptop plugged in and stay signed in. Locking the screen is fine.
 - Two jobs never run at once: one waits for the other to finish.
-- If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram.
+- If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram. If a job stops with an error, it sends an alert at once.
 - No window pops up when a job runs. Each job's report goes into `logs\<Manila date>.log`.
+- The bot entry is started every 5 minutes. While the bot runs, those starts do nothing, so a bot that stopped (a crash, a restart of Windows) is back within 5 minutes.
+
+### 13. Telegram: messages and commands (Phase 7)
+
+The bot sends you, in English, with decimal odds, PHP and Manila times:
+
+- 3:00 PM: the strong picks, then the price checks, then the parlay, or "no strong picks".
+- At night: an update when a starter changes, a first pitch moves or a game is postponed.
+- 2:00 PM: the results. On Mondays, the weekly summary too.
+- ⚠️ alerts when something breaks, and ⛔ when a stop rule pauses picks.
+
+You can send it these commands. The numbers are the ones in the latest 3 PM message.
+
+| Command | What it does |
+|---|---|
+| `/today` | The latest 3 PM message's picks and price checks, with their status now. |
+| `/odds 4 2.15` | Your book's price for number 4. The edge is worked out again: a price check that reaches 3% becomes a strong pick, and a pick below 3% is dropped. Every price counts toward the 100 the go-live gate needs. |
+| `/placed 1 3.10 100` | You bet number 1 at 3.10 for 100 PHP. It warns you if the price is below the lowest odds worth taking, or if you bet more, or more often, than the plan suggests. |
+| `/skip 1 price too low` | You didn't bet number 1, and why. |
+| `/note 1 any text` | A note on number 1. |
+| `/stats` | The bankroll, the record, CLV and the go-live gate so far. |
+| `/pause reason` and `/resume` | Stop picks for a while (shadow leans are still logged), and start them again. |
+| `/resume reviewed`, `/resume restart` | After a stop rule fired: its alert says which one to send. |
+| `/help` | The list. |
+
+- The bot answers only your own chat (the `chat_id` in your secrets). Anyone else gets no reply at all.
+- It answers while the laptop is on and signed in: Task Scheduler keeps `python manage.py bot` running (step 12). A reply comes within a few seconds.
+- If the laptop was off, Telegram keeps your messages for 24 hours. The bot answers them when it's back, with a line saying when you sent each one, and a command counts as made when you sent it.
+- Run the bot on one laptop only. A second copy (say, on your partner's laptop) makes one of them stop.
+- To watch it work, run `python manage.py bot` in PowerShell; Ctrl+C stops it. If the scheduled one is already running, it says so and does nothing.
+- To try a command on the laptop without Telegram: `python manage.py ask /today`. Add `--date 2025-07-02` to rehearse on a replayed day; its replies start with "REPLAY", and it writes only `data/replay.db`.
+- A command that writes waits up to 2 minutes for a running job. If the job takes longer, it says so and changes nothing: send it again a little later.
+
+### 14. Before Opening Day: the launch check (Phase 7)
+
+The paper test starts on Opening Day, Wed 24 Mar 2027 (US date; MLB's first game is Red Sox at Mariners, at 8:10 AM Thu 25 Mar in Manila), and runs 8 weeks, to Tue 18 May. Its 3 PM message comes at 3 PM Manila on the same date. No real money is involved.
+
+```powershell
+python manage.py launch-check
+```
+
+It shows one line for each thing the paper test needs: paper mode, the dates, MLB's own Opening Day (asked fresh each time), the live model, the blend and the Task Scheduler entries. Red lines say how to fix them. Run `python manage.py doctor` too.
+
+- **The lockout:** MLB's owners locked the players out on Dec 2, 2026. If the 2027 season starts late, the launch check says so. Then set `paper_test.start_date` in `config/settings.toml` to the new first day, before that day comes.
+- **The model must be live before the start:** `python manage.py promote <version>`. Once the paper test starts, the model and the blend can't change until it ends.
+- **The go-live gate's verdict** comes by itself: the 2 PM results after the last day (Wed 19 May) end with a 🏁 message, PASS or NOT YET, and the full report in `reports/gate_<date>.md`. Real money only if it says PASS and you agree.
+- **On time** (go-live bar 4d) means the day's picks or "no picks" reached your Telegram by 3:30 PM, not just that they were made.
+- **When something breaks** during the paper test: [docs/when-something-breaks.md](docs/when-something-breaks.md) has the 10 likeliest problems and how to fix each.
 
 ### If something goes wrong
+
+During the paper test, start with [docs/when-something-breaks.md](docs/when-something-breaks.md). This table covers setup and the earlier phases' commands.
 
 | What you see | What to do |
 |---|---|
@@ -251,6 +306,8 @@ It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks
 | "The secret ... is missing" | The message names the secret and where it goes; see step 2. |
 | "Telegram can't find your chat" | Open your bot in Telegram, press Start, and check `chat_id` with `python manage.py chat-id`. |
 | "Couldn't reach Telegram" | Check the internet connection; some school or office Wi-Fi blocks Telegram. |
+| The bot doesn't answer your commands | Is the laptop on and signed in? Run `python manage.py bot` in PowerShell: it says if the bot is already running, or shows what goes wrong. If you haven't yet, add the bot to Task Scheduler (`python manage.py tasks`). |
+| The log says "Another program is reading this bot's messages" | The bot is running somewhere else too, like your partner's laptop. Stop it there: only one laptop runs the bot. |
 | The doctor warns about OneDrive | Move the `mlb-picks` folder outside OneDrive, for example to `C:\Users\<you>\mlb-picks`. Syncing can damage database files. |
 | The backfill says it "couldn't reach" a site, or "parts couldn't finish" | Check the internet connection and run the same command again; it carries on from where it stopped. |
 | The backfill says Retrosheet uses a team code `teams.csv` doesn't list | Ask Claude to add the row to `data/static/teams.csv`, then run the backfill again. |
@@ -270,6 +327,8 @@ It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks
 | `train --final` says the exam "already ran" | That's on purpose: the final exam runs once. Its report is in `reports/`. |
 | `promote` says the model is frozen | The paper test is running (`paper_test.start_date` in the settings). The Brief keeps the model fixed until it ends. |
 | A job says another Project PS5 job "was still running ... gave up without changing anything" | Usually the other job was just slow; the job runs again at its next time. If it keeps happening, open Task Manager, end any `pythonw` that seems stuck and run the job again. |
+| A Telegram alert says "the daily job failed" (or update, closing, results) | Run the job named in the alert again: repeating a job is safe. If it fails again, copy the alert and today's file in `logs\` into Claude and ask. |
+| A Telegram warning says The Odds API has few credits left | Nothing if the month ends within a few days: closing prices for picks and leans come first. Otherwise check your plan at the-odds-api.com. |
 | A Telegram alert says "the 3 PM picks ... weren't made by 3:30 PM" | Run `python manage.py daily` now (it still picks among the games that haven't started), then check that the laptop was on, awake and plugged in at 3 PM, and that `schtasks /Query /TN "Project PS5\daily"` shows the task. |
 | `daily` says a date "hasn't come yet" | `--date` replays only past days. Leave it out to work on today. |
 | The health check says players "have a temporary ID" | The Chadwick register wasn't loaded when the history was built, so today's starters can't find their history. Run `python manage.py backfill --redo`. |
@@ -375,17 +434,25 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `book_price.py` | `python manage.py odds N PRICE`: my book's price, the new edge, and promoting a price check. |
 | `ledger.py` | The paper test's bankroll and stop rules, worked out again from every settled bet. |
 | `tables.py` | The live tables: games, odds, picks, updates, parlays, snapshots, closing waves, alerts. |
-| `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM. |
+| `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM (sent through the outbox since Phase 7). |
 | `lock.py` | One job at a time: `data/job.lock`. |
-| `tasks.py` | `python manage.py tasks`: the four Windows Task Scheduler entries. |
+| `tasks.py` | `python manage.py tasks`: the Windows Task Scheduler entries for the four jobs and the bot. |
 | `src/data/starters_live.py` | Today's games and probable starters from MLB's schedule, and what changed since the last look. |
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
 
-What Phase 7 has added so far (the messages and Telegram commands come once the mock-ups are approved):
+What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22):
 
 | File | What it does |
 |---|---|
+| `src/bot/messages.py` | Every Telegram message, as approved: the 3 PM message (short team names, a Low, Medium or High confidence on each pick), updates and postponements, the results, the weekly summary, the stop-rule alerts and the failed-job alert. |
+| `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
+| `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
+| `src/bot/commands.py` | The Telegram commands and their replies, for my chat only (`python manage.py ask` tries one here). |
+| `src/pipeline/launch.py` | `python manage.py launch-check`: is everything set for the paper test? |
+| `src/bot/listener.py` | `python manage.py bot`: reads my commands from Telegram and answers them, and every minute sends the messages Telegram didn't take earlier. |
+| `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |
+| `src/pipeline/paper_test.py` | The paper test's own numbers from `live.db`: its day, the record, and the go-live gate's four bars (for `/stats` and `gate`). |
 | `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
 | `src/betting/behaviour.py` | The overbetting warnings: a bigger stake than suggested, a bet the plan didn't suggest, a 4th bet in a day, stakes over the daily cap, a bet while paused, and chasing after a loss. |
 
@@ -466,12 +533,12 @@ In PowerShell, `$env:PS5_MONEY_MIN_EDGE = "0.04"` overrides it for that window o
 
 Every rule below was written into `docs/decisions.md` before the blend, the backtest or the gate first ran on real data.
 
-- **The blend** (`src/betting/blend.py`): the home team's chance = logistic(intercept + market weight × logit(the market's no-vig chance at 3 PM) + model weight × logit(the model's chance)), fitted by maximum likelihood on every development game with odds. The model's chances come from its walk-forward file, so none saw its own season. Success criterion 3 is read season by season: met when every season's model weight is above zero with its whole 95% range above zero, not met when a range is wholly below zero, and otherwise "can't tell", which leaves it to the paper test. The pooled fit becomes `[blend]` only with at least 1,000 games and a model weight above zero. The first fit, on 2025's 2,477 games: model weight +0.229 (95% range -0.285 to +0.744, so can't tell yet), market weight 0.704, intercept +0.077.
+- **The blend** (`src/betting/blend.py`): the home team's chance = logistic(intercept + market weight × logit(the market's no-vig chance at 3 PM) + model weight × logit(the model's chance)), fitted by maximum likelihood on every development game with odds. The model's chances come from its walk-forward file, so none saw its own season. Success criterion 3 is read season by season: met when every season's model weight is above zero with its whole 95% range above zero, not met when a range is wholly below zero, and otherwise "can't tell", which leaves it to the paper test. The pooled fit becomes `[blend]` only with at least 1,000 games and a model weight above zero. The first fit, on 2025's 2,477 games: model weight +0.229 (95% range -0.285 to +0.744, so can't tell yet), market weight 0.704, intercept +0.077. Since Dec 22 the blend for picks has no home bonus (`blend.home_bonus = false`): the intercept is fixed at 0, because fitted on one season it made nearly every pick a home team and its range (-0.009 to +0.162) included zero. Refitted that way: market weight 0.836, model weight +0.149. Criterion 3's test keeps its intercept, so its numbers above don't change (`docs/decisions.md`).
 - **Prices and edge** (`edge.py`): the price is my book's once I type it in, else the reference (the median bookmaker at 3 PM; for 2025, the fair opening price) × 0.97. Edge = blended chance × price − 1; strong from 3%. The minimum odds, (1 + 0.03) ÷ blended chance, are shown rounded up to the next 0.01, so any price at or above the number shown clears 3%.
 - **One day's plan** (`rules.py`): strong picks with known starters, best edge first (ties by first pitch, then game ID), one side per game and market, at most 3 a day and 2 a game, within the 6% cap; then up to 3 price checks; then at most one parlay from the best pick of each of 2 or 3 games. Nothing on a paused day or after a failed health check.
 - **Stakes and stop rules** (`stakes.py`, `risk.py`): 1% of the starting bankroll, rounded to the nearest 10 PHP; the cap is 6% of the current bankroll. A bankroll at or below 75% of the start pauses everything until I restart it; 5 lost single picks in a row (by first pitch) pause picks until the self-review.
 - **Shadow leans** (`leans.py`): for every game and market, the side where the model's own chance is at least 1 point above the market's 3 PM no-vig chance, with CLV = closing no-vig chance − 3 PM no-vig chance. The paper test logs them in `live.db`; backtests keep theirs in memory.
-- **The backtest** (`backtest.py`): each season with odds is replayed day by day from the starting bankroll. At the start of each month the blend is refitted on earlier games only, market-only until 1,000 exist, so 2025's picks start in July. Bets settle with the real results; CLV at a bet's price = price × closing no-vig chance − 1. 95% ranges come from 2,000 resamples (seed 2027). Flat baselines bet every home team and every favorite at the same prices, and the same season is replayed at 4% and 5% worse prices. 2025 (Dec 22): 188 strong picks, ROI +6.6% (likely -10.3% to +22.7%), picks' CLV -0.14% (-0.84% to +0.63%); 1,988 shadow leans with CLV +0.73 points (+0.63 to +0.84). At 4% and 5% worse prices the ROI was -2.7% and -9.5%. 185 of the 188 picks were home teams, which points to 2025's strong home record (through the blend's intercept) more than to the model.
+- **The backtest** (`backtest.py`): each season with odds is replayed day by day from the starting bankroll. At the start of each month the blend is refitted on earlier games only, market-only until 1,000 exist, so 2025's picks start in July. Bets settle with the real results; CLV at a bet's price = price × closing no-vig chance − 1. 95% ranges come from 2,000 resamples (seed 2027). Flat baselines bet every home team and every favorite at the same prices, and the same season is replayed at 4% and 5% worse prices. 2025 (Dec 22): 188 strong picks, ROI +6.6% (likely -10.3% to +22.7%), picks' CLV -0.14% (-0.84% to +0.63%); 1,988 shadow leans with CLV +0.73 points (+0.63 to +0.84). Rerun without the home bonus (`reports/backtest_2026-12-22_no_home_bonus.md`): 7 strong picks (6 away), 2 won, ROI -10.9% (likely -100% to +110%), picks' CLV +2.74% (-1.90% to +8.17%); the shadow leans don't depend on the blend, so they're the same. Most days now have price checks and no strong picks. At 4% and 5% worse prices the ROI was -2.7% and -9.5%. 185 of the 188 picks were home teams, which points to 2025's strong home record (through the blend's intercept) more than to the model.
 - **The gate** (`gate.py`): (a) shadow leans' CLV above zero with its 95% range; (b) CLV at my logged book prices above zero with its range, over at least 100 prices; (c) the model's average chance for its favored side within 3 points of how often that side won; (d) on time on 95% of game days, closing prices for 90% of games and no data incident in 14 days. PASS needs all four; profit is shown but never decides.
 - **The final exam** (`src/model/exam.py`): `train --final` doesn't retrain (the saved model was already trained through 2025). The model part ran once on Dec 22 on all 2,469 games of 2026: log loss 0.6825 against Elo with starters' 0.6814 (gain -0.0011, range -0.0034 to +0.0014), so criterion 2's 2026 part is not met. It still beat always-home and Pythagorean. It also gave home teams 54.7% on average while they won 52.9%: it was calibrated on 2025, a strong year for home teams (54.3%). The result is recorded in `models/registry.json`, so it can't run twice; the market part runs once when 2026's odds exist.
 
@@ -503,9 +570,20 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
 - **The odds budget** (`src/data/odds_live.py`): about 10 credits a day (2 at 3 PM, up to 4 closing waves of 2), counted from our own calls and kept under 400 a month. Calls for picks and leans come first when credits run short.
 - **The parity test** (`tests/test_data_parity.py`): 20 real games from May 2026 are read from both Retrosheet and MLB's box scores. Both sources must give the same game facts and identical features, which covers 1,409 numbers.
 - **On the laptop** (`tasks.py`, `lock.py`, `alerts.py`):
-  - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts.
+  - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts. Since Phase 7 it also starts `manage.py bot` every 5 minutes (skipped while the bot runs; it doesn't wake the laptop).
   - Live runs take `data/job.lock`. A job that finds it taken waits up to `pipeline.lock_wait_minutes` (20).
   - The first update, closing or results run after 3:30 PM sends one missed-run alert if a game day has no 3 PM run.
+
+### Telegram messages and commands (Phase 7)
+
+- **One place for the words** (`src/bot/messages.py`): every message and command reply, as approved in the mock-ups, in plain text with short team names.
+- **The outbox** (`src/bot/outbox.py`): each message is saved under a key that names what it's about (`daily:<US date>`, `update:<id>`, `results:<US date>`, `weekly:<Monday>`, `alert:...`) and sent once. If Telegram can't be reached, the next jobs try again for 12 hours, with a "Sent late" line on top. A replay's message is only shown, unless `--send` asks for it.
+- **Alerts** go through the outbox too: a broken source (the health check), the missed 3 PM run, a job that stops with an error (sent at once, once a job and day), low odds credits (counting our own monthly budget) and the stop rules (once each time one fires).
+- **Commands** (`src/bot/commands.py`): only my chat ID gets an answer. The numbers mean the latest 3 PM message: the current slate, or the last earlier day with games if today's run hasn't happened. A command that writes takes `data/job.lock` like the jobs, but waits only `pipeline.command_wait_minutes` (2) for a running job. Bad input gets a reply that shows how to send it; an unexpected error gets a short apology, with the details in the log.
+- **The listener** (`src/bot/listener.py`, `python manage.py bot`): long polling, so each request to Telegram waits up to 25 seconds for a message and no web server is needed. The number of the last message handled is saved in `data/telegram_offset.txt` before its command runs: if the laptop dies mid-command, that command is lost rather than done twice (a bet logged twice is worse than one to resend). Every minute, if no job is running, it sends the outbox's waiting messages. `data/bot.lock` keeps it to one listener; if Telegram says another program reads the same bot's messages, this one stops. `--replay 2025-07-02` rehearses the commands on a replayed day in `data/replay.db`, and `--once` answers what's waiting and stops.
+- **The launch** (`src/pipeline/launch.py`): `paper_test.start_date` is Opening Day 2027 as MLB lists it (Wed 24 Mar, US date), for 8 weeks. `launch-check` asks MLB for the season's first day (`seasons/2027`) and the games listed on our start date, fresh each time, because the lockout can move them. The results job judges the go-live gate once the paper test's last US date has its results, and sends the verdict once (key `gate:<first day>`), with the report in `reports/`. Bar 4d counts a game day as on time only when its run was saved by 3:30 PM and its 3 PM message (picks or "no picks") reached Telegram by then; a replay, which sends nothing unless asked, counts the saved run alone.
+- **Commands in the cloud (version 2, Phase 9)**: GitHub Actions runs jobs on a schedule and keeps nothing running between them. Each scheduled run will read the new messages first and answer them, so a reply can wait until the next run (up to an hour at night). Telegram keeps unread messages for 24 hours, so none are lost.
+- **The paper test's own numbers** (`src/pipeline/paper_test.py`): from the start date, 8 weeks of US dates. The gate's bars come from `live.db`: (a) the saved shadow leans' CLV, (b) the CLV at my logged book prices, (c) the model's favored side over every finished game with a logged 3 PM prediction, (d) game days whose 3 PM run was saved by 3:30 PM, finished games with a closing price, and broken-source incidents in the last 14 days. `/stats` shows them so far, and `python manage.py gate` judges them once the test has started.
 
 ### Logs
 
@@ -572,9 +650,24 @@ After `python manage.py backfill` has finished on one laptop:
    - Open `data\replay.db` in DB Browser for SQLite (free) and look at the `picks` table: each pick appears once.
    - Run `python manage.py test -k "twice or once"` too.
 3. Task Scheduler on the laptop:
-   - Run `python manage.py tasks` and add the four jobs.
+   - Run `python manage.py tasks` and add the entries it prints (the four jobs, and since Phase 7 the bot).
    - Then run `schtasks /Query /TN "Project PS5\daily" /V /FO LIST`. It should show the next run at 3:00:00 PM, "Wake the computer" on, and the command ending in `pythonw.exe`.
    - On a game night, check `logs\<date>.log` the next morning: there should be a closing run every 15 minutes and an update every hour.
+
+### Partner checks for Phase 7
+
+These need the laptop with the real secrets. Replays write only `data\replay.db`, and every replayed message and reply starts with "REPLAY of a past day, not real picks."
+
+1. Another Telegram account gets no reply:
+   - Start the bot: `python manage.py bot` (Ctrl+C stops it later).
+   - From a second Telegram account (a friend's phone is fine), send the bot `/today` and `/stats`.
+   - No reply may come. Today's `logs\<date>.log` must say "Ignored a message from another chat" for each.
+2. `/odds` and `/placed` write the right rows:
+   - `python manage.py daily --date 2025-07-02` makes that day's replayed picks.
+   - `python manage.py bot --replay 2025-07-02`, then from your own Telegram send `/today`, `/odds 4 2.15` and `/placed 1 3.10 100`.
+   - Open `data\replay.db` in DB Browser for SQLite. In `book_prices`, a new row has price 2.15 for that day's pick number 4. In `bets`, a new row has odds 3.10 and stake 100 for pick number 1.
+3. The bot comes back by itself: after adding the Task Scheduler entries, end the `pythonw` process in Task Manager. Within 5 minutes, `/today` gets an answer again.
+4. `python manage.py launch-check`: only the lines you expect are red or yellow (on Dec 22: the model isn't promoted yet, and totals aren't built).
 
 ---
 

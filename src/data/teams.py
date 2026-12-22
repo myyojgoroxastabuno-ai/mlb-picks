@@ -33,6 +33,7 @@ class TeamRow:
     first_season: int
     last_season: int
     name: str
+    short_name: str = ""  # like "Red Sox", for messages; empty: the name's last word
 
 
 class TeamCodes:
@@ -55,6 +56,7 @@ class TeamCodes:
                     first_season=int(row["first_season"]),
                     last_season=int(row["last_season"]),
                     name=row["name"].strip(),
+                    short_name=(row.get("short_name") or "").strip(),
                 )
                 for row in csv.DictReader(handle)
             ]
@@ -99,6 +101,17 @@ class TeamCodes:
         if not rows:
             raise UnknownTeamError(f"MLB team ID {team_id} isn't in {TEAMS_FILE}. Add a row for it.")
         return rows[0].retro_code  # with two possible codes, the one listed first in the file
+
+
+    def short_name(self, team_id: int, season: int) -> str:
+        """A team's short name for messages, like (111, 2026) -> "Red Sox" (the latest name for a new season)."""
+        rows = [r for r in self.rows if r.team_id == team_id and r.first_season <= season <= r.last_season]
+        if not rows:
+            rows = sorted((r for r in self.rows if r.team_id == team_id), key=lambda r: r.last_season)[-1:]
+        if not rows:
+            return f"team {team_id}"
+        row = rows[0]
+        return row.short_name or row.name.split()[-1]
 
 
 def name_key(name: str) -> str:

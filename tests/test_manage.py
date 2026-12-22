@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import sys
+from datetime import UTC, date, datetime, timedelta
 from importlib import metadata
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.orm import Session
@@ -177,3 +179,113 @@ def test_scheduled_runs_have_no_screen(monkeypatch):
     manage.utf8_output()
     print("nowhere")
     assert manage.explain_error(RuntimeError("boom"), ["daily"]) == 1
+
+
+def test_a_live_job_that_fails_alerts_at_once_without_secrets(config, fake_telegram):
+    dbs = open_databases(config)
+    try:
+        job = SimpleNamespace(replay=False, dbs=dbs)
+        day, now = date(2027, 4, 1), datetime(2027, 4, 1, 7, 1, tzinfo=UTC)
+        with pytest.raises(ValueError, match="FAKE-TOKEN"), manage.alert_on_failure(config, job, "daily", day, now):
+            raise ValueError("the reply to bot123456789:FAKE-TOKEN-FOR-TESTS was empty")
+        [alert] = [m["text"] for m in fake_telegram.sent]
+        assert alert.startswith("⚠️ PS5 alert: the daily job failed for US date Thu 1 Apr")
+        assert "What broke: ValueError: the reply to bot*** was empty." in alert and "FAKE-TOKEN" not in alert
+        with pytest.raises(ValueError), manage.alert_on_failure(config, job, "daily", day, now):
+            raise ValueError("again")  # the same job and day: no second alert
+        assert len(fake_telegram.sent) == 1
+        replay = SimpleNamespace(replay=True, dbs=dbs)
+        with pytest.raises(ValueError), manage.alert_on_failure(config, replay, "results", day, now):
+            raise ValueError("replay")  # a replay shows its error on the screen only
+        assert len(fake_telegram.sent) == 1
+    finally:
+        dbs.dispose()
+
+
+def test_a_broken_outbox_never_hides_the_jobs_own_error(config, fake_telegram):
+    job = SimpleNamespace(replay=False, dbs=SimpleNamespace(live=None))  # no database to save the alert in
+    at = datetime(2027, 4, 1, 13, tzinfo=UTC)
+    with pytest.raises(KeyError, match="gamePk"), manage.alert_on_failure(config, job, "update", date(2027, 4, 1), at):
+        raise KeyError("gamePk")
+    assert fake_telegram.sent == []
+
+
+def test_ask_answers_a_bot_command_here_without_telegram(at_project, fake_telegram, capsys):
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+    assert manage.main(["ask", "/help"]) == 0
+    assert capsys.readouterr().out.startswith("Commands (numbers are from the 3 PM message):")
+    assert manage.main(["ask", "/odds", "4"]) == 0
+    assert "I couldn't read that. Send the number, then your book's decimal odds" in capsys.readouterr().out
+    assert manage.main(["ask", "/today"]) == 0
+    assert "no 3 PM message for this date yet." in capsys.readouterr().out
+    assert fake_telegram.sent == []  # nothing goes to Telegram
+
+
+class BotTelegram(FakeTelegram):
+    """FakeTelegram with messages waiting for the bot."""
+
+    def __init__(self, updates):
+        super().__init__()
+        self.updates, self.polls = updates, []
+
+    def __call__(self, method, token, payload):
+        if method == "getUpdates":
+            self.polls.append(payload)
+            updates, self.updates = self.updates, []
+            return {"ok": True, "result": updates}
+        return super().__call__(method, token, payload)
+
+
+def message(number, text, chat="987654321"):
+    sent = int(datetime.now(UTC).timestamp())
+    return {"update_id": number, "message": {"date": sent, "chat": {"id": int(chat)}, "text": text}}
+
+
+def test_the_bot_answers_my_waiting_commands_once(at_project, monkeypatch, capsys):
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+    fake = BotTelegram([message(7, "/help"), message(8, "/help", chat="555")])
+    monkeypatch.setattr("src.bot.send.requests_transport", fake)
+    assert manage.main(["bot", "--once"]) == 0
+    assert [payload["text"].split(" (")[0] for payload in fake.sent] == ["Commands"]  # nothing to the stranger
+    assert fake.polls == [{"timeout": 0, "allowed_updates": ["message"]}]
+    assert (at_project / "data" / "telegram_offset.txt").read_text(encoding="utf-8") == "9"
+    assert "Answered 1 message(s); ignored 1 from other chats." in capsys.readouterr().out
+    assert manage.main(["bot", "--once"]) == 0
+    assert fake.polls[-1]["offset"] == 9  # the same messages are never answered twice
+
+
+def test_the_bot_sends_what_telegram_refused_earlier(at_project, config, monkeypatch):
+    from src.bot.outbox import deliver, unsent
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+
+    def offline(text):
+        raise TelegramNetworkError("Couldn't reach Telegram (ConnectionError). Check the internet connection.")
+
+    dbs = open_databases(config)
+    deliver(dbs.live, "daily:2027-04-01", "daily", date(2027, 4, 1), "⚾ PS5 picks", datetime.now(UTC)
+            - timedelta(minutes=3), offline)
+    fake = BotTelegram([])
+    monkeypatch.setattr("src.bot.send.requests_transport", fake)
+    assert manage.main(["bot", "--once"]) == 0
+    assert [payload["text"] for payload in fake.sent] == ["⚾ PS5 picks"]
+    assert unsent(dbs.live) == []
+    dbs.dispose()
+
+
+def test_only_one_bot_listens_at_a_time(at_project, config, fake_telegram, capsys):
+    from src.pipeline.lock import JobLock
+
+    with JobLock(config.path(config.settings.paths.live_db).with_name("bot.lock"), "bot", 0):
+        assert manage.main(["bot", "--once"]) == 0
+    assert "The bot is already listening on this laptop" in capsys.readouterr().out
+
+
+def test_the_bot_rehearses_only_on_a_past_date(at_project, fake_telegram, capsys):
+    assert manage.main(["bot", "--replay", "2099-04-01"]) != 0
+    assert "hasn't come yet" in capsys.readouterr().err
