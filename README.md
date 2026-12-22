@@ -195,7 +195,7 @@ Each takes under a minute and writes a report in `reports/`.
 
 - `blend` mixes the market's chance with the model's (**the blend**) and asks whether the model adds anything the market doesn't already know (success criterion 3). It writes `reports/blend_<version>.md`. `python manage.py blend --save` writes the fitted weights into `[blend]` in `config/settings.toml`, but only between seasons, never during the paper test, and only if the rules in `docs/decisions.md` allow it. Until then the blend is market-only, so no pick can be strong.
 - `backtest` replays every development season that has odds, day by day, with all the money rules: which picks it would have sent, the stakes, the results, the bankroll and the stop rules. It writes `reports/backtest_<date>.md` with plain-words results, a likely range for the profit (the **luck check**), the closing-line value (**CLV**: did the price move our way after we bet?), a bankroll chart per season and every bet in a CSV. Until the paid month only 2025 has odds.
-- `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Until the paper test has data it rehearses on the backtest, so it says NOT YET by design.
+- `gate` is the go-live gate from success criterion 4. It prints PASS or NOT YET with every bar. Before the paper test starts it rehearses on the backtest, so it says NOT YET by design. Once `paper_test.start_date` is set and that day has come, it judges the paper test's own data in `live.db` (so far, until the 8 weeks are over).
 - `python manage.py train --final` is the one-time 2026 final exam. Its model part ran on Dec 22 (`reports/final_exam_ml-20261221-1.md`), so running it now only says so. When the paid month brings 2026's odds, the same command runs the market part (the blend and backtest on 2026) once. Never run it on a second model: it refuses.
 
 ### 12. The daily jobs and Task Scheduler (Phase 6)
@@ -244,6 +244,33 @@ It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks
 - Two jobs never run at once: one waits for the other to finish.
 - If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram. If a job stops with an error, it sends an alert at once.
 - No window pops up when a job runs. Each job's report goes into `logs\<Manila date>.log`.
+
+### 13. Telegram: messages and commands (Phase 7)
+
+The bot sends you, in English, with decimal odds, PHP and Manila times:
+
+- 3:00 PM: the strong picks, then the price checks, then the parlay, or "no strong picks".
+- At night: an update when a starter changes, a first pitch moves or a game is postponed.
+- 2:00 PM: the results. On Mondays, the weekly summary too.
+- ⚠️ alerts when something breaks, and ⛔ when a stop rule pauses picks.
+
+You can send it these commands. The numbers are the ones in the latest 3 PM message.
+
+| Command | What it does |
+|---|---|
+| `/today` | The latest 3 PM message's picks and price checks, with their status now. |
+| `/odds 4 2.15` | Your book's price for number 4. The edge is worked out again: a price check that reaches 3% becomes a strong pick, and a pick below 3% is dropped. Every price counts toward the 100 the go-live gate needs. |
+| `/placed 1 3.10 100` | You bet number 1 at 3.10 for 100 PHP. It warns you if the price is below the lowest odds worth taking, or if you bet more, or more often, than the plan suggests. |
+| `/skip 1 price too low` | You didn't bet number 1, and why. |
+| `/note 1 any text` | A note on number 1. |
+| `/stats` | The bankroll, the record, CLV and the go-live gate so far. |
+| `/pause reason` and `/resume` | Stop picks for a while (shadow leans are still logged), and start them again. |
+| `/resume reviewed`, `/resume restart` | After a stop rule fired: its alert says which one to send. |
+| `/help` | The list. |
+
+- The bot answers only your own chat (the `chat_id` in your secrets). Anyone else gets no reply at all.
+- To try a command on the laptop without Telegram: `python manage.py ask /today`. Add `--date 2025-07-02` to rehearse on a replayed day; its replies start with "REPLAY", and it writes only `data/replay.db`.
+- A command that writes waits up to 2 minutes for a running job. If the job takes longer, it says so and changes nothing: send it again a little later.
 
 ### If something goes wrong
 
@@ -389,14 +416,16 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
 
-What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the commands are next):
+What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the listener that reads commands is next):
 
 | File | What it does |
 |---|---|
 | `src/bot/messages.py` | Every Telegram message, as approved: the 3 PM message (short team names, a Low, Medium or High confidence on each pick), updates and postponements, the results, the weekly summary, the stop-rule alerts and the failed-job alert. |
 | `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
 | `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
+| `src/bot/commands.py` | The Telegram commands and their replies, for my chat only (`python manage.py ask` tries one here). |
 | `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |
+| `src/pipeline/paper_test.py` | The paper test's own numbers from `live.db`: its day, the record, and the go-live gate's four bars (for `/stats` and `gate`). |
 | `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
 | `src/betting/behaviour.py` | The overbetting warnings: a bigger stake than suggested, a bet the plan didn't suggest, a 4th bet in a day, stakes over the daily cap, a bet while paused, and chasing after a loss. |
 
@@ -517,6 +546,14 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
   - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts.
   - Live runs take `data/job.lock`. A job that finds it taken waits up to `pipeline.lock_wait_minutes` (20).
   - The first update, closing or results run after 3:30 PM sends one missed-run alert if a game day has no 3 PM run.
+
+### Telegram messages and commands (Phase 7)
+
+- **One place for the words** (`src/bot/messages.py`): every message and command reply, as approved in the mock-ups, in plain text with short team names.
+- **The outbox** (`src/bot/outbox.py`): each message is saved under a key that names what it's about (`daily:<US date>`, `update:<id>`, `results:<US date>`, `weekly:<Monday>`, `alert:...`) and sent once. If Telegram can't be reached, the next jobs try again for 12 hours, with a "Sent late" line on top. A replay's message is only shown, unless `--send` asks for it.
+- **Alerts** go through the outbox too: a broken source (the health check), the missed 3 PM run, a job that stops with an error (sent at once, once a job and day), low odds credits (counting our own monthly budget) and the stop rules (once each time one fires).
+- **Commands** (`src/bot/commands.py`): only my chat ID gets an answer. The numbers mean the latest 3 PM message: the current slate, or the last earlier day with games if today's run hasn't happened. A command that writes takes `data/job.lock` like the jobs, but waits only `pipeline.command_wait_minutes` (2) for a running job. Bad input gets a reply that shows how to send it; an unexpected error gets a short apology, with the details in the log.
+- **The paper test's own numbers** (`src/pipeline/paper_test.py`): from the start date, 8 weeks of US dates. The gate's bars come from `live.db`: (a) the saved shadow leans' CLV, (b) the CLV at my logged book prices, (c) the model's favored side over every finished game with a logged 3 PM prediction, (d) game days whose 3 PM run was saved by 3:30 PM, finished games with a closing price, and broken-source incidents in the last 14 days. `/stats` shows them so far, and `python manage.py gate` judges them once the test has started.
 
 ### Logs
 

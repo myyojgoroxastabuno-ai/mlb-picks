@@ -161,6 +161,17 @@ def titles(pick: Pick, game: LiveGame | None, short: dict[str, str]) -> tuple[st
     return title, f"{side}{line} {away}-{home}" + (f" game {number}" if number else "")
 
 
+def shorten(text: str, teams: TeamCodes | None) -> str:
+    """Every full team name in a text swapped for its short name: "Colorado Rockies to win" -> "Rockies to win"."""
+    if teams is None:
+        return text
+    swaps = {r.name: r.short_name or r.name.split()[-1] for r in teams.rows}
+    for full in sorted(swaps, key=len, reverse=True):
+        if full in text:
+            text = text.replace(full, swaps[full])
+    return text
+
+
 def tidy_reason(reason: str, swaps: list[tuple[str, str]]) -> str:
     """A reason with short team names and a full stop: "Colorado Rockies' bullpen faced ..." -> "The Rockies' ..."."""
     text = reason.strip()
@@ -668,3 +679,152 @@ def failed_text(job: str, day: date, error: str) -> str:
                       f"What it means: {JOB_MEANING.get(job, 'its work for the day is not done')}.",
                       f"What to do: run python manage.py {job} again on the laptop (repeating it is safe). If it "
                       "fails again, show Claude the message and today's file in logs/."])
+
+
+# ---------------------------------------------------------------- /stats
+
+
+def _lean_line(r: Any) -> str:
+    if r is None:
+        return "a) Shadow leans: none with a closing price yet."
+    verdict = ("Above 0 so far." if r.low > 0 and r.mean > 0 else
+               "Above 0, but its range isn't yet." if r.mean > 0 else "Not above 0.")
+    return (f"a) Shadow leans: {r.count:,}, CLV {r.mean * 100:+.2f} points (likely {r.low * 100:+.2f} to "
+            f"{r.high * 100:+.2f}). {verdict}")
+
+
+def stats_text(s: Any, settings: Any) -> str:
+    """The /stats reply: the paper test's day, bankroll, record and CLV, then the go-live gate so far."""
+    span = s.span
+    if span is None:
+        head = "The paper test hasn't started (paper_test.start_date in the settings). Everything logged so far:"
+    elif span.over:
+        head = f"Paper test: over, {span.days} days from {day_label(span.first)} to {day_label(span.last)}."
+    else:
+        head = f"Paper test: day {span.day} of {span.days} (started {day_label(span.first)})."
+    change = (s.bankroll - s.start) / s.start if s.start else 0.0
+    lines = [head, f"Bankroll {s.bankroll:,.0f} PHP (start {s.start:,.0f}, {change:+.1%})."]
+    if s.graded:
+        counts = [f"{s.graded} graded", f"{s.won} won", f"{s.lost} lost"]
+        counts += [f"{n} {word}" for n, word in ((s.pushed, "pushed"), (s.void, "void")) if n]
+        record = f"Strong picks: {', '.join(counts)}, {_php(s.profit)}"
+        if s.roi is not None:
+            record += f" (ROI {s.roi.mean:+.1%}, likely {s.roi.low:+.0%} to {s.roi.high:+.0%})"
+        lines.append(record + ".")
+    else:
+        lines.append("Strong picks: none graded yet.")
+    if s.parlays:
+        lines.append(f"Parlays: {s.parlays_won} of {s.parlays} won, {_php(s.parlay_profit)}.")
+    clv = "none yet" if s.pick_clv is None else f"{s.pick_clv:+.1%}"
+    lines.append(f"CLV of picks: {clv}. Losses in a row: {s.streak}.")
+    lines.append(f"Stop rules: picks are paused ({s.paused})." if s.paused else "Stop rules: none.")
+    gate = s.gate
+    if gate is None:
+        lines += ["", "The go-live gate starts counting on the paper test's first day."]
+        return "\n".join(lines)
+    success = settings.success
+    lines += ["", f"Go-live gate{'' if span.over else ' so far'} (all four must pass at week {span.weeks}):",
+              _lean_line(s.leans)]
+    book = f"b) Your book's prices: {s.book_prices:,} of {int(success.min_logged_prices)} logged"
+    if s.books is not None:
+        book += f", CLV {s.books.mean:+.1%} (likely {s.books.low:+.1%} to {s.books.high:+.1%})"
+    lines.append(book + ".")
+    cal = gate.calibration
+    if cal.games:
+        lines.append(f"c) The model's favored side: predicted {cal.predicted:.1%}, won {cal.actual:.1%} of "
+                     f"{cal.games:,} games, {cal.gap * 100:.1f} points apart (it needs "
+                     f"{float(success.max_calibration_gap) * 100:.0f} or less).")
+    else:
+        lines.append("c) The model's chances: no finished games yet.")
+    incidents = ("No data incidents." if not gate.incidents else
+                 f"{plural(gate.incidents, 'data incident')} in the last {int(success.incident_free_days)} days.")
+    lines.append(f"d) On time {gate.on_time_days} of {plural(gate.game_days, 'day')}. Closing prices for "
+                 f"{gate.games_with_close:,} of {plural(gate.games, 'game')}. {incidents}")
+    if span.over:
+        lines.append("The test is over: python manage.py gate gives the verdict and its report.")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- /today
+
+
+@dataclass
+class TodayItem:
+    """One pick or price check as /today shows it, with what happened to it since 3 PM."""
+
+    number: int
+    title: str
+    kind: str  # pick or price_check
+    state: str
+    state_note: str | None
+    stake: int
+    min_odds: float
+    book_price: float | None
+    first_pitch: datetime | None
+    started: bool
+    outcome: str | None
+    profit: float | None
+    placed: tuple[int, float] | None = None  # my bet: stake and price
+    skipped: bool = False
+
+
+def _today_line(i: TodayItem) -> str:
+    head = f"{i.number}) {i.title}"
+    if i.outcome is not None and i.kind == PICK:
+        return f"{head}: {OUTCOME_WORDS.get(i.outcome, i.outcome.upper())}, {_php(i.profit or 0)}."
+    if i.state == "cancelled":
+        return f"{head}: cancelled ({i.state_note or 'its game was called off'})."
+    if i.placed is not None:
+        return f"{head}: you placed {i.placed[0]:,} at {i.placed[1]:.2f}."
+    if i.skipped:
+        return f"{head}: you skipped it."
+    if i.state == "dropped":
+        price = f" your book's {i.book_price:.2f} is" if i.book_price is not None else " the price is"
+        return f"{head}: dropped ({price.strip()} below {i.min_odds:.2f})."
+    if i.kind == PICK and i.state == "changed":
+        return f"{head}: no longer a strong pick (it changed after 3 PM)."
+    if i.kind == PICK:
+        when = "under way" if i.started else (
+            f"First pitch {format_manila(i.first_pitch)}" if i.first_pitch is not None else "First pitch not set")
+        return f"{head}: strong pick, {i.stake:,} PHP.\n   Bet only at {i.min_odds:.2f} or better. {when}."
+    if i.started:
+        return f"{head}: price check, game under way."
+    book = f" Your book: {i.book_price:.2f}." if i.book_price is not None else ""
+    return f"{head}: price check, needs {i.min_odds:.2f}.{book}"
+
+
+def today_text(day: date, at: datetime, items: list[TodayItem], parlay: Parlay | None, staked: int,
+               cap: float, why: str | None = None, ran: bool = True) -> str:
+    """The /today reply: each number of the latest 3 PM message with its latest status."""
+    head = f"{day_label(day)} (US date), as of {format_manila(at)} Manila"
+    if not ran:
+        return f"{head}: no 3 PM message for this date yet."
+    if not items:
+        lines = [f"{head}: no strong picks or price checks."]
+        return "\n".join([*lines, why] if why else lines)
+    lines = [head, *(_today_line(i) for i in items)]
+    if parlay is not None:
+        legs = len(json.loads(parlay.legs or "[]"))
+        line = f"Parlay: {legs} legs at {parlay.price:.2f}, {parlay.stake:,} PHP"
+        if parlay.outcome is not None:
+            line += f": {OUTCOME_WORDS.get(parlay.outcome, parlay.outcome.upper())}, {_php(parlay.profit or 0)}"
+        lines.append(line + ".")
+    lines.append(f"Your bets so far: {staked:,} PHP. The daily cap is {cap:,.0f} PHP.")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- the commands' fixed replies
+
+
+HELP = "\n".join([
+    "Commands (numbers are from the 3 PM message):",
+    "/today  today's picks and price checks, latest status",
+    "/odds 4 2.15  your book's price for number 4",
+    "/placed 1 3.10 100  you bet number 1 at 3.10, 100 PHP",
+    "/skip 1 price too low  you didn't bet number 1, and why",
+    "/note 1 any text  a note on number 1",
+    "/stats  bankroll, record, CLV and the go-live gate",
+    "/pause reason  stop picks (leans are still logged)",
+    "/resume  start again (after a stop rule, see the alert)",
+    "/help  this list",
+])

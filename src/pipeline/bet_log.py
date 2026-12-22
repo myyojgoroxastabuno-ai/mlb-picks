@@ -23,12 +23,13 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.betting.behaviour import Limits, MyBet, PickNow, day_label, overbetting_warnings
+from src.betting.behaviour import Limits, MyBet, PickNow, overbetting_warnings
 from src.betting.edge import edge
-from src.betting.odds import american_to_decimal, price_ok
+from src.betting.odds import price_ok
 from src.betting.stakes import daily_cap, single_stake
 from src.data.errors import DataError
-from src.pipeline.book_price import latest_chance, log_book_price
+from src.pipeline.book_price import bad_odds, latest_chance, log_book_price
+from src.pipeline.book_price import find_pick as _find_pick
 from src.pipeline.ledger import Ledger, ledger_now
 from src.pipeline.sources import Job
 from src.pipeline.tables import CANCELLED, CHANGED, DROPPED, PICK, PLACED, SKIPPED, Bet, BookPrice, Note, Pick
@@ -49,22 +50,9 @@ class BetLogged:
     warnings: list[str] = field(default_factory=list)
 
 
-def bad_odds(price: float) -> str:
-    """What to say about odds that aren't decimal odds a book could offer, with a hint for American odds."""
-    text = "Odds must be decimal, from 1.01 to 50, like 2.50."
-    if abs(price) >= 100:
-        text += f" {price:+g} looks like American odds: that's {american_to_decimal(price):.2f} in decimal."
-    return text
-
-
 def find_pick(session: Session, day: date, number: int) -> Pick:
     """Pick or price check `number` of US date `day`, as numbered in that day's 3 PM message."""
-    pick = session.scalars(select(Pick).where(Pick.us_date == day, Pick.number == number)).one_or_none()
-    if pick is None:
-        numbers = sorted(session.scalars(select(Pick.number).where(Pick.us_date == day)))
-        known = f"the numbers are {numbers[0]} to {numbers[-1]}" if numbers else "that day has no picks or price checks"
-        raise BetLogError(f"There's no number {number} for {day_label(day)}: {known}.")
-    return pick
+    return _find_pick(session, day, number, BetLogError)
 
 
 def not_suggested(pick: Pick) -> str | None:

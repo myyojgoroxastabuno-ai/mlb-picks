@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -16,6 +16,7 @@ from src.bot.messages import (
     ResultLine,
     ResultsDay,
     ResultsView,
+    TodayItem,
     UpdateView,
     confidence,
     daily_message,
@@ -26,9 +27,12 @@ from src.bot.messages import (
     paper_test_line,
     quote_books,
     results_text,
+    shorten,
+    stats_text,
     stop_text,
     tidy_reason,
     titles,
+    today_text,
     update_text,
     weekly_text,
     why_no_picks,
@@ -40,7 +44,7 @@ from src.model.registry import Registry
 from src.pipeline.daily import run_daily
 from src.pipeline.ledger import add_event
 from src.pipeline.sources import Job
-from src.pipeline.tables import DayRun, LiveGame, Pick
+from src.pipeline.tables import DayRun, LiveGame, Parlay, Pick
 from src.pipeline.weekly import Extreme, Week
 from tests.pipeline_helpers import (
     REPLAY_DAY,
@@ -561,3 +565,82 @@ def test_a_failed_job_says_what_broke_what_it_means_and_what_to_do():
     assert "What broke: an unknown error." in failed_text("weekly", date(2027, 4, 1), " ")
     assert "What it means: its work for the day is not done." in failed_text("weekly", date(2027, 4, 1), "x")
     assert len(failed_text("results", date(2027, 4, 1), "e" * 1_000)) < 700
+
+
+# ---------------------------------------------------------------- command replies
+
+
+def test_full_team_names_become_short_ones(project):
+    teams = TeamCodes.load(with_static(project))
+    text = "Warning: you raised your stake right after a loss (Colorado Rockies to win vs Houston Astros, 100 PHP)."
+    assert shorten(text, teams) == "Warning: you raised your stake right after a loss (Rockies to win vs Astros, " \
+                                   "100 PHP)."
+    assert shorten("New York Yankees to win at New York Mets (game 2)", teams) == "Yankees to win at Mets (game 2)"
+    assert shorten(text, None) == text
+
+
+def test_today_names_what_happened_to_each_number():
+    at = datetime(2026, 7, 2, 15, 15, tzinfo=UTC)  # 11:15 PM Manila
+    pitch = datetime(2026, 7, 3, 0, 40, tzinfo=UTC)
+
+    def item(number, title, kind="pick", state="open", **more):
+        values = {"state_note": None, "stake": 100 if kind == "pick" else 0, "min_odds": 2.98, "book_price": None,
+                  "first_pitch": pitch, "started": False, "outcome": None, "profit": None, **more}
+        return TodayItem(number, title, kind, state, **values)
+
+    items = [item(1, "Rockies to win vs Astros"),
+             item(2, "Nationals to win vs Tigers, game 2", placed=(100, 2.35)),
+             item(3, "Nationals to win vs Tigers, game 1", skipped=True),
+             item(4, "Blue Jays to win vs Yankees", kind="price_check", min_odds=2.08, book_price=2.01),
+             item(5, "Pirates to win vs Cardinals", state="dropped", book_price=2.90),
+             item(6, "Padres to win at Phillies", state="cancelled", state_note="postponed (rain)"),
+             item(7, "Mets to win vs Braves", state="changed"),
+             item(8, "Over 8.5 runs, Cubs at Reds", outcome="win", profit=91.0),
+             item(9, "Twins to win vs Royals", kind="price_check", started=True)]
+    parlay = Parlay(legs="[1, 2, 3]", price=16.88, stake=100, outcome=None)
+    assert today_text(date(2026, 7, 2), at, items, parlay, 100, 640.4).split("\n") == [
+        "Thu 2 Jul (US date), as of 11:15 PM Thu 2 Jul Manila",
+        "1) Rockies to win vs Astros: strong pick, 100 PHP.",
+        "   Bet only at 2.98 or better. First pitch 8:40 AM Fri 3 Jul.",
+        "2) Nationals to win vs Tigers, game 2: you placed 100 at 2.35.",
+        "3) Nationals to win vs Tigers, game 1: you skipped it.",
+        "4) Blue Jays to win vs Yankees: price check, needs 2.08. Your book: 2.01.",
+        "5) Pirates to win vs Cardinals: dropped (your book's 2.90 is below 2.98).",
+        "6) Padres to win at Phillies: cancelled (postponed (rain)).",
+        "7) Mets to win vs Braves: no longer a strong pick (it changed after 3 PM).",
+        "8) Over 8.5 runs, Cubs at Reds: WON, +91 PHP.",
+        "9) Twins to win vs Royals: price check, game under way.",
+        "Parlay: 3 legs at 16.88, 100 PHP.",
+        "Your bets so far: 100 PHP. The daily cap is 640 PHP.",
+    ]
+
+
+def test_stats_follow_the_approved_layout(project):
+    from src.betting.backtest import Calibration
+    from src.betting.gate import GateData
+    from src.config import load_config
+    from src.pipeline.paper_test import Stats, paper_span
+
+    settings = load_config(project, environ={"PS5_PAPER_TEST_START_DATE": "2026-07-06"}).settings
+    gate = GateData("the paper test so far", [0.01] * 76, [], Calibration(95, 0.571, 0.55), 7, 7, 95, 95, 0)
+    stats = Stats(paper_span(settings, date(2026, 7, 12)), 10_828, 10_000, 2, None, graded=21, won=11, lost=10,
+                  profit=383, roi=Range(0.182, -0.28, 0.70, 21), parlays=7, parlays_won=1, parlay_profit=445,
+                  pick_clv=-0.013, gate=gate, leans=Range(0.0102, 0.0045, 0.0157, 76))
+    assert stats_text(stats, settings).split("\n") == [
+        "Paper test: day 7 of 56 (started Mon 6 Jul).",
+        "Bankroll 10,828 PHP (start 10,000, +8.3%).",
+        "Strong picks: 21 graded, 11 won, 10 lost, +383 PHP (ROI +18.2%, likely -28% to +70%).",
+        "Parlays: 1 of 7 won, +445 PHP.",
+        "CLV of picks: -1.3%. Losses in a row: 2.",
+        "Stop rules: none.",
+        "",
+        "Go-live gate so far (all four must pass at week 8):",
+        "a) Shadow leans: 76, CLV +1.02 points (likely +0.45 to +1.57). Above 0 so far.",
+        "b) Your book's prices: 0 of 100 logged.",
+        "c) The model's favored side: predicted 57.1%, won 55.0% of 95 games, 2.1 points apart (it needs 3 or less).",
+        "d) On time 7 of 7 days. Closing prices for 95 of 95 games. No data incidents.",
+    ]
+    stats.paused, stats.gate.incidents = "5 losses in a row; picks are paused until you finish the self-review", 2
+    text = stats_text(stats, settings)
+    assert "Stop rules: picks are paused (5 losses in a row; picks are paused until you finish" in text
+    assert text.endswith("2 data incidents in the last 14 days.")

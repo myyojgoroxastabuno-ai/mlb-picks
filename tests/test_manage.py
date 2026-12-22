@@ -208,3 +208,16 @@ def test_a_broken_outbox_never_hides_the_jobs_own_error(config, fake_telegram):
     with pytest.raises(KeyError, match="gamePk"), manage.alert_on_failure(config, job, "update", date(2027, 4, 1), at):
         raise KeyError("gamePk")
     assert fake_telegram.sent == []
+
+
+def test_ask_answers_a_bot_command_here_without_telegram(at_project, fake_telegram, capsys):
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+    assert manage.main(["ask", "/help"]) == 0
+    assert capsys.readouterr().out.startswith("Commands (numbers are from the 3 PM message):")
+    assert manage.main(["ask", "/odds", "4"]) == 0
+    assert "I couldn't read that. Send the number, then your book's decimal odds" in capsys.readouterr().out
+    assert manage.main(["ask", "/today"]) == 0
+    assert "no 3 PM message for this date yet." in capsys.readouterr().out
+    assert fake_telegram.sent == []  # nothing goes to Telegram

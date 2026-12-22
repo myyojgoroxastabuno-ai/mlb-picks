@@ -8,7 +8,7 @@ import sys
 import pytest
 
 import manage
-from src.pipeline.lock import JobBusyError, JobLock, job_lock
+from src.pipeline.lock import JobBusyError, JobLock, command_lock, job_lock
 from tests.conftest import REPO
 
 
@@ -106,6 +106,12 @@ def test_another_process_blocks_and_a_crash_frees_the_lock(tmp_path):
 def test_the_lock_sits_next_to_live_db(config, project):
     lock = job_lock(config, "daily")
     assert lock.path == project / "data" / "job.lock" and lock.wait_seconds == 20 * 60
+
+
+def test_a_telegram_command_waits_only_briefly(config, project):
+    lock = command_lock(config, "odds")
+    assert lock.path == job_lock(config, "daily").path
+    assert lock.wait_seconds == 2 * 60 and lock.job == "/odds"
 
 
 def test_a_live_job_waits_for_the_lock_but_a_replay_does_not(project, config, monkeypatch, capsys):

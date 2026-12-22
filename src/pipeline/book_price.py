@@ -20,8 +20,9 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from src.betting.behaviour import day_label
 from src.betting.edge import edge, is_strong, shown_min_odds
-from src.betting.odds import price_ok
+from src.betting.odds import american_to_decimal, price_ok
 from src.betting.stakes import daily_cap, single_stake
 from src.data.errors import DataError
 from src.pipeline.ledger import ledger_now
@@ -58,6 +59,24 @@ class Logged:
     text: str  # what to tell me
 
 
+def bad_odds(price: float) -> str:
+    """What to say about odds that aren't decimal odds a book could offer, with a hint for American odds."""
+    text = "Odds must be decimal, from 1.01 to 50, like 2.50."
+    if abs(price) >= 100:
+        text += f" {price:+g} looks like American odds: that's {american_to_decimal(price):.2f} in decimal."
+    return text
+
+
+def find_pick(session: Session, day: date, number: int, error: type[DataError] | None = None) -> Pick:
+    """Pick or price check `number` of US date `day`, as numbered in that day's 3 PM message."""
+    pick = session.scalars(select(Pick).where(Pick.us_date == day, Pick.number == number)).one_or_none()
+    if pick is None:
+        numbers = sorted(session.scalars(select(Pick.number).where(Pick.us_date == day)))
+        known = f"the numbers are {numbers[0]} to {numbers[-1]}" if numbers else "that day has no picks or price checks"
+        raise (error or BookPriceError)(f"There's no number {number} for {day_label(day)}: {known}.")
+    return pick
+
+
 def latest_chance(session: Session, pick: Pick) -> float:
     """The pick's blended chance now: the last re-check's (after a starter change), else the 3 PM one."""
     update = session.scalars(select(PickUpdate).where(PickUpdate.pick_id == pick.id, PickUpdate.chance.is_not(None))
@@ -90,12 +109,9 @@ def log_book_price(job: Job, day: date, number: int, price: float, now: datetime
     settings = job.settings
     min_edge = settings.money.min_edge
     if not price_ok(price):
-        raise BookPriceError(f"Decimal odds of {price} are outside 1.01 to 50. Check the number and send it again.")
+        raise BookPriceError(bad_odds(price))
     with Session(job.dbs.live) as live, live.begin():
-        pick = live.scalars(select(Pick).where(Pick.us_date == day, Pick.number == number)).one_or_none()
-        if pick is None:
-            raise BookPriceError(f"There's no pick or price check number {number} for US date {day}. The numbers are "
-                                 "in the 3 PM message.")
+        pick = find_pick(live, day, number)
         if pick.state == CANCELLED:
             raise BookPriceError(f"Pick {number} was cancelled ({pick.state_note or 'its game was called off'}).")
         if pick.outcome is not None:

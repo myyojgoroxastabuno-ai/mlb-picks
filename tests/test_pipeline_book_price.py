@@ -112,9 +112,11 @@ def test_the_latest_chance_after_a_starter_change_is_used(job):
 
 
 def test_prices_that_cant_count_are_refused(job):
-    with pytest.raises(BookPriceError, match=r"outside 1\.01 to 50"):
+    with pytest.raises(BookPriceError, match=r"Odds must be decimal, from 1\.01 to 50"):
         log_book_price(job, DAY, 1, 0.9, AT)
-    with pytest.raises(BookPriceError, match="no pick or price check number 7"):
+    with pytest.raises(BookPriceError, match=r"\+150 looks like American odds: that's 2\.50 in decimal"):
+        log_book_price(job, DAY, 1, 150, AT)
+    with pytest.raises(BookPriceError, match=r"There's no number 7 for Mon 15 Jun: the numbers are 1 to "):
         log_book_price(job, DAY, 7, 1.9, AT)
     with pytest.raises(BookPriceError, match="has started"):
         log_book_price(job, DAY, 1, 1.9, utc("2026-06-15T23:06"))
@@ -132,4 +134,4 @@ def test_the_odds_command_on_a_replayed_day(project, config, monkeypatch, capsys
     assert manage.main(["odds", "3", "1.70", "--date", REPLAY_DAY]) == 0
     assert "Pick 3 (Los Angeles Dodgers to win vs San Francisco Giants): at your book's 1.70" in capsys.readouterr().out
     assert manage.main(["odds", "9", "1.70", "--date", REPLAY_DAY]) == 1
-    assert "no pick or price check number 9" in capsys.readouterr().err
+    assert "There's no number 9 for " in capsys.readouterr().err

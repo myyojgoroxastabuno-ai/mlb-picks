@@ -145,6 +145,7 @@ closing_minutes_before = 5      # each wave's closing snapshot is taken 5 minute
 early_start_minutes = 15        # a job started up to 15 minutes before 3 PM still works on that day (clock drift)
 doubleheader_gap_minutes = 210  # a doubleheader's game 2 without a set time is planned 3.5 hours after game 1
 lock_wait_minutes = 20          # a job that finds another one running waits up to this long for it (0: no wait)
+command_wait_minutes = 2        # a Telegram command that writes waits up to this long for a running job
 
 [health]
 low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month

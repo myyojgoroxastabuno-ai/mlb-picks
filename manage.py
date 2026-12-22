@@ -24,6 +24,7 @@
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
     python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
+    python manage.py ask /today       answer a Telegram command here, without Telegram (--date rehearses)
     python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
@@ -533,7 +534,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
     dbs = open_databases(config)
     try:
         with job_run(dbs.live, "gate", redact=config.secrets.redact) as run:
-            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version)
+            job = gate_job(config, dbs.history, Registry.load(ROOT), now_utc(), args.version, live=dbs.live)
             run.message = f"{job.result.verdict} on {job.result.data.source}"
     finally:
         dbs.dispose()
@@ -861,6 +862,46 @@ def cmd_note(args: argparse.Namespace) -> int:
     return log_action(args, "note", lambda job, day, at: log_note(job, day, args.number, " ".join(args.text), at))
 
 
+def bot_context(config: Config, job: Job, replay_day: date | None) -> Callable[[], Any]:
+    """What each bot command works on: the latest 3 PM message's US date (a rehearsal: the replayed day)."""
+    from datetime import timedelta
+
+    from sqlalchemy.orm import Session
+
+    from src.bot.commands import Context, latest_day
+    from src.timeutil import now_utc, prediction_moment
+
+    def lock(name: str) -> AbstractContextManager[object]:
+        from src.pipeline.lock import command_lock
+
+        return nullcontext() if job.replay else command_lock(config, name)  # a rehearsal writes replay.db only
+
+    def make() -> Context:
+        if replay_day is not None:  # a rehearsal: 3:30 PM that day, as the other replayed commands use
+            return Context(job, replay_day, prediction_moment(replay_day) + timedelta(minutes=30), lock)
+        now = now_utc()
+        with Session(job.dbs.live) as session:
+            return Context(job, latest_day(session, now, config.settings), now, lock)
+
+    return make
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    from src.bot.commands import answer
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    day, replay = resolve_day(args.date, now_utc(), config.settings) if args.date else (None, False)
+    job = open_job(config, ROOT, replay)
+    try:
+        reply = answer(" ".join(args.words), "here", "here", bot_context(config, job, day if replay else None))
+    finally:
+        job.dbs.dispose()
+    report("ask", reply or "")
+    return 0
+
+
 def cmd_tasks(args: argparse.Namespace) -> int:
     from pathlib import PureWindowsPath
 
@@ -1081,6 +1122,16 @@ def build_parser() -> argparse.ArgumentParser:
     skip.add_argument("reason", nargs="+", help="why, like: price too low")
     skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     skip.set_defaults(func=cmd_skip)
+    ask = commands.add_parser(
+        "ask", help="answer a Telegram command here, without Telegram, like: ask /today",
+        description="Answer one of the bot's commands on this laptop, exactly as the bot would in Telegram: "
+                    "/today, /odds 4 2.15, /placed 1 3.10 100, /skip 1 reason, /note 1 text, /stats, /pause, "
+                    "/resume or /help. Commands that write take data/job.lock, like the jobs.",
+    )
+    ask.add_argument("words", nargs="+", help="the command and its words, like /odds 4 2.15")
+    ask.add_argument("--date", type=date_arg, help="rehearse on a replayed US date, like 2025-07-02 "
+                                                  "(in data/replay.db)")
+    ask.set_defaults(func=cmd_ask)
     note = commands.add_parser(
         "note", help="save a note on a pick, like: note 1 ArenaPlus only had 3.00",
         description="Save a note on today's pick or price check NUMBER.",

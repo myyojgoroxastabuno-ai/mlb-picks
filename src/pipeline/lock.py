@@ -125,3 +125,9 @@ def job_lock(config: Any, job: str, on_wait: Callable[[str], Any] | None = None)
     """The lock for a live run of one job: data/job.lock, next to live.db."""
     path = config.path(config.settings.paths.live_db).with_name("job.lock")
     return JobLock(path, job, config.settings.pipeline.lock_wait_minutes, on_wait=on_wait)
+
+
+def command_lock(config: Any, command: str) -> JobLock:
+    """The lock for a Telegram command that writes: it waits for a running job only briefly (a few minutes)."""
+    path = config.path(config.settings.paths.live_db).with_name("job.lock")
+    return JobLock(path, f"/{command}", config.settings.pipeline.command_wait_minutes)
