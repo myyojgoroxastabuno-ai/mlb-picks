@@ -280,7 +280,7 @@ class ClosingWave(LiveBase):
     first_pitch_utc: Mapped[datetime] = mapped_column(UTCDateTime)
     last_pitch_utc: Mapped[datetime] = mapped_column(UTCDateTime)
     games: Mapped[str] = mapped_column(Text)  # JSON list of game IDs
-    status: Mapped[str] = mapped_column(String(8))  # planned, taken, missed or skipped
+    status: Mapped[str] = mapped_column(String(8))  # planned, taken, skipped (the budget said no) or failed
     call_id: Mapped[int | None] = mapped_column(ForeignKey("odds_calls.id"))
     done_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     note: Mapped[str | None] = mapped_column(Text)

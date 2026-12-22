@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -230,3 +231,76 @@ def replay_world(root: Path, config: Any) -> None:
     save_reply(root, f"mlb/schedule/day/{REPLAY_DAY}.json", replay_schedule())
     save_reply(root, "mlb/schedule/2026.json", replay_schedule())
     write_constant_model(root, config.settings)
+
+
+# ---------------------------------------------------------------- fakes for the jobs
+
+
+def slate_game(game_id: str, when: str, state: str = "scheduled", away_sp: int | None = 501,
+               home_sp: int | None = 502, away: int = 111, home: int = 147, day: str = REPLAY_DAY,
+               game_number: int = 0, time_tbd: bool = False) -> Any:
+    """One of today's games as the jobs see it (first pitch in UTC)."""
+    from src.data.starters_live import SlateGame
+
+    return SlateGame(game_id, 1, int(day[:4]), us_day(day), game_number, "R", away, home, 1, False, utc(when),
+                     time_tbd, "night", 9, state, state.title(), away_sp, home_sp)
+
+
+@dataclass
+class FakeSources:
+    """Live-mode sources that answer from memory: no web, no budget."""
+
+    games: list[Any]
+    market: dict[str, float]  # game ID -> the market's home chance at 3 PM
+    close: dict[str, float] | None = None  # game ID -> the closing home chance (default: the 3 PM one)
+    fail: str | None = None  # a source the health check finds broken
+    refuse: str | None = None  # the odds budget's reason to refuse a call
+    replay: bool = False
+    odds_calls: list[str] = field(default_factory=list)  # the kind of each odds call
+    odds_args: list[dict[str, Any]] = field(default_factory=list)  # everything each call was given
+
+    def slate(self, day, now):
+        return list(self.games), []
+
+    def weather(self, live, day, games, now):
+        return {}, []
+
+    def health(self, live_engine, live_path, day):
+        from sqlalchemy.orm import Session
+
+        from src.data.health import FAIL
+        from src.db import Incident
+
+        if self.fail:
+            with Session(live_engine) as session, session.begin():
+                session.add(Incident(source=self.fail, severity=FAIL, blocks="moneyline,total",
+                                     opened_at=utc("2026-06-15T07:00"), detail="it didn't answer"))
+
+    def odds(self, session, *, kind, day, now, games, **rest):
+        from src.data.odds_live import Quote, Reading, Taken, record_call
+
+        self.odds_calls.append(kind)
+        self.odds_args.append({"kind": kind, "now": now, "games": [g.game_id for g in games], **rest})
+        if self.refuse:
+            return Taken(refused=self.refuse)
+        chances = self.close if (kind == "closing" and self.close is not None) else self.market
+        quotes = [Quote(g.game_id, "moneyline", None, round(1 / chances[g.game_id], 4),
+                        round(1 / (1 - chances[g.game_id]), 4), chances[g.game_id], 3)
+                  for g in games if g.game_id in chances]
+        call = record_call(session, us_date=day, kind=kind, taken_at=now, source="odds_api", quotes=quotes,
+                           wave=rest.get("wave"))
+        return Taken(call, Reading(quotes=quotes))
+
+
+def constant(home: float):
+    """A predictor for the daily job that gives every home team the same chance, with one reason a side."""
+    from src.model.explain import GameNames
+    from src.model.predict import GamePrediction, LivePredictions
+
+    def predict(job, entry, games, weather):
+        found = {g.game_id: GamePrediction(g.game_id, g.us_date, g.away_team_id, g.home_team_id, home, entry.version,
+                                           GameNames({"away": "Away team", "home": "Home team"},
+                                                     {"away": "A", "home": "B"}),
+                                           {"home": ["Home reason."], "away": ["Away reason."]}) for g in games}
+        return LivePredictions(entry, "fv", found, {g.game_id: {"elo_home_win_prob": 0.5} for g in games})
+    return predict

@@ -17,6 +17,7 @@
     python manage.py backtest         replay the seasons with odds day by day (--from, --to)
     python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
     python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
+    python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -552,6 +553,29 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_closing(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.closing import render_closing, run_closing
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    now = now_utc()
+    day, replay = resolve_day(args.date, now, config.settings)
+    job = open_job(config, ROOT, replay)
+    try:
+        with job_run(job.dbs.live, "closing", day, redact=config.secrets.redact) as run:
+            result = run_closing(job, day, now)
+            run.message = result.summary()
+        text = render_closing(job, day, result)
+    finally:
+        job.dbs.dispose()
+    print(text)
+    if replay:
+        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -682,6 +706,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     daily.add_argument("--date", type=date_arg, help="replay this past US date, like 2026-06-15")
     daily.set_defaults(func=cmd_daily)
+    closing = commands.add_parser(
+        "closing", help="the closing odds, in up to 4 waves just before first pitch (--date replays a past day)",
+        description="Take the closing odds for the current slate: the games are grouped into at most 4 waves by "
+                    "start time, and each wave's odds are taken 5 minutes before its first game. Task Scheduler "
+                    "runs it every 15 minutes overnight; it calls The Odds API only when a wave is due.",
+    )
+    closing.add_argument("--date", type=date_arg, help="replay this past US date's waves, like 2026-06-15")
+    closing.set_defaults(func=cmd_closing)
     return parser
 
 

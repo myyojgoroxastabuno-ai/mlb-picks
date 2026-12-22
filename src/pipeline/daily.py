@@ -48,6 +48,7 @@ from src.model.dataset import MONEYLINE
 from src.model.explain import GameNames
 from src.model.predict import LivePredictions, predict_games
 from src.model.registry import Entry, Registry
+from src.pipeline.closing import outside_window
 from src.pipeline.ledger import ledger_now
 from src.pipeline.sources import Job
 from src.pipeline.tables import OPEN, PICK, PRICE_CHECK, DayRun, OddsCall, Parlay, Pick, Snapshot
@@ -174,6 +175,8 @@ def run_daily(job: Job, day: date, now: datetime, predict: Predictor = model_pre
         return Daily(day, "no_games", render_day(job, day))
 
     considered = consider(games, now)
+    if not job.replay:
+        notes += outside_window(considered.eligible, day, settings)
     entry, warning = choose_model(job.registry)
     if warning:
         notes.append(warning)

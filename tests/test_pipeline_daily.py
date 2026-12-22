@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
 from datetime import date, datetime
 
 import pytest
@@ -11,18 +10,22 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import manage
-from src.data.health import FAIL
-from src.data.odds_live import Quote, Reading, Taken, record_call
-from src.data.starters_live import SlateGame
 from src.db import Incident, JobRun, ModelPrediction, ShadowLean, open_databases
-from src.model.explain import GameNames
-from src.model.predict import GamePrediction, LivePredictions
 from src.model.registry import Registry
 from src.pipeline.daily import consider, deadline, pick_reasons, run_daily
 from src.pipeline.ledger import add_event
 from src.pipeline.sources import Job, resolve_day
 from src.pipeline.tables import PICK, PRICE_CHECK, DayRun, LiveGame, OddsCall, Parlay, Pick, Snapshot
-from tests.pipeline_helpers import REPLAY_DAY, replay_world, us_day, utc, write_constant_model
+from tests.pipeline_helpers import (
+    REPLAY_DAY,
+    FakeSources,
+    constant,
+    replay_world,
+    slate_game,
+    us_day,
+    utc,
+    write_constant_model,
+)
 
 DAY = us_day(REPLAY_DAY)
 
@@ -121,12 +124,6 @@ def test_the_slate_date_allows_a_slightly_early_start(config):
 # ---------------------------------------------------------------- the rules, with fake sources
 
 
-def slate_game(game_id: str, when: str, state: str = "scheduled", away_sp: int | None = 501,
-               home_sp: int | None = 502, away: int = 111, home: int = 147) -> SlateGame:
-    return SlateGame(game_id, 1, 2026, DAY, 0, "R", away, home, 1, False, utc(when), False, "night", 9, state,
-                     state.title(), away_sp, home_sp)
-
-
 def test_only_games_not_started_with_both_starters_are_considered():
     now = utc("2026-06-15T07:00")
     found = consider([slate_game("A", "2026-06-15T23:05"), slate_game("B", "2026-06-15T23:05", home_sp=None),
@@ -136,47 +133,6 @@ def test_only_games_not_started_with_both_starters_are_considered():
     reasons = {g.game_id: why for g, why in found.left_out}
     assert reasons["B"] == "the home starter isn't announced yet" and "already started" in reasons["C"]
     assert "postponed" in reasons["D"] and reasons["E"] == "neither starter is announced yet"
-
-
-@dataclass
-class FakeSources:
-    """Live-mode sources that answer from memory."""
-
-    games: list[SlateGame]
-    market: dict[str, float]  # game ID -> the market's home chance
-    fail: str | None = None  # a source the health check finds broken
-    replay: bool = False
-    odds_calls: list[str] = field(default_factory=list)
-
-    def slate(self, day, now):
-        return list(self.games), []
-
-    def weather(self, live, day, games, now):
-        return {}, []
-
-    def health(self, live_engine, live_path, day):
-        if self.fail:
-            with Session(live_engine) as session, session.begin():
-                session.add(Incident(source=self.fail, severity=FAIL, blocks="moneyline,total", opened_at=utc(
-                    "2026-06-15T07:00"), detail="it didn't answer"))
-
-    def odds(self, session, *, kind, day, now, games, **_):
-        self.odds_calls.append(kind)
-        quotes = [Quote(g.game_id, "moneyline", None, round(1 / self.market[g.game_id], 4),
-                        round(1 / (1 - self.market[g.game_id]), 4), self.market[g.game_id], 3)
-                  for g in games if g.game_id in self.market]
-        call = record_call(session, us_date=day, kind=kind, taken_at=now, source="odds_api", quotes=quotes)
-        return Taken(call, Reading(quotes=quotes))
-
-
-def constant(home: float):
-    def predict(job, entry, games, weather):
-        found = {g.game_id: GamePrediction(g.game_id, g.us_date, g.away_team_id, g.home_team_id, home, entry.version,
-                                           GameNames({"away": "Away team", "home": "Home team"},
-                                                     {"away": "A", "home": "B"}),
-                                           {"home": ["Home reason."], "away": ["Away reason."]}) for g in games}
-        return LivePredictions(entry, "fv", found, {g.game_id: {"elo_home_win_prob": 0.5} for g in games})
-    return predict
 
 
 @pytest.fixture
