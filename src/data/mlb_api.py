@@ -101,6 +101,11 @@ class ScheduledGame:
     completed_us_date: date | None = None  # set by played_games() for a game finished on a later day
     home_bats_first: bool = False  # the park's team batted first (MLB's reverseHomeAwayStatus)
     listed_on: date | None = None  # the schedule day this listing is on: a resumed game is listed on the day it ends
+    away_probable_id: int | None = None  # the announced starting pitchers, when asked for (hydrate=probablePitcher)
+    home_probable_id: int | None = None
+    away_probable_name: str | None = None
+    home_probable_name: str | None = None
+    time_tbd: bool = False  # no set start time yet, like a doubleheader's game 2 ("game 2 follows game 1")
 
 
 def _when(value: Any) -> datetime | None:
@@ -170,8 +175,21 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
                 rescheduled_from=_day(game.get("rescheduledFromDate") or game.get("rescheduledFrom")),
                 home_bats_first=reverse,
                 listed_on=listed_on,
+                away_probable_id=_probable(away, "id"),
+                home_probable_id=_probable(home, "id"),
+                away_probable_name=_probable(away, "fullName"),
+                home_probable_name=_probable(home, "fullName"),
+                time_tbd=bool(status.get("startTimeTBD")),
             ))
     return games
+
+
+def _probable(team: Mapping[str, Any], key: str) -> Any:
+    """The team's announced starting pitcher's ID or name, or None while it's TBD (to be decided)."""
+    pitcher = team.get("probablePitcher")
+    if not isinstance(pitcher, Mapping) or pitcher.get(key) in (None, ""):
+        return None
+    return int(pitcher[key]) if key == "id" else str(pitcher[key])
 
 
 def played_games(entries: Iterable[ScheduledGame]) -> list[ScheduledGame]:

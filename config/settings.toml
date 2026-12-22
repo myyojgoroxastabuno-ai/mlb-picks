@@ -16,6 +16,7 @@ mode = "paper"                  # "paper" while testing; "live" only after the g
 history_db = "data/mlb.db"      # history: past seasons' games, players and odds
 live_db = "data/live.db"        # this season: games, picks, leans, bets, odds and job runs
 live_db_max_mb = 50             # keep live.db under 50 MB so it can move to the cloud later
+replay_db = "data/replay.db"    # a --date replay of a past day writes here, so it never mixes with the paper test
 logs_dir = "logs"               # one plain-English log file per day, named by the Manila date
 
 [history]
@@ -127,6 +128,22 @@ history_credit_limit = 20000   # the paid month's 20,000 credits: the past-odds 
 history_seasons = [2021, 2022, 2023, 2024, 2026]  # the paid month's seasons (2025 comes from the free set)
 history_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Pinnacle plus 9 more: 10 books cost one region
 coverage_check_dates = 5       # the free coverage check looks at this many dates, 1 credit each
+live_bookmakers = ["pinnacle", "draftkings", "fanduel", "betmgm", "williamhill_us", "betrivers", "bovada", "betonlineag", "lowvig", "mybookieag"]  # Phase 6: live odds name Pinnacle plus 9 more, so a call costs one region
+live_markets = ["h2h", "totals"]  # moneyline and totals: one call for the whole slate costs 2 credits
+
+[pipeline]
+# Phase 6: the four scheduled jobs. Times are Manila times (UTC+8, no daylight saving).
+results_time = "14:00"          # results: yesterday's box scores, grading, the bankroll, the stop rules and CLV
+daily_time = "15:00"            # daily: picks, price checks and leans, made as of 3 PM (the prediction moment)
+update_from = "21:00"           # update: every hour from 9 PM ...
+update_to = "10:00"             # ... to 10 AM, re-checking picks when a starter changes or a game is postponed
+closing_from = "22:30"          # closing: every 15 minutes from 10:30 PM ...
+closing_to = "10:30"            # ... to 10:30 AM; it calls The Odds API only when a wave is due
+closing_every_minutes = 15      # how often the closing job runs
+closing_waves = 4               # the day's games are grouped into at most 4 waves by start time
+closing_minutes_before = 5      # each wave's closing snapshot is taken 5 minutes before its first game
+early_start_minutes = 15        # a job started up to 15 minutes before 3 PM still works on that day (clock drift)
+doubleheader_gap_minutes = 210  # a doubleheader's game 2 without a set time is planned 3.5 hours after game 1
 
 [health]
 low_odds_credits = 50          # warn me when The Odds API has fewer credits than this left this month

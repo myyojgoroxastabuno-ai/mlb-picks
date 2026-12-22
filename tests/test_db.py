@@ -104,3 +104,18 @@ def test_size_mb(tmp_path):
     assert size_mb(tmp_path / "missing.db") == 0.0
     (tmp_path / "f.db").write_bytes(b"x" * 2_000_000)
     assert size_mb(tmp_path / "f.db") == pytest.approx(2.0)
+
+
+def test_a_replay_opens_its_own_database_with_the_same_tables(config, dbs):
+    from sqlalchemy import inspect
+
+    replay = open_databases(config, replay=True)
+    try:
+        assert replay.live_path == config.path(config.settings.paths.replay_db)
+        assert replay.live_path != dbs.live_path and replay.history_path == dbs.history_path
+        tables = set(inspect(replay.live).get_table_names())
+        assert {"job_runs", "games", "picks", "parlays", "odds_calls", "odds_quotes", "days", "snapshots",
+                "closing_waves", "book_prices", "pick_updates", "risk_events", "alerts", "forecasts"} <= tables
+        assert tables == set(inspect(dbs.live).get_table_names())
+    finally:
+        replay.dispose()

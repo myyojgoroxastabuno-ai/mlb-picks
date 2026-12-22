@@ -172,14 +172,20 @@ class Databases:
         self.live.dispose()
 
 
-def open_databases(config: Config) -> Databases:
-    """Open both databases, creating the files and any missing tables. Safe to run any time."""
+def open_databases(config: Config, replay: bool = False) -> Databases:
+    """Open both databases, creating the files and any missing tables. Safe to run any time.
+
+    replay=True opens data/replay.db (setting paths.replay_db) in place of live.db, for a
+    `--date` replay of a past day: it has the same tables, so the jobs work the same way, and
+    the paper test's numbers in live.db are never touched.
+    """
     paths = config.settings.paths
     history_path = config.path(paths.history_db)
-    live_path = config.path(paths.live_db)
+    live_path = config.path(paths.replay_db if replay else paths.live_db)
     history = make_engine(history_path)
     live = make_engine(live_path)
-    import src.data.tables  # noqa: F401  (registers the history tables before they're created)
+    import src.data.tables
+    import src.pipeline.tables  # noqa: F401  (registers Phase 6's live tables)
 
     HistoryBase.metadata.create_all(history)  # adds missing tables, never changes existing ones
     LiveBase.metadata.create_all(live)
