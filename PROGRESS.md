@@ -1,6 +1,6 @@
 # Progress
 
-**Working now:** Claude (cloud session for Myyo), since 4:50 PM Dec 22 (Manila): a simple menu (Myyo asked for an easier way than typing commands). Phase 7 is merged (PR #5), waiting for the checks.
+**Working now:** nobody (Claude's cloud session stopped at 5:05 PM Dec 22, Manila: Phase 7 and the menu are merged, waiting for the checks on the laptop).
 
 ## Current phase: Phase 7, the Telegram bot and bet logging: built, waiting for the checks
 
