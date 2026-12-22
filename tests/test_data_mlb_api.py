@@ -307,3 +307,12 @@ def test_from_config_uses_the_settings(config: Config) -> None:
     api = MlbApi.from_config(config)
     assert api.base_url == "https://statsapi.mlb.com/api/v1"
     assert api.fetcher.cache_dir == config.path("data/raw")
+
+
+def test_a_called_off_games_status_keeps_mlbs_reason():
+    from src.data.mlb_api import status_words
+
+    assert status_words({"detailedState": "Postponed", "reason": "Rain"}) == "Postponed: Rain"
+    assert status_words({"detailedState": "Suspended: Rain", "reason": "Rain"}) == "Suspended: Rain"
+    assert status_words({"detailedState": "Final", "reason": "Rain"}) == "Final"
+    assert status_words({"detailedState": "Postponed"}) == "Postponed"

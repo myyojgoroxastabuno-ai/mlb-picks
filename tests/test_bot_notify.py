@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.bot.notify import daily_key, send_daily, send_waiting, team_codes
+from src.bot.notify import daily_key, send_daily, send_update, send_waiting, team_codes
 from src.db import Incident, open_databases
 from src.model.registry import Registry
 from src.pipeline.daily import run_daily
 from src.pipeline.sources import Job
 from src.pipeline.tables import Message
+from src.pipeline.update import run_update
 from tests.pipeline_helpers import (
     REPLAY_DAY,
     FakeSources,
@@ -122,3 +124,37 @@ def test_without_the_teams_file_the_saved_labels_are_used(make_job, project):
 def test_the_keys():
     assert daily_key(DAY, "picks") == "daily:2026-06-15" == daily_key(DAY, "no_picks")
     assert daily_key(DAY, "blocked") == "daily-blocked:2026-06-15"
+
+
+@pytest.fixture
+def made(make_job):
+    """A live day after the 3 PM job: pick 1 is the Yankees, price check 2 the Braves."""
+    sources = FakeSources(list(GAMES), dict(MARKET))
+    job = make_job(sources)
+    run_daily(job, DAY, NOW, predict=constant(0.65))
+    return job, sources
+
+
+def test_an_update_goes_out_once_with_short_names(made):
+    job, sources = made
+    phone, at = Phone(), utc("2026-06-15T13:00")  # 9 PM Manila
+    sources.games[0] = replace(GAMES[0], home_probable_id=503, home_probable_name="New Guy")
+    result = run_update(job, DAY, at, predict=constant(0.70))
+    delivery = send_update(job, result, at, phone)
+    assert delivery.key.startswith("update:") and phone.got == [delivery.text]
+    assert delivery.text.startswith("Update, 9:00 PM Mon 15 Jun (Manila)\n\n"
+                                    "Pick 1 still good: the Yankees' starter changed (pitcher 502 out, New Guy in).\n"
+                                    "Yankees now: model 70%, blend ")
+    assert send_update(job, result, at, phone).already and len(phone.got) == 1
+    later = utc("2026-06-15T14:00")
+    assert send_update(job, run_update(job, DAY, later), later, phone) is None  # nothing new: nothing sent
+
+
+def test_a_postponement_names_the_game_and_cancels_its_picks(made):
+    job, sources = made
+    phone, at = Phone(), utc("2026-06-15T13:00")
+    sources.games[1] = replace(GAMES[1], state="postponed", status="Postponed")
+    delivery = send_update(job, run_update(job, DAY, at), at, phone)
+    assert delivery.text.split("\n\n")[1] == (
+        "Game postponed: Mets at Braves, Mon 15 Jun.\n"
+        "Price check 2 is cancelled. If you already bet, check your book's rules; most void the bet.")

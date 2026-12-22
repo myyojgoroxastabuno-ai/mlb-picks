@@ -132,6 +132,15 @@ def game_state(status: Mapping[str, Any]) -> str:
     return {"Final": "final", "Live": "live"}.get(abstract, "scheduled")
 
 
+def status_words(status: Mapping[str, Any]) -> str:
+    """MLB's words for a game's state, with its reason for a game called off: "Postponed: Rain"."""
+    words = str(status.get("detailedState", ""))
+    reason = str(status.get("reason") or "").strip()
+    if reason and ":" not in words and words.startswith(("Postponed", "Cancelled", "Suspended")):
+        words = f"{words}: {reason}"
+    return words[:40]
+
+
 def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
     """Every regular-season and postseason game in a schedule reply, one entry per listing.
 
@@ -159,7 +168,7 @@ def parse_schedule(data: Mapping[str, Any]) -> list[ScheduledGame]:
                 us_date=date.fromisoformat(str(game["officialDate"])),
                 first_pitch_utc=_when(game.get("gameDate")),
                 state=game_state(status),
-                status=str(status.get("detailedState", "")),
+                status=status_words(status),
                 away_team_id=int(away["team"]["id"]),
                 home_team_id=int(home["team"]["id"]),
                 away_score=away.get("score"),

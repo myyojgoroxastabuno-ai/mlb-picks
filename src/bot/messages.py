@@ -316,3 +316,127 @@ def daily_message(session: Session, settings: Any, teams: TeamCodes | None, day:
     """The 3 PM message for US date `day` as saved, or None (the daily job hasn't run, or there are no games)."""
     view = day_view(session, settings, teams, day, replay)
     return daily_text(view) if view is not None else None
+
+
+# ---------------------------------------------------------------- updates and postponements (the update job)
+
+
+@dataclass
+class UpdateView:
+    """One change to a pick or price check after 3 PM, ready to show."""
+
+    number: int
+    kind: str  # starter, tbd, no_model, postponed, cancelled, suspended or time
+    strong: bool  # a strong pick (else a price check)
+    state: str  # still_good, changed, cancelled, ...
+    game_id: str
+    short: str  # like "Nationals game 2"
+    away: str  # the game's short team names
+    home: str
+    game_number: int
+    us_date: date
+    reason: str | None = None  # MLB's reason for a postponement or suspension, like "rain"
+    starters: list[tuple[str, str, str]] = field(default_factory=list)  # (team, before, after) per new starter
+    model_chance: float | None = None
+    chance: float | None = None
+    edge: float | None = None
+    price: float | None = None
+    min_odds: float | None = None
+    old_min_odds: float | None = None  # the 3 PM lowest odds worth taking
+    first_pitch: datetime | None = None
+    in_parlay: bool = False
+
+
+def mlb_reason(status: str | None) -> str | None:
+    """MLB's reason in a status like "Suspended: Rain" -> "rain" (None when it gives none)."""
+    if not status or ":" not in status:
+        return None
+    reason = status.split(":", 1)[1].strip().lower()
+    return reason or None
+
+
+def _item(v: UpdateView) -> str:
+    return f"{'pick' if v.strong else 'price check'} {v.number}"
+
+
+def _items(views: list[UpdateView]) -> str:
+    """ "Pick 2", "Pick 2 and price check 5" or "Picks 1, 2 and 3"."""
+    names = [_item(v) for v in views]
+    if all(v.strong for v in views) and len(views) > 1:
+        names = [f"picks {views[0].number}"] + [str(v.number) for v in views[1:]]
+    text = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return text[0].upper() + text[1:]
+
+
+def _starter_sentence(v: UpdateView) -> str:
+    parts = [f"the {team}' starter changed ({before} out, {after} in)" for team, before, after in v.starters]
+    return " and ".join(parts) if parts else "a starter changed"
+
+
+def _game_name(v: UpdateView) -> str:
+    return f"{v.away} at {v.home}" + (f", game {v.game_number}" if v.game_number else "")
+
+
+def _change_block(v: UpdateView, min_edge: float) -> str:
+    who = _item(v)[0].upper() + _item(v)[1:]
+    if v.kind == "time":
+        when = format_manila(v.first_pitch) if v.first_pitch else "a time not set yet"
+        return f"{who}: first pitch moved to {when}, Manila. Nothing else changed."
+    if v.kind == "tbd":
+        team = next((t for t, _, after in v.starters if after in (None, "", "TBD")), "a team")
+        game = f" for game {v.game_number}" if v.game_number else ""
+        return (f"{who} changed: the {team}' starter{game} is now \"to be decided\", and the model can't judge the "
+                "game without one. If you haven't bet, skip it.")
+    if v.kind == "no_model":
+        return (f"{who} changed: {_starter_sentence(v)}, and the model couldn't judge the game again. If you "
+                "haven't bet, skip it.")
+    numbers = f"{v.short} now: model {v.model_chance:.0%}, blend {v.chance:.0%}."
+    good = v.edge is not None and v.edge >= min_edge - 1e-9
+    if not v.strong:
+        was = f" (it was {v.old_min_odds:.2f})" if v.old_min_odds else ""
+        verdict = (f"Worth a bet only at {v.min_odds:.2f} or better now{was}. Reply /odds {v.number} <your price>"
+                   if good else f"It now needs {v.min_odds:.2f} or better{was}.")
+        return f"{who}: {_starter_sentence(v)}.\n{numbers}\n{verdict}"
+    if good:
+        return (f"{who} still good: {_starter_sentence(v)}.\n{numbers}\n"
+                f"Edge {v.edge:.1%} at {v.price:.2f}: still worth it at {v.min_odds:.2f} or better.")
+    return (f"{who} changed: {_starter_sentence(v)}.\n{numbers}\n"
+            f"New edge {v.edge:.1%} at {v.price:.2f}, so it's no longer a strong pick.\n"
+            "If you haven't bet, skip it. If you already bet, nothing to do: it still counts as made.")
+
+
+def _called_off_block(views: list[UpdateView]) -> str:
+    v = views[0]
+    reason = f" ({v.reason})" if v.reason else ""
+    verb = "is" if len(views) == 1 else "are"
+    lines = [f"Game {v.kind}: {_game_name(v)}, {day_label(v.us_date)}{reason}.",
+             f"{_items(views)} {verb} cancelled. If you already bet, check your book's rules; most void the bet."]
+    if any(x.in_parlay for x in views):
+        lines.append("The parlay drops that leg; its other legs still count.")
+    return "\n".join(lines)
+
+
+def _suspended_block(views: list[UpdateView]) -> str:
+    v = views[0]
+    reason = f" ({v.reason})" if v.reason else ""
+    verb = "waits" if len(views) == 1 else "wait"
+    return (f"Game suspended: {_game_name(v)}, {day_label(v.us_date)}{reason}.\n"
+            f"{_items(views)} {verb} for the game to finish and {'is' if len(views) == 1 else 'are'} graded then.")
+
+
+def update_text(at: datetime, views: list[UpdateView], min_edge: float, replay: bool = False) -> str | None:
+    """One message for an update run's changes, game by game. None when nothing changed."""
+    if not views:
+        return None
+    blocks = [("\n".join([REPLAY_LINE, f"Update, {format_manila(at)} (Manila)"]) if replay
+               else f"Update, {format_manila(at)} (Manila)")]
+    games = list(dict.fromkeys(v.game_id for v in views))  # in the order they came
+    for game_id in games:
+        group = sorted((v for v in views if v.game_id == game_id), key=lambda v: v.number)
+        if group[0].kind in ("postponed", "cancelled"):
+            blocks.append(_called_off_block(group))
+        elif group[0].kind == "suspended":
+            blocks.append(_suspended_block(group))
+        else:
+            blocks += [_change_block(v, min_edge) for v in group]
+    return "\n\n".join(blocks)

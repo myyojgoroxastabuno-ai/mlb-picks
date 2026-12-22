@@ -13,14 +13,17 @@ from src.bot.messages import (
     REPLAY_LINE,
     DayView,
     PickView,
+    UpdateView,
     confidence,
     daily_message,
     daily_text,
     data_gap,
+    mlb_reason,
     paper_test_line,
     quote_books,
     tidy_reason,
     titles,
+    update_text,
     why_no_picks,
 )
 from src.data.teams import TeamCodes
@@ -310,3 +313,83 @@ def test_a_blocked_run_and_a_day_without_games(job):
     empty = job(FakeSources([], {}))
     run_daily(empty, TODAY, NOW, predict=constant(0.65))
     assert message(empty) is None
+
+
+# ---------------------------------------------------------------- updates and postponements
+
+
+AT = utc("2025-07-02T15:02")  # 11:02 PM Wed 2 Jul, Manila
+
+
+def change(number: int = 2, kind: str = "starter", **values) -> UpdateView:
+    """Pick 2 of the mock-up: Nationals game 2 vs Tigers, whose starter changed."""
+    base = dict(number=number, kind=kind, strong=True, state="changed", game_id="WAS202507022",
+                short="Nationals game 2", away="Tigers", home="Nationals", game_number=2, us_date=DAY,
+                starters=[("Tigers", "Jack Flaherty", "Casey Mize")], model_chance=0.45, chance=0.43, edge=-0.007,
+                price=2.31, min_odds=2.40, old_min_odds=2.24)
+    base.update(values)
+    return UpdateView(**base)
+
+
+def test_a_starter_change_that_ends_a_pick():
+    assert update_text(AT, [change()], 0.03) == (
+        "Update, 11:02 PM Wed 2 Jul (Manila)\n\n"
+        "Pick 2 changed: the Tigers' starter changed (Jack Flaherty out, Casey Mize in).\n"
+        "Nationals game 2 now: model 45%, blend 43%.\n"
+        "New edge -0.7% at 2.31, so it's no longer a strong pick.\n"
+        "If you haven't bet, skip it. If you already bet, nothing to do: it still counts as made.")
+
+
+def test_a_starter_change_that_leaves_a_pick_strong():
+    text = update_text(AT, [change(1, state="still_good", short="Rockies", starters=[("Astros", "Hunter Brown",
+                                                                                       "Framber Valdez")],
+                                   model_chance=0.34, chance=0.36, edge=0.109, price=3.08, min_odds=2.87)], 0.03)
+    assert text.split("\n\n")[1] == ("Pick 1 still good: the Astros' starter changed (Hunter Brown out, Framber "
+                                      "Valdez in).\nRockies now: model 34%, blend 36%.\n"
+                                      "Edge 10.9% at 3.08: still worth it at 2.87 or better.")
+
+
+def test_a_price_check_after_a_starter_change_says_its_new_minimum():
+    worse = update_text(AT, [change(5, strong=False, edge=0.01, min_odds=2.20, old_min_odds=2.14)], 0.03)
+    assert worse.endswith("It now needs 2.20 or better (it was 2.14).")
+    better = update_text(AT, [change(5, strong=False, edge=0.04, min_odds=2.05, old_min_odds=2.14)], 0.03)
+    assert better.endswith("Worth a bet only at 2.05 or better now (it was 2.14). Reply /odds 5 <your price>")
+    assert better.split("\n\n")[1].startswith("Price check 5: the Tigers' starter changed")
+
+
+def test_a_starter_to_be_decided_a_model_that_cant_run_and_a_new_time():
+    tbd = update_text(AT, [change(3, "tbd", game_number=1, starters=[("Tigers", "Tyler Holton", "TBD")])], 0.03)
+    assert tbd.split("\n\n")[1] == ("Pick 3 changed: the Tigers' starter for game 1 is now \"to be decided\", and "
+                                     "the model can't judge the game without one. If you haven't bet, skip it.")
+    failed = update_text(AT, [change(3, "no_model")], 0.03)
+    assert failed.split("\n\n")[1].endswith("and the model couldn't judge the game again. If you haven't bet, "
+                                             "skip it.")
+    moved = update_text(AT, [change(2, "time", first_pitch=utc("2025-07-02T23:45"))], 0.03)
+    assert moved.split("\n\n")[1] == "Pick 2: first pitch moved to 7:45 AM Thu 3 Jul, Manila. Nothing else changed."
+
+
+def test_a_postponement_cancels_every_pick_on_the_game_in_one_block():
+    padres = dict(game_id="PHI202507011", away="Padres", home="Phillies", game_number=0, us_date=date(2025, 7, 1),
+                  reason="rain", state="cancelled")
+    text = update_text(AT, [change(2, "postponed", in_parlay=True, **padres),
+                            change(5, "postponed", strong=False, **padres)], 0.03)
+    assert text.split("\n\n")[1] == (
+        "Game postponed: Padres at Phillies, Tue 1 Jul (rain).\n"
+        "Pick 2 and price check 5 are cancelled. If you already bet, check your book's rules; most void the bet.\n"
+        "The parlay drops that leg; its other legs still count.")
+    one = update_text(AT, [change(4, "cancelled", **{**padres, "reason": None})], 0.03)
+    assert one.split("\n\n")[1] == ("Game cancelled: Padres at Phillies, Tue 1 Jul.\nPick 4 is cancelled. If you "
+                                     "already bet, check your book's rules; most void the bet.")
+
+
+def test_a_suspended_game_and_a_replay():
+    reds = dict(game_id="BOS202507010", away="Reds", home="Red Sox", game_number=0, us_date=date(2025, 7, 1))
+    text = update_text(AT, [change(4, "suspended", state="open", reason="rain", **reds)], 0.03, replay=True)
+    assert text == (f"{REPLAY_LINE}\nUpdate, 11:02 PM Wed 2 Jul (Manila)\n\n"
+                    "Game suspended: Reds at Red Sox, Tue 1 Jul (rain).\n"
+                    "Pick 4 waits for the game to finish and is graded then.")
+    assert update_text(AT, [], 0.03) is None
+
+
+def test_mlbs_reason_for_a_called_off_game():
+    assert mlb_reason("Suspended: Rain") == "rain" and mlb_reason("Postponed") is None and mlb_reason(None) is None
