@@ -122,3 +122,111 @@ def save_reply(root: Path, cache_name: str, body: Any) -> Path:
 
 def us_day(text: str) -> date:
     return date.fromisoformat(text)
+
+
+# ---------------------------------------------------------------- a saved model and a past day to replay
+
+VERSION = "ml-20261221-1"
+REPLAY_DAY = "2026-06-15"
+
+
+def write_constant_model(root: Path, settings: Any, home_chance: float = 0.65, status: str = "live",
+                         version: str = VERSION, exam_done: bool = True, elo_weight: float = 0.0) -> None:
+    """A saved model that gives every home team the same chance, with today's feature version.
+
+    elo_weight above 0 lets Elo move the chance a little, so the model has reasons to give.
+    """
+    import math
+
+    from src.features.build import feature_version
+    from src.model.registry import Entry, Registry
+
+    entry = Entry(version=version, market="moneyline", learner="logistic", status=status,
+                  created_utc="2026-12-21T10:00:00+00:00", feature_version=feature_version(settings),
+                  inputs=["elo"], trained_seasons=[2016, 2025], trained_through="2025-11-01", tuned_on=2025,
+                  calibrated_on=2025, setting={"penalty": 0.0}, calibration="none", walk_forward={},
+                  final_exam={"model": {"games": 2469}} if exam_done else None)
+    registry = Registry.load(root)
+    registry.entries = [e for e in registry.entries if e.version != version] + [entry]
+    registry.save()
+    folder = root / entry.folder
+    folder.mkdir(parents=True, exist_ok=True)
+    model = {"kind": "logistic", "inputs": ["elo"], "penalty": 0.0, "standardize": False, "means": [0.0],
+             "scales": [1.0], "coef": [elo_weight], "intercept": math.log(home_chance / (1 - home_chance))}
+    (folder / "model.json").write_text(json.dumps(model), encoding="utf-8")
+    (folder / "calibration.json").write_text(json.dumps(
+        {"method": "none", "a": 1.0, "b": 0.0, "xs": [], "ys": [], "games": 0}), encoding="utf-8")
+    (folder / "baselines.json").write_text("{}", encoding="utf-8")
+
+
+# The made-up 2026-06-15 slate: (game_pk, away, home, first pitch UTC, venue, away starter, home starter,
+# score, final state, market home chance at 3 PM, at the close)
+REPLAY_GAMES = [
+    (9001, 111, 147, "2026-06-15T23:05", 3313, (501, "Al Away"), (502, "Hal Home"), (3, 5), "Final", 0.50, 0.53),
+    (9002, 121, 144, "2026-06-15T23:20", 4705, (601, "Ann Arbor"), (602, "Bea Bright"), (4, 2), "Final", 0.45, 0.47),
+    (9003, 137, 119, "2026-06-16T02:10", 22, (701, "Cy Young"), (702, "Di Dodger"), (1, 6), "Final", 0.62, 0.60),
+    (9004, 138, 112, "2026-06-15T18:20", 17, (801, "Ed Early"), None, (2, 2), "Final", 0.55, 0.55),
+    (9005, 140, 117, "2026-06-16T00:10", 2392, (901, "Fay Far"), (902, "Gus Gone"), None, "Postponed", 0.50, None),
+]
+REPLAY_CODES = {111: "BOS", 147: "NYA", 121: "NYN", 144: "ATL", 137: "SFN", 119: "LAN", 138: "SLN", 112: "CHN",
+                140: "TEX", 117: "HOU"}
+
+
+def replay_schedule() -> dict[str, Any]:
+    games = []
+    for pk, away, home, when, venue, away_sp, home_sp, score, state, _, _ in REPLAY_GAMES:
+        games.append(mlb_game(pk, away, home, when, state, away_sp=away_sp, home_sp=home_sp, venue=venue,
+                              scores=score, official_date=REPLAY_DAY))
+    return schedule_reply(REPLAY_DAY, games)
+
+
+def with_static(root: Path) -> Path:
+    """Copy the repo's data/static files (team codes, parks) into a test project, once."""
+    import shutil
+
+    from tests.helpers import REPO
+
+    if not (root / "data" / "static").exists():
+        shutil.copytree(REPO / "data" / "static", root / "data" / "static")
+    return root
+
+
+def replay_world(root: Path, config: Any) -> None:
+    """data/mlb.db with the day's games, teams and stored odds; MLB's saved schedule; a constant model."""
+    from sqlalchemy.orm import Session
+
+    from src.data.tables import OddsLine, Team
+    from src.db import open_databases
+    from tests.helpers import game_row, save_games
+
+    with_static(root)
+    day = us_day(REPLAY_DAY)
+    dbs = open_databases(config)
+    try:
+        with Session(dbs.history) as session, session.begin():
+            session.add_all([Team(season=2026, team_id=t, retro_code=c, name=TEAM_NAMES[t],
+                                  league="AL" if c in ("BOS", "NYA", "TEX", "HOU") else "NL")
+                             for t, c in REPLAY_CODES.items()])
+        rows, odds = [], []
+        for pk, away, home, when, venue, away_sp, home_sp, score, state, market, close in REPLAY_GAMES:
+            game_id = f"{REPLAY_CODES[home]}{day:%Y%m%d}0"
+            if state == "Final":
+                rows.append(game_row(game_id, day, game_pk=pk, away_team_id=away, home_team_id=home, venue_id=venue,
+                                     first_pitch_utc=utc(when), away_runs=score[0], home_runs=score[1],
+                                     away_starter_id=away_sp[0], home_starter_id=(home_sp or (803, ""))[0]))
+            for kind, chance in (("opening", market), ("closing", close)):
+                if chance is None or state != "Final":
+                    continue
+                for outcome, team, p in (("home", home, chance), ("away", away, 1 - chance)):
+                    odds.append(OddsLine(source="free_2025", event_id=f"e{pk}", season=2026, us_date=day,
+                                         home_team=TEAM_NAMES[home], away_team=TEAM_NAMES[away], game_id=game_id,
+                                         market="moneyline", outcome=outcome, team_id=team, book="consensus",
+                                         price=round(1 / p, 4), fair=True, kind=kind))
+        save_games(dbs.history, 2026, rows)
+        with Session(dbs.history) as session, session.begin():
+            session.add_all(odds)
+    finally:
+        dbs.dispose()
+    save_reply(root, f"mlb/schedule/day/{REPLAY_DAY}.json", replay_schedule())
+    save_reply(root, "mlb/schedule/2026.json", replay_schedule())
+    write_constant_model(root, config.settings)

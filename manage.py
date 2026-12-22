@@ -16,6 +16,7 @@
     python manage.py blend            fit the blend of market and model, write its report (--save)
     python manage.py backtest         replay the seasons with odds day by day (--from, --to)
     python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
+    python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -528,6 +529,29 @@ def cmd_gate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_daily(args: argparse.Namespace) -> int:
+    from src.bot.send import send_message
+    from src.db import job_run
+    from src.pipeline.daily import run_daily
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc, prediction_moment
+
+    config = load()
+    now = now_utc()
+    day, replay = resolve_day(args.date, now, config.settings)
+    job = open_job(config, ROOT, replay, send=lambda text: send_message(config, text))
+    try:
+        with job_run(job.dbs.live, "daily", day, redact=config.secrets.redact) as run:
+            result = run_daily(job, day, prediction_moment(day) if replay else now)
+            run.message = result.summary()
+    finally:
+        job.dbs.dispose()
+    print(result.text)
+    if replay:
+        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -650,6 +674,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gate.add_argument("--version", help="use this saved model instead of the live one (or the newest)")
     gate.set_defaults(func=cmd_gate)
+    daily = commands.add_parser(
+        "daily", help="the 3 PM job: today's picks, price checks and leans (--date replays a past day)",
+        description="Make today's picks, price checks and shadow leans from the frozen model, the 3 PM odds and the "
+                    "money rules, and save each with a snapshot of its features and odds. A second run shows the "
+                    "saved picks again and changes nothing. --date replays a past day into data/replay.db.",
+    )
+    daily.add_argument("--date", type=date_arg, help="replay this past US date, like 2026-06-15")
+    daily.set_defaults(func=cmd_daily)
     return parser
 
 
