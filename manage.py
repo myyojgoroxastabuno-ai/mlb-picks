@@ -18,6 +18,7 @@
     python manage.py gate             the go-live gate: PASS or NOT YET, bar by bar
     python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
+    python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -576,6 +577,28 @@ def cmd_closing(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_results(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.results import results_moment, run_results
+    from src.pipeline.sources import open_job, resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    now = now_utc()
+    day, replay = resolve_day(args.date, now, config.settings)
+    job = open_job(config, ROOT, replay)
+    try:
+        with job_run(job.dbs.live, "results", day, redact=config.secrets.redact) as run:
+            result = run_results(job, day, results_moment(day, config.settings) if replay else now)
+            run.message = result.summary()
+    finally:
+        job.dbs.dispose()
+    print(result.text)
+    if replay:
+        print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -714,6 +737,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     closing.add_argument("--date", type=date_arg, help="replay this past US date's waves, like 2026-06-15")
     closing.set_defaults(func=cmd_closing)
+    results = commands.add_parser(
+        "results", help="grade finished picks, add CLV and the day's box scores (--date replays a past day)",
+        description="Grade every pick and parlay whose game is over (win, loss, push or void), add closing prices "
+                    "and CLV for picks, price checks, book prices and shadow leans, add the season's new box scores "
+                    "to data/mlb.db, and check the stop rules. Task Scheduler runs it at 2:00 PM Manila.",
+    )
+    results.add_argument("--date", type=date_arg, help="replay this past US date's grading, like 2026-06-15")
+    results.set_defaults(func=cmd_results)
     return parser
 
 
