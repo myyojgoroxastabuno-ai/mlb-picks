@@ -17,7 +17,8 @@ The jobs run with the project's pythonw.exe: the same Python without a console w
 pops up at night and nobody closes a job's window by accident. Each job's report goes to logs/.
 If two jobs meet, the second waits for the first (src/pipeline/lock.py).
 
-The command prints the schtasks lines that add the entries; nothing is added to Windows by itself.
+The command prints the schtasks lines that add the entries; nothing is added to Windows by itself,
+unless I ask with --add (the menu's "Set up the automatic jobs" does), which runs those lines.
 """
 
 from __future__ import annotations
@@ -146,6 +147,12 @@ def write_tasks(settings: Any, repo: Path, out: Path, first_day: str,
     return written
 
 
+def schtasks_lines(written: list[tuple[TaskPlan, Path]], windows_out: PureWindowsPath) -> list[list[str]]:
+    """The schtasks command that adds each entry to Windows (/F replaces an older copy of the same entry)."""
+    return [["schtasks", "/Create", "/TN", f"{FOLDER}\\{plan.job}", "/XML", str(windows_out / path.name), "/F"]
+            for plan, path in written]
+
+
 def instructions(written: list[tuple[TaskPlan, Path]], windows_out: PureWindowsPath) -> str:
     lines = ["Schedule (Manila time):"]
     for plan, _ in written:
@@ -156,7 +163,7 @@ def instructions(written: list[tuple[TaskPlan, Path]], windows_out: PureWindowsP
         lines.append(f"  {plan.job:<8} {when}")
     lines += ["", f"Task Scheduler files written. To add the {len(written)} entries to Windows, paste these into "
               "PowerShell:", ""]
-    for plan, path in written:
+    for plan, path in written:  # the same lines as schtasks_lines, quoted for PowerShell
         lines.append(f'schtasks /Create /TN "{FOLDER}\\{plan.job}" /XML "{windows_out / path.name}" /F')
     lines += [
         "",

@@ -26,6 +26,7 @@
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
     python manage.py bot              listen for my Telegram commands while the laptop is on
     python manage.py launch-check     is everything set for the paper test?
+    python manage.py menu             a numbered menu for all of this (or double-click PS5.bat)
     python manage.py ask /today       answer a Telegram command here, without Telegram (--date rehearses)
     python manage.py tasks            write the Windows Task Scheduler entries for the jobs and the bot
 
@@ -977,6 +978,23 @@ def listen(config: Config, args: argparse.Namespace, replay_day: date | None, fo
     return 0
 
 
+def cmd_menu(args: argparse.Namespace) -> int:
+    from src.menu import Runner, run_menu
+
+    def header() -> list[str]:
+        try:  # the menu works even when the settings don't load: the doctor then says why
+            from src.bot.messages import paper_test_line
+            from src.config import load_settings
+            from src.timeutil import format_manila, now_utc, slate_date
+
+            settings, now = load_settings(ROOT), now_utc()
+            return [f"Project PS5 · {format_manila(now)}, Manila", paper_test_line(settings, slate_date(now))]
+        except Exception:
+            return ["Project PS5"]
+
+    return run_menu(Runner(ROOT), header)
+
+
 def cmd_launch_check(args: argparse.Namespace) -> int:
     from src.data.mlb_api import MlbApi
     from src.doctor import FAIL, render, use_color
@@ -1008,9 +1026,38 @@ def cmd_tasks(args: argparse.Namespace) -> int:
     config = load()
     out = ROOT / "data" / "tasks"
     written = write_tasks(config.settings, ROOT, out, manila_today().isoformat())
-    print(instructions(written, PureWindowsPath(out)))
-    if os.name != "nt":
+    if not on_windows():
+        print(instructions(written, PureWindowsPath(out)))
         print("\n(This isn't Windows: the files name this computer's folders. Run the command on the laptop.)")
+        return 0
+    if not args.add:
+        print(instructions(written, PureWindowsPath(out)))
+        return 0
+    return add_tasks(written, PureWindowsPath(out))
+
+
+def on_windows() -> bool:
+    return os.name == "nt"
+
+
+def add_tasks(written: list[Any], out: Any) -> int:
+    """Run the schtasks lines: add (or replace) each Task Scheduler entry. Returns 1 if any failed."""
+    from src.pipeline.tasks import FOLDER, instructions, schtasks_lines
+
+    failed = 0
+    for (plan, _), line in zip(written, schtasks_lines(written, out), strict=True):
+        done = subprocess.run(line, capture_output=True, text=True, check=False)
+        if done.returncode == 0:
+            print(f"Added to Task Scheduler: {FOLDER}\\{plan.job}")
+        else:
+            failed += 1
+            print(f"Couldn't add {FOLDER}\\{plan.job}: {(done.stderr or done.stdout).strip() or 'no reason given'}")
+    if failed:
+        print("\nSome entries weren't added. These are the lines to try by hand in PowerShell:\n")
+        print(instructions(written, out))
+        return 1
+    print("\nAll set: the jobs run by themselves now, and the bot starts within 5 minutes. Keep the laptop plugged "
+          "in and signed in on game nights. To check one: schtasks /Query /TN \"Project PS5\\daily\" /V /FO LIST")
     return 0
 
 
@@ -1219,6 +1266,12 @@ def build_parser() -> argparse.ArgumentParser:
     skip.add_argument("reason", nargs="+", help="why, like: price too low")
     skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     skip.set_defaults(func=cmd_skip)
+    menu = commands.add_parser(
+        "menu", help="a numbered menu for the everyday commands (or double-click PS5.bat)",
+        description="Choose what to do by number: today's picks, the stats, the checks, a job by hand, the bot, "
+                    "Task Scheduler, the latest version. Each choice runs the same command you could type.",
+    )
+    menu.set_defaults(func=cmd_menu)
     launch = commands.add_parser(
         "launch-check", help="is everything set for the paper test? (dates, Opening Day, model, blend, tasks)",
         description="One line for each thing the paper test needs: paper mode, the start date and the gate's date, "
@@ -1255,10 +1308,11 @@ def build_parser() -> argparse.ArgumentParser:
     note.set_defaults(func=cmd_note)
     tasks = commands.add_parser(
         "tasks", help="write the Windows Task Scheduler entries for the jobs and the bot, and how to add them",
-        description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
-                    "the times from the [pipeline] settings, waking the laptop and catching up on missed starts. "
-                    "Prints the schtasks lines that add them to Windows.",
+        description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml, ps5-closing.xml and "
+                    "ps5-bot.xml, with the times from the [pipeline] settings. Prints the schtasks lines that add "
+                    "them to Windows, or runs them with --add.",
     )
+    tasks.add_argument("--add", action="store_true", help="add the entries to Windows' Task Scheduler now")
     tasks.set_defaults(func=cmd_tasks)
     return parser
 
