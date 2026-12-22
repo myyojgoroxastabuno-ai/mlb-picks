@@ -19,6 +19,7 @@
     python manage.py daily            the 3 PM job: today's picks, price checks and leans (--date replays)
     python manage.py closing          the closing odds, in up to 4 waves before first pitch (--date replays)
     python manage.py results          grade finished picks, add CLV and the day's box scores (--date replays)
+    python manage.py update           check the day's picks again: new starters, postponements (--date replays)
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -599,6 +600,29 @@ def cmd_results(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_update(args: argparse.Namespace) -> int:
+    from src.db import job_run
+    from src.pipeline.sources import open_job, resolve_day
+    from src.pipeline.update import render_update, run_update, update_moment
+    from src.timeutil import now_utc
+
+    config = load()
+    now = now_utc()
+    day, replay = resolve_day(args.date, now, config.settings)
+    at = update_moment(day, config.settings) if replay else now
+    job = open_job(config, ROOT, replay)
+    try:
+        with job_run(job.dbs.live, "update", day, redact=config.secrets.redact) as run:
+            result = run_update(job, day, at)
+            run.message = result.summary()
+    finally:
+        job.dbs.dispose()
+    print(render_update(result, at, replay))
+    if replay:
+        print(f"\n(A replay: saved in {config.settings.paths.replay_db}, never in the paper test's live.db.)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python manage.py",
@@ -745,6 +769,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     results.add_argument("--date", type=date_arg, help="replay this past US date's grading, like 2026-06-15")
     results.set_defaults(func=cmd_results)
+    update = commands.add_parser(
+        "update", help="check the day's picks again: new starters, postponements (--date replays a past day)",
+        description="Read the day's games from MLB again. A postponed or cancelled game cancels its picks; a new "
+                    "starting pitcher re-runs that game with the frozen model and a fresh odds check, and marks each "
+                    "pick still good or changed. Task Scheduler runs it every hour from 9 PM to 10 AM Manila.",
+    )
+    update.add_argument("--date", type=date_arg, help="replay this past US date's update, like 2026-06-15")
+    update.set_defaults(func=cmd_update)
     return parser
 
 
