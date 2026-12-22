@@ -238,12 +238,13 @@ Without `--date`, a job works on today and writes into `live.db`. `daily` and `c
 python manage.py tasks
 ```
 
-It writes four Task Scheduler files into `data\tasks\` and prints four `schtasks` lines. Paste those lines into PowerShell to add the jobs to Windows. It also prints the power settings that let the laptop wake up for the jobs.
+It writes five Task Scheduler files into `data\tasks\` and prints five `schtasks` lines: the four jobs, and the bot that answers your Telegram commands (step 13). Paste those lines into PowerShell to add them to Windows. It also prints the power settings that let the laptop wake up for the jobs.
 
 - On game nights, keep the laptop plugged in and stay signed in. Locking the screen is fine.
 - Two jobs never run at once: one waits for the other to finish.
 - If `daily` hasn't run by 3:30 PM, the next job sends a missed-run alert to Telegram. If a job stops with an error, it sends an alert at once.
 - No window pops up when a job runs. Each job's report goes into `logs\<Manila date>.log`.
+- The bot entry is started every 5 minutes. While the bot runs, those starts do nothing, so a bot that stopped (a crash, a restart of Windows) is back within 5 minutes.
 
 ### 13. Telegram: messages and commands (Phase 7)
 
@@ -269,6 +270,10 @@ You can send it these commands. The numbers are the ones in the latest 3 PM mess
 | `/help` | The list. |
 
 - The bot answers only your own chat (the `chat_id` in your secrets). Anyone else gets no reply at all.
+- It answers while the laptop is on and signed in: Task Scheduler keeps `python manage.py bot` running (step 12). A reply comes within a few seconds.
+- If the laptop was off, Telegram keeps your messages for 24 hours. The bot answers them when it's back, with a line saying when you sent each one, and a command counts as made when you sent it.
+- Run the bot on one laptop only. A second copy (say, on your partner's laptop) makes one of them stop.
+- To watch it work, run `python manage.py bot` in PowerShell; Ctrl+C stops it. If the scheduled one is already running, it says so and does nothing.
 - To try a command on the laptop without Telegram: `python manage.py ask /today`. Add `--date 2025-07-02` to rehearse on a replayed day; its replies start with "REPLAY", and it writes only `data/replay.db`.
 - A command that writes waits up to 2 minutes for a running job. If the job takes longer, it says so and changes nothing: send it again a little later.
 
@@ -283,6 +288,8 @@ You can send it these commands. The numbers are the ones in the latest 3 PM mess
 | "The secret ... is missing" | The message names the secret and where it goes; see step 2. |
 | "Telegram can't find your chat" | Open your bot in Telegram, press Start, and check `chat_id` with `python manage.py chat-id`. |
 | "Couldn't reach Telegram" | Check the internet connection; some school or office Wi-Fi blocks Telegram. |
+| The bot doesn't answer your commands | Is the laptop on and signed in? Run `python manage.py bot` in PowerShell: it says if the bot is already running, or shows what goes wrong. If you haven't yet, add the bot to Task Scheduler (`python manage.py tasks`). |
+| The log says "Another program is reading this bot's messages" | The bot is running somewhere else too, like your partner's laptop. Stop it there: only one laptop runs the bot. |
 | The doctor warns about OneDrive | Move the `mlb-picks` folder outside OneDrive, for example to `C:\Users\<you>\mlb-picks`. Syncing can damage database files. |
 | The backfill says it "couldn't reach" a site, or "parts couldn't finish" | Check the internet connection and run the same command again; it carries on from where it stopped. |
 | The backfill says Retrosheet uses a team code `teams.csv` doesn't list | Ask Claude to add the row to `data/static/teams.csv`, then run the backfill again. |
@@ -411,12 +418,12 @@ What Phase 6 added, in `src/pipeline/` (and three live sources in `src/data/`):
 | `tables.py` | The live tables: games, odds, picks, updates, parlays, snapshots, closing waves, alerts. |
 | `alerts.py` | The missed-run alert when the 3 PM picks weren't made by 3:30 PM (sent through the outbox since Phase 7). |
 | `lock.py` | One job at a time: `data/job.lock`. |
-| `tasks.py` | `python manage.py tasks`: the four Windows Task Scheduler entries. |
+| `tasks.py` | `python manage.py tasks`: the Windows Task Scheduler entries for the four jobs and the bot. |
 | `src/data/starters_live.py` | Today's games and probable starters from MLB's schedule, and what changed since the last look. |
 | `src/data/odds_live.py` | Live odds from The Odds API, inside the monthly credit budget. |
 | `src/data/weather_forecast.py` | Today's day-ahead forecast at each ballpark. |
 
-What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the listener that reads commands is next):
+What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22):
 
 | File | What it does |
 |---|---|
@@ -424,6 +431,7 @@ What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22; the
 | `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
 | `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
 | `src/bot/commands.py` | The Telegram commands and their replies, for my chat only (`python manage.py ask` tries one here). |
+| `src/bot/listener.py` | `python manage.py bot`: reads my commands from Telegram and answers them, and every minute sends the messages Telegram didn't take earlier. |
 | `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |
 | `src/pipeline/paper_test.py` | The paper test's own numbers from `live.db`: its day, the record, and the go-live gate's four bars (for `/stats` and `gate`). |
 | `src/pipeline/bet_log.py` | `python manage.py placed`, `skip` and `note`: my own record of what I did with each pick. |
@@ -543,7 +551,7 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
 - **The odds budget** (`src/data/odds_live.py`): about 10 credits a day (2 at 3 PM, up to 4 closing waves of 2), counted from our own calls and kept under 400 a month. Calls for picks and leans come first when credits run short.
 - **The parity test** (`tests/test_data_parity.py`): 20 real games from May 2026 are read from both Retrosheet and MLB's box scores. Both sources must give the same game facts and identical features, which covers 1,409 numbers.
 - **On the laptop** (`tasks.py`, `lock.py`, `alerts.py`):
-  - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts.
+  - Task Scheduler runs `pythonw.exe manage.py <job>` at the times in `[pipeline]`, waking the laptop and catching up on missed starts. Since Phase 7 it also starts `manage.py bot` every 5 minutes (skipped while the bot runs; it doesn't wake the laptop).
   - Live runs take `data/job.lock`. A job that finds it taken waits up to `pipeline.lock_wait_minutes` (20).
   - The first update, closing or results run after 3:30 PM sends one missed-run alert if a game day has no 3 PM run.
 
@@ -553,6 +561,8 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
 - **The outbox** (`src/bot/outbox.py`): each message is saved under a key that names what it's about (`daily:<US date>`, `update:<id>`, `results:<US date>`, `weekly:<Monday>`, `alert:...`) and sent once. If Telegram can't be reached, the next jobs try again for 12 hours, with a "Sent late" line on top. A replay's message is only shown, unless `--send` asks for it.
 - **Alerts** go through the outbox too: a broken source (the health check), the missed 3 PM run, a job that stops with an error (sent at once, once a job and day), low odds credits (counting our own monthly budget) and the stop rules (once each time one fires).
 - **Commands** (`src/bot/commands.py`): only my chat ID gets an answer. The numbers mean the latest 3 PM message: the current slate, or the last earlier day with games if today's run hasn't happened. A command that writes takes `data/job.lock` like the jobs, but waits only `pipeline.command_wait_minutes` (2) for a running job. Bad input gets a reply that shows how to send it; an unexpected error gets a short apology, with the details in the log.
+- **The listener** (`src/bot/listener.py`, `python manage.py bot`): long polling, so each request to Telegram waits up to 25 seconds for a message and no web server is needed. The number of the last message handled is saved in `data/telegram_offset.txt` before its command runs: if the laptop dies mid-command, that command is lost rather than done twice (a bet logged twice is worse than one to resend). Every minute, if no job is running, it sends the outbox's waiting messages. `data/bot.lock` keeps it to one listener; if Telegram says another program reads the same bot's messages, this one stops. `--replay 2025-07-02` rehearses the commands on a replayed day in `data/replay.db`, and `--once` answers what's waiting and stops.
+- **Commands in the cloud (version 2, Phase 9)**: GitHub Actions runs jobs on a schedule and keeps nothing running between them. Each scheduled run will read the new messages first and answer them, so a reply can wait until the next run (up to an hour at night). Telegram keeps unread messages for 24 hours, so none are lost.
 - **The paper test's own numbers** (`src/pipeline/paper_test.py`): from the start date, 8 weeks of US dates. The gate's bars come from `live.db`: (a) the saved shadow leans' CLV, (b) the CLV at my logged book prices, (c) the model's favored side over every finished game with a logged 3 PM prediction, (d) game days whose 3 PM run was saved by 3:30 PM, finished games with a closing price, and broken-source incidents in the last 14 days. `/stats` shows them so far, and `python manage.py gate` judges them once the test has started.
 
 ### Logs
@@ -620,7 +630,7 @@ After `python manage.py backfill` has finished on one laptop:
    - Open `data\replay.db` in DB Browser for SQLite (free) and look at the `picks` table: each pick appears once.
    - Run `python manage.py test -k "twice or once"` too.
 3. Task Scheduler on the laptop:
-   - Run `python manage.py tasks` and add the four jobs.
+   - Run `python manage.py tasks` and add the entries it prints (the four jobs, and since Phase 7 the bot).
    - Then run `schtasks /Query /TN "Project PS5\daily" /V /FO LIST`. It should show the next run at 3:00:00 PM, "Wake the computer" on, and the command ending in `pythonw.exe`.
    - On a game night, check `logs\<date>.log` the next morning: there should be a closing run every 15 minutes and an update every hour.
 

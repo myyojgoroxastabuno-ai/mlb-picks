@@ -1,9 +1,11 @@
-"""python manage.py tasks: the four Windows Task Scheduler entries that run the jobs on my laptop.
+"""python manage.py tasks: the Windows Task Scheduler entries that run the jobs and the bot on my laptop.
 
     results  2:00 PM Manila, once a day
     daily    3:00 PM Manila, once a day
     update   every hour from 9:00 PM to 10:00 AM Manila
     closing  every 15 minutes from 10:30 PM to 10:30 AM Manila
+    bot      started every 5 minutes, all day: it keeps listening, so a start while it runs does nothing,
+             and one that stopped (a crash, a restart of Windows) is back within 5 minutes
 
 The times come from the [pipeline] settings. Each entry is written as a Task Scheduler XML file in
 data/tasks/ (it holds this laptop's folder, so it isn't committed), with these switched on:
@@ -38,8 +40,9 @@ class TaskPlan:
     start: str  # HH:MM, Manila
     every_minutes: int | None = None  # repeat this often ...
     until: str | None = None  # ... until this time (Manila, the next morning)
-    time_limit_minutes: int = 60
+    time_limit_minutes: int = 60  # 0: no limit (the bot keeps running)
     queue: bool = False  # a run that starts while the last one still runs waits for it, instead of being skipped
+    wake: bool = True  # wake the laptop for it (not for the bot: every 5 minutes would keep it awake)
 
     def repeat_for(self) -> timedelta | None:
         """How long the repeats last, counting the last run (a minute more, so 10:00 itself still runs)."""
@@ -60,11 +63,14 @@ def plans(settings: Any) -> list[TaskPlan]:
         # a closing run may also wait for a wave due before the next run
         TaskPlan("closing", pipeline.closing_from, pipeline.closing_every_minutes, pipeline.closing_to,
                  time_limit_minutes=wait + pipeline.closing_every_minutes + 10, queue=True),
+        TaskPlan("bot", "00:00", 5, "23:59", time_limit_minutes=0, wake=False),
     ]
 
 
 def _duration(span: timedelta) -> str:
-    """An XML duration like PT12H1M."""
+    """An XML duration like PT12H1M (PT0S: no limit)."""
+    if not span:
+        return "PT0S"
     minutes = int(span.total_seconds() // 60)
     hours, minutes = divmod(minutes, 60)
     return "PT" + (f"{hours}H" if hours else "") + (f"{minutes}M" if minutes or not hours else "")
@@ -111,7 +117,7 @@ def task_xml(plan: TaskPlan, python: PureWindowsPath, repo: PureWindowsPath, fir
     <Enabled>true</Enabled>
     <Hidden>false</Hidden>
     <RunOnlyIfIdle>false</RunOnlyIfIdle>
-    <WakeToRun>true</WakeToRun>
+    <WakeToRun>{"true" if plan.wake else "false"}</WakeToRun>
     <ExecutionTimeLimit>{_duration(timedelta(minutes=plan.time_limit_minutes))}</ExecutionTimeLimit>
     <Priority>7</Priority>
   </Settings>
@@ -128,7 +134,7 @@ def task_xml(plan: TaskPlan, python: PureWindowsPath, repo: PureWindowsPath, fir
 
 def write_tasks(settings: Any, repo: Path, out: Path, first_day: str,
                 windows_repo: PureWindowsPath | None = None) -> list[tuple[TaskPlan, Path]]:
-    """Write the four XML files (UTF-16, as Task Scheduler wants) and return them with their plans."""
+    """Write the XML files (UTF-16, as Task Scheduler wants) and return them with their plans."""
     where = windows_repo or PureWindowsPath(repo)
     python = where / ".venv" / "Scripts" / "pythonw.exe"  # no console window
     out.mkdir(parents=True, exist_ok=True)
@@ -145,8 +151,11 @@ def instructions(written: list[tuple[TaskPlan, Path]], windows_out: PureWindowsP
     for plan, _ in written:
         often = "every hour" if plan.every_minutes == 60 else f"every {plan.every_minutes} minutes"
         when = f"{often} from {plan.start} to {plan.until}" if plan.every_minutes else f"every day at {plan.start}"
+        if plan.job == "bot":
+            when = "started every 5 minutes, all day; it keeps listening, so only a stopped bot starts again"
         lines.append(f"  {plan.job:<8} {when}")
-    lines += ["", "Task Scheduler files written. To add the four jobs to Windows, paste these into PowerShell:", ""]
+    lines += ["", f"Task Scheduler files written. To add the {len(written)} entries to Windows, paste these into "
+              "PowerShell:", ""]
     for plan, path in written:
         lines.append(f'schtasks /Create /TN "{FOLDER}\\{plan.job}" /XML "{windows_out / path.name}" /F')
     lines += [

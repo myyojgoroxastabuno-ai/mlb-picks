@@ -10,7 +10,9 @@ import pytest
 
 from src.bot.send import (
     SAFE_MESSAGE_LENGTH,
+    TIMEOUT_SECONDS,
     Telegram,
+    TelegramConflictError,
     TelegramError,
     TelegramNetworkError,
     recent_chats,
@@ -185,3 +187,31 @@ def test_a_block_longer_than_a_message_breaks_between_its_lines():
     assert parts[0] == "Intro" and parts[-1].endswith("\n\nOutro")
     assert all(len(part) <= SAFE_MESSAGE_LENGTH for part in parts)
     assert sum(line == "y" * 100 for part in parts for line in part.splitlines()) == 50
+
+
+def test_a_long_poll_gets_time_to_wait_on_telegrams_side(monkeypatch):
+    import requests
+
+    seen = []
+
+    class Reply:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"ok": True, "result": []}
+
+    def post(url: str, **kwargs: Any) -> Reply:
+        seen.append(kwargs["timeout"])
+        return Reply()
+
+    monkeypatch.setattr(requests, "post", post)
+    requests_transport("getUpdates", TOKEN, {"timeout": 25})
+    requests_transport("sendMessage", TOKEN, {"text": "hi"})
+    assert seen == [TIMEOUT_SECONDS + 25, TIMEOUT_SECONDS]
+
+
+def test_a_second_reader_of_the_messages_is_its_own_error():
+    reply = {"ok": False, "error_code": 409, "description": "Conflict: terminated by other getUpdates request"}
+    with pytest.raises(TelegramConflictError, match="Another program is reading this bot's messages"):
+        bot(FakeTelegram([reply])).call("getUpdates", {"timeout": 0})

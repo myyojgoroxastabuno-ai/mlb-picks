@@ -24,8 +24,9 @@
     python manage.py odds N PRICE     log my book's price for pick or price check N, like: odds 3 1.95
     python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
+    python manage.py bot              listen for my Telegram commands while the laptop is on
     python manage.py ask /today       answer a Telegram command here, without Telegram (--date rehearses)
-    python manage.py tasks            write the Windows Task Scheduler entries for the four jobs
+    python manage.py tasks            write the Windows Task Scheduler entries for the jobs and the bot
 
 You don't need to activate the virtual environment first: if a .venv folder exists,
 this file re-runs itself with the Python inside it.
@@ -862,8 +863,9 @@ def cmd_note(args: argparse.Namespace) -> int:
     return log_action(args, "note", lambda job, day, at: log_note(job, day, args.number, " ".join(args.text), at))
 
 
-def bot_context(config: Config, job: Job, replay_day: date | None) -> Callable[[], Any]:
-    """What each bot command works on: the latest 3 PM message's US date (a rehearsal: the replayed day)."""
+def bot_context(config: Config, job: Job, replay_day: date | None) -> Callable[..., Any]:
+    """What each bot command works on: the latest 3 PM message's US date when I sent it (a rehearsal: the
+    replayed day, at 3:30 PM)."""
     from datetime import timedelta
 
     from sqlalchemy.orm import Session
@@ -876,12 +878,13 @@ def bot_context(config: Config, job: Job, replay_day: date | None) -> Callable[[
 
         return nullcontext() if job.replay else command_lock(config, name)  # a rehearsal writes replay.db only
 
-    def make() -> Context:
+    def make(sent_at: datetime | None = None) -> Context:
         if replay_day is not None:  # a rehearsal: 3:30 PM that day, as the other replayed commands use
             return Context(job, replay_day, prediction_moment(replay_day) + timedelta(minutes=30), lock)
         now = now_utc()
+        sent = min(sent_at, now) if sent_at is not None else now
         with Session(job.dbs.live) as session:
-            return Context(job, latest_day(session, now, config.settings), now, lock)
+            return Context(job, latest_day(session, sent, config.settings), sent, lock, read_at=now)
 
     return make
 
@@ -899,6 +902,74 @@ def cmd_ask(args: argparse.Namespace) -> int:
     finally:
         job.dbs.dispose()
     report("ask", reply or "")
+    return 0
+
+
+def cmd_bot(args: argparse.Namespace) -> int:
+    from src.data.errors import DataError
+    from src.pipeline.lock import JobBusyError, JobLock
+    from src.pipeline.sources import resolve_day
+    from src.timeutil import now_utc
+
+    config = load()
+    replay_day = None
+    if args.replay:
+        replay_day, replay = resolve_day(args.replay, now_utc(), config.settings)
+        if not replay:
+            raise DataError("--replay rehearses on a past US date; leave it out to listen for today's commands.")
+    folder = config.path(config.settings.paths.live_db).parent
+    single = JobLock(folder / "bot.lock", "bot", 0)  # one listener at a time (Task Scheduler starts it often)
+    try:
+        single.acquire()
+    except JobBusyError:
+        print("The bot is already listening on this laptop (data/bot.lock is taken). Nothing to do.")
+        return 0
+    try:
+        return listen(config, args, replay_day, folder)
+    finally:
+        single.release()
+
+
+def listen(config: Config, args: argparse.Namespace, replay_day: date | None, folder: Path) -> int:
+    """The bot's work, once it holds data/bot.lock."""
+    from src.bot.commands import answer
+    from src.bot.listener import Listener, OffsetStore
+    from src.bot.send import Telegram
+    from src.logs import get_logger
+    from src.pipeline.lock import JobBusyError, JobLock
+    from src.pipeline.sources import open_job
+
+    bot = Telegram.from_config(config)
+    job = open_job(config, ROOT, replay_day is not None)
+    make = bot_context(config, job, replay_day)
+
+    def respond(text: str, chat: Any, sent: datetime) -> str | None:
+        return answer(text, chat, bot.chat_id, lambda: make(sent))
+
+    def flush(now: datetime) -> None:
+        try:  # only while no job runs: a job sends the waiting messages itself, and none may go twice
+            with JobLock(folder / "job.lock", "outbox", 0):
+                line = send_waiting(config, job, now)
+            if line:
+                get_logger("bot").info(line)
+        except JobBusyError:
+            pass
+
+    listener = Listener(bot, OffsetStore(folder / "telegram_offset.txt"), respond,
+                        None if replay_day is not None else flush)
+    try:
+        if args.once:
+            listener.maybe_flush()
+            listener.poll(wait=0)
+            report("bot", f"Answered {listener.handled} message(s); ignored {listener.ignored} from other chats.")
+            return 0
+        what = f"rehearsing on {replay_day} (data/replay.db)" if replay_day else "for your commands"
+        print(f"The bot is listening {what}. Leave this window open; press Ctrl+C to stop.")
+        listener.run()
+    except KeyboardInterrupt:
+        print("Stopped.")
+    finally:
+        job.dbs.dispose()
     return 0
 
 
@@ -1122,6 +1193,15 @@ def build_parser() -> argparse.ArgumentParser:
     skip.add_argument("reason", nargs="+", help="why, like: price too low")
     skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     skip.set_defaults(func=cmd_skip)
+    bot = commands.add_parser(
+        "bot", help="listen for my Telegram commands while the laptop is on (Ctrl+C stops it)",
+        description="Read my Telegram commands and answer them, and every minute send the messages Telegram "
+                    "didn't take earlier. Task Scheduler starts it when I sign in (python manage.py tasks).",
+    )
+    bot.add_argument("--replay", type=date_arg, help="rehearse the commands on a replayed US date, like 2025-07-02 "
+                                                    "(in data/replay.db)")
+    bot.add_argument("--once", action="store_true", help="answer the waiting messages once, then stop")
+    bot.set_defaults(func=cmd_bot)
     ask = commands.add_parser(
         "ask", help="answer a Telegram command here, without Telegram, like: ask /today",
         description="Answer one of the bot's commands on this laptop, exactly as the bot would in Telegram: "
@@ -1141,7 +1221,7 @@ def build_parser() -> argparse.ArgumentParser:
     note.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     note.set_defaults(func=cmd_note)
     tasks = commands.add_parser(
-        "tasks", help="write the Windows Task Scheduler entries for the four jobs, and how to add them",
+        "tasks", help="write the Windows Task Scheduler entries for the jobs and the bot, and how to add them",
         description="Write data/tasks/ps5-results.xml, ps5-daily.xml, ps5-update.xml and ps5-closing.xml, with "
                     "the times from the [pipeline] settings, waking the laptop and catching up on missed starts. "
                     "Prints the schtasks lines that add them to Windows.",

@@ -280,3 +280,11 @@ def test_a_running_job_makes_a_command_wait_then_say_so(made):
                                          "again in a few minutes.")
     with Session(made.dbs.live) as session:
         assert session.scalars(select(Pick).where(Pick.number == 2)).one().book_price is None
+
+
+def test_an_unreadable_database_gets_a_plain_reply():
+    def broken():
+        raise RuntimeError("database is locked")
+
+    reply = answer("/today", MY_CHAT, MY_CHAT, broken)
+    assert reply == "Sorry, /today didn't work: something unexpected went wrong. It's in today's log file."

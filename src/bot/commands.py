@@ -72,9 +72,14 @@ class Context:
     """What a command works on: the job's databases, the US date its numbers mean, and the time."""
 
     job: Job
-    day: date  # the US date of the latest 3 PM message (a rehearsal: the replayed day)
-    now: datetime  # when the command counts as made
+    day: date  # the US date of the latest 3 PM message when I sent the command (a rehearsal: the replayed day)
+    now: datetime  # when the command counts as made: when I sent it
     lock: Lock  # data/job.lock for a command that writes (no lock in a rehearsal)
+    read_at: datetime | None = None  # what /today and /stats show the state as of (default: `now`)
+
+    @property
+    def shown_at(self) -> datetime:
+        return self.read_at or self.now
 
     @property
     def settings(self) -> Any:
@@ -114,6 +119,9 @@ def answer(text: str, chat_id: int | str, my_chat: str, context: Callable[[], Co
         ctx = context()
     except DataError as err:
         return str(err)
+    except Exception:  # the database couldn't be read, say: still a plain reply, and the log has the details
+        log.exception("Opening the data for %s failed", words[0])
+        return f"Sorry, /{name} didn't work: something unexpected went wrong. It's in today's log file."
     try:
         reply = handler(ctx, words[1:])
     except JobBusyError:
@@ -172,7 +180,7 @@ def cmd_today(ctx: Context, args: Sequence[str]) -> str:
     with Session(ctx.job.dbs.live) as session:
         run = session.get(DayRun, ctx.day)
         if run is None:
-            return today_text(ctx.day, ctx.now, [], None, 0, 0, ran=False)
+            return today_text(ctx.day, ctx.shown_at, [], None, 0, 0, ran=False)
         picks = list(session.scalars(select(Pick).where(Pick.us_date == ctx.day).order_by(Pick.number)))
         games = {g.game_id: g for g in session.scalars(select(LiveGame).where(
             LiveGame.game_id.in_({p.game_id for p in picks})))}
@@ -183,14 +191,14 @@ def cmd_today(ctx: Context, args: Sequence[str]) -> str:
         for pick in picks:
             game = games.get(pick.game_id)
             title, _ = titles(pick, game, short_names(game, teams))
-            started = pick.first_pitch_utc is not None and pick.first_pitch_utc <= ctx.now
+            started = pick.first_pitch_utc is not None and pick.first_pitch_utc <= ctx.shown_at
             items.append(TodayItem(pick.number, title, pick.kind, pick.state, pick.state_note, int(pick.stake or 0),
                                    float(pick.min_odds), pick.book_price, pick.first_pitch_utc, started, pick.outcome,
                                    pick.profit, placed.get(pick.id), pick.id in skipped and pick.id not in placed))
         parlay = session.scalars(select(Parlay).where(Parlay.us_date == ctx.day)).one_or_none()
-        ledger = ledger_now(session, ctx.settings, until=ctx.now)
+        ledger = ledger_now(session, ctx.settings, until=ctx.shown_at)
         staked = sum(stake for stake, _ in placed.values())
-        return today_text(ctx.day, ctx.now, items, parlay, staked, daily_cap(ctx.settings, ledger.bankroll),
+        return today_text(ctx.day, ctx.shown_at, items, parlay, staked, daily_cap(ctx.settings, ledger.bankroll),
                           why_no_picks(run))
 
 
@@ -232,9 +240,9 @@ def cmd_note(ctx: Context, args: Sequence[str]) -> str:
 
 
 def cmd_stats(ctx: Context, args: Sequence[str]) -> str:
-    today = ctx.day if ctx.replay else current_slate(ctx.now, ctx.settings)
+    today = ctx.day if ctx.replay else current_slate(ctx.shown_at, ctx.settings)
     with Session(ctx.job.dbs.live) as session:
-        return stats_text(paper_stats(session, ctx.settings, today, ctx.now, ctx.replay), ctx.settings)
+        return stats_text(paper_stats(session, ctx.settings, today, ctx.shown_at, ctx.replay), ctx.settings)
 
 
 REVIEW_WORDS = "{n} losses in a row. Answer the self-review questions in the alert, then send /resume reviewed"

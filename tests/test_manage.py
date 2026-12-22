@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from importlib import metadata
 from pathlib import Path
 from types import SimpleNamespace
@@ -221,3 +221,71 @@ def test_ask_answers_a_bot_command_here_without_telegram(at_project, fake_telegr
     assert manage.main(["ask", "/today"]) == 0
     assert "no 3 PM message for this date yet." in capsys.readouterr().out
     assert fake_telegram.sent == []  # nothing goes to Telegram
+
+
+class BotTelegram(FakeTelegram):
+    """FakeTelegram with messages waiting for the bot."""
+
+    def __init__(self, updates):
+        super().__init__()
+        self.updates, self.polls = updates, []
+
+    def __call__(self, method, token, payload):
+        if method == "getUpdates":
+            self.polls.append(payload)
+            updates, self.updates = self.updates, []
+            return {"ok": True, "result": updates}
+        return super().__call__(method, token, payload)
+
+
+def message(number, text, chat="987654321"):
+    sent = int(datetime.now(UTC).timestamp())
+    return {"update_id": number, "message": {"date": sent, "chat": {"id": int(chat)}, "text": text}}
+
+
+def test_the_bot_answers_my_waiting_commands_once(at_project, monkeypatch, capsys):
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+    fake = BotTelegram([message(7, "/help"), message(8, "/help", chat="555")])
+    monkeypatch.setattr("src.bot.send.requests_transport", fake)
+    assert manage.main(["bot", "--once"]) == 0
+    assert [payload["text"].split(" (")[0] for payload in fake.sent] == ["Commands"]  # nothing to the stranger
+    assert fake.polls == [{"timeout": 0, "allowed_updates": ["message"]}]
+    assert (at_project / "data" / "telegram_offset.txt").read_text(encoding="utf-8") == "9"
+    assert "Answered 1 message(s); ignored 1 from other chats." in capsys.readouterr().out
+    assert manage.main(["bot", "--once"]) == 0
+    assert fake.polls[-1]["offset"] == 9  # the same messages are never answered twice
+
+
+def test_the_bot_sends_what_telegram_refused_earlier(at_project, config, monkeypatch):
+    from src.bot.outbox import deliver, unsent
+    from tests.pipeline_helpers import with_static
+
+    with_static(at_project)
+
+    def offline(text):
+        raise TelegramNetworkError("Couldn't reach Telegram (ConnectionError). Check the internet connection.")
+
+    dbs = open_databases(config)
+    deliver(dbs.live, "daily:2027-04-01", "daily", date(2027, 4, 1), "⚾ PS5 picks", datetime.now(UTC)
+            - timedelta(minutes=3), offline)
+    fake = BotTelegram([])
+    monkeypatch.setattr("src.bot.send.requests_transport", fake)
+    assert manage.main(["bot", "--once"]) == 0
+    assert [payload["text"] for payload in fake.sent] == ["⚾ PS5 picks"]
+    assert unsent(dbs.live) == []
+    dbs.dispose()
+
+
+def test_only_one_bot_listens_at_a_time(at_project, config, fake_telegram, capsys):
+    from src.pipeline.lock import JobLock
+
+    with JobLock(config.path(config.settings.paths.live_db).with_name("bot.lock"), "bot", 0):
+        assert manage.main(["bot", "--once"]) == 0
+    assert "The bot is already listening on this laptop" in capsys.readouterr().out
+
+
+def test_the_bot_rehearses_only_on_a_past_date(at_project, fake_telegram, capsys):
+    assert manage.main(["bot", "--replay", "2099-04-01"]) != 0
+    assert "hasn't come yet" in capsys.readouterr().err
