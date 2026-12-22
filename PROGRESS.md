@@ -17,7 +17,7 @@ The full steps are in [phases/phase-6.md](phases/phase-6.md). Each step is ticke
 
 **Done when** (copied from the phase file)
 
-- [ ] Replays of 3 past days run end to end, and the picks, price checks and leans look sensible.
+- [x] Replays of 3 past days run end to end, and the picks, price checks and leans look sensible. (1 and 2 July and 10 Aug 2025 on real data, Dec 22: every job ran; found and fixed rainouts read as resumed games; all 17 picks and price checks were home teams, the home lean in Notes.)
 - [ ] The parity test passes on 20 games from 2026.
 - [ ] Task Scheduler runs the jobs on my laptop, and credit use stays inside the budget.
 - [ ] **Partner check:** first-pitch times are right in Manila time for a night game and a game after midnight, and two runs of `daily` leave no duplicate picks.

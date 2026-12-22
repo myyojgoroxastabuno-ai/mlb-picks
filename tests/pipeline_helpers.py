@@ -37,7 +37,7 @@ def mlb_game(game_pk: int, away: int, home: int, when: str, state: str = "Schedu
              away_sp: tuple[int, str] | None = None, home_sp: tuple[int, str] | None = None, venue: int = 1,
              game_number: int = 1, double_header: str = "N", reverse: bool = False, tbd: bool = False,
              scores: tuple[int, int] | None = None, official_date: str | None = None, game_type: str = "R",
-             resumed_from: str | None = None) -> dict[str, Any]:
+             resumed_from: str | None = None, rescheduled_to: str | None = None) -> dict[str, Any]:
     """One game as MLB's schedule lists it (with hydrate=probablePitcher). when is first pitch in UTC."""
     def team(team_id: int, pitcher: tuple[int, str] | None, score: int | None) -> dict[str, Any]:
         out: dict[str, Any] = {"team": {"id": team_id, "name": TEAM_NAMES.get(team_id, f"Team {team_id}")}}
@@ -62,6 +62,8 @@ def mlb_game(game_pk: int, away: int, home: int, when: str, state: str = "Schedu
         game["reverseHomeAwayStatus"] = True
     if resumed_from:
         game["resumedFromDate"] = resumed_from
+    if rescheduled_to:  # a postponed game with its make-up day set: MLB moves its official date there too
+        game["rescheduleGameDate"] = game["officialDate"] = rescheduled_to
     return game
 
 
@@ -177,7 +179,9 @@ def replay_schedule() -> dict[str, Any]:
     games = []
     for pk, away, home, when, venue, away_sp, home_sp, score, state, _, _ in REPLAY_GAMES:
         games.append(mlb_game(pk, away, home, when, state, away_sp=away_sp, home_sp=home_sp, venue=venue,
-                              scores=score, official_date=REPLAY_DAY))
+                              scores=score, official_date=REPLAY_DAY,
+                              # as MLB lists a rainout: the make-up day becomes its official date
+                              rescheduled_to="2026-06-17" if state == "Postponed" else None))
     return schedule_reply(REPLAY_DAY, games)
 
 

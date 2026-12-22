@@ -64,6 +64,18 @@ def test_doubleheaders_get_game_numbers_and_a_resumed_game_gets_no_pick():
     assert any("suspended" in n for n in notes)
 
 
+def test_a_postponed_game_moved_to_a_later_day_keeps_its_listed_day():
+    # MLB's own listing (rained out on 1 July 2025): the original day's entry gets the make-up day as its
+    # official date. It's still that day's game, now postponed, not the end of a suspended game.
+    games, notes = slate([
+        mlb_game(1, 111, 147, "2026-06-15T23:05", state="Postponed", rescheduled_to="2026-06-16"),
+        mlb_game(2, 121, 144, "2026-06-15T23:20"),
+    ])
+    assert [(g.game_id, g.us_date, g.state) for g in games] == [
+        ("NYA202606150", DAY, "postponed"), ("ATL202606150", DAY, "scheduled")]
+    assert notes == []
+
+
 def test_neutral_sites_come_from_the_seasons_schedule():
     season = parse_schedule(schedule_reply("2026-06-01", [
         *[mlb_game(10 + n, 111, 147, f"2026-06-{n + 1:02d}T23:05", venue=3313) for n in range(12)],

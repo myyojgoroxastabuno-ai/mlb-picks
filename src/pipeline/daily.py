@@ -268,7 +268,7 @@ def _offers(job: Job, day: date, considered: Considered, predictions: LivePredic
             offers.append(Offer(game.game_id, day, MONEYLINE, side, chance, prediction.chance(side),
                                 float(quote.chance(side)), float(quote.price(side)), worse_by,
                                 first_pitch=game.first_pitch_utc, starters_known=game.starters_known,
-                                label=pick_label(prediction.names.teams, side)))
+                                label=pick_label(prediction.names.teams, side, game.game_number)))
     return offers, priced
 
 
@@ -288,10 +288,14 @@ def pick_reasons(model_reasons: Sequence[str], offer: Offer, team: str, most: in
     return out
 
 
-def pick_label(teams: dict[str, str] | Any, side: str) -> str:
-    """Like "Atlanta Braves to win vs New York Mets" (home) or "New York Mets to win at Atlanta Braves" (away)."""
+def pick_label(teams: dict[str, str] | Any, side: str, game_number: int = 0) -> str:
+    """Like "Atlanta Braves to win vs New York Mets" (home) or "New York Mets to win at Atlanta Braves" (away).
+
+    A doubleheader's games add "(game 1)" or "(game 2)", so two picks on the same teams can be told apart.
+    """
     other = "away" if side == "home" else "home"
-    return f"{teams[side]} to win {'vs' if side == 'home' else 'at'} {teams[other]}"
+    label = f"{teams[side]} to win {'vs' if side == 'home' else 'at'} {teams[other]}"
+    return f"{label} (game {game_number})" if game_number else label
 
 
 def _status(plan: DayPlan, blocked: dict[str, str], entry: Entry | None, quotes: dict[tuple[str, str], Quote],

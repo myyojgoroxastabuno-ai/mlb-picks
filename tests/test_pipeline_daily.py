@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 import manage
 from src.db import Incident, JobRun, ModelPrediction, ShadowLean, open_databases
 from src.model.registry import Registry
-from src.pipeline.daily import consider, deadline, pick_reasons, run_daily
+from src.pipeline.daily import consider, deadline, pick_label, pick_reasons, run_daily
 from src.pipeline.ledger import add_event
 from src.pipeline.sources import Job, resolve_day
 from src.pipeline.tables import PICK, PRICE_CHECK, DayRun, LiveGame, OddsCall, Parlay, Pick, Snapshot
@@ -234,3 +234,11 @@ def test_the_models_reasons_come_first_and_the_numbers_fill_in():
     assert pick_reasons(["A.", "B.", "C.", "D."], offer, "the Mets") == ["A.", "B.", "C."]
     assert pick_reasons(["A."], offer, "the Mets") == ["A.", "The model gives the Mets 60%, the market 50%."]
     assert pick_reasons([], offer, "the Mets")[1] == "At 1.94 the bet pays more than its 55.0% chance needs (1.82)."
+
+
+def test_pick_labels_name_the_side_and_a_doubleheaders_game():
+    teams = {"away": "Detroit Tigers", "home": "Washington Nationals"}
+    assert pick_label(teams, "home") == "Washington Nationals to win vs Detroit Tigers"
+    assert pick_label(teams, "away") == "Detroit Tigers to win at Washington Nationals"
+    assert pick_label(teams, "home", 1) == "Washington Nationals to win vs Detroit Tigers (game 1)"
+    assert pick_label(teams, "away", 2) == "Detroit Tigers to win at Washington Nationals (game 2)"

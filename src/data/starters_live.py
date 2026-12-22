@@ -136,15 +136,17 @@ def slate_from_schedule(entries: Iterable[ScheduledGame], day: date, teams: Team
     for entry in entries:
         if (entry.listed_on or entry.us_date) != day:
             continue
-        if entry.us_date != day or entry.started_on is not None:
+        if entry.started_on is not None or entry.us_date < day:
             notes.append(f"game {entry.game_pk}: the end of a game suspended on {entry.started_on or entry.us_date}, "
                          "so no pick")
             continue
+        # A postponed game stays on the day it was listed: MLB may already give the make-up day as its
+        # official date, but it's the same game the 3 PM job saw, so it keeps that day's game ID.
         home_code = teams.code_for(entry.home_team_id, entry.season, dict(seen.codes))
-        game_id = f"{home_code}{entry.us_date:%Y%m%d}{entry.game_number}"
+        game_id = f"{home_code}{day:%Y%m%d}{entry.game_number}"
         parks = homes.get((entry.season, entry.home_team_id))
         game = SlateGame(
-            game_id=game_id, game_pk=entry.game_pk, season=entry.season, us_date=entry.us_date,
+            game_id=game_id, game_pk=entry.game_pk, season=entry.season, us_date=day,
             game_number=entry.game_number, game_type=entry.game_type, away_team_id=entry.away_team_id,
             home_team_id=entry.home_team_id, venue_id=entry.venue_id,
             neutral_site=bool(parks) and entry.venue_id is not None and entry.venue_id not in parks,
