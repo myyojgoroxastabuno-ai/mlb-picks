@@ -14,7 +14,7 @@ season) joined with the odds stored in data/mlb.db, read fresh so that seasons a
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from sqlalchemy import Engine, select
@@ -170,16 +170,16 @@ class GateJob:
 
 
 def gate_job(config: Config, engine: Engine, registry: Registry, now: datetime,
-             version: str | None = None, live: Engine | None = None) -> GateJob:
+             version: str | None = None, live: Engine | None = None, today: date | None = None) -> GateJob:
     """The go-live gate: on the paper test's own data (live.db) once it has started, else a rehearsal on the
-    backtest."""
+    backtest. `today` is the US date to judge as of (default: the current slate)."""
     settings = config.settings
     start = settings.paper_test.start_date
     if start and live is not None:
         from src.pipeline.paper_test import gate_data, paper_span
         from src.timeutil import slate_date
 
-        span = paper_span(settings, slate_date(now))
+        span = paper_span(settings, today or slate_date(now))
         if span is not None:
             with Session(live) as session:
                 result = evaluate(gate_data(session, settings, span, now), settings)

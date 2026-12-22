@@ -277,7 +277,25 @@ You can send it these commands. The numbers are the ones in the latest 3 PM mess
 - To try a command on the laptop without Telegram: `python manage.py ask /today`. Add `--date 2025-07-02` to rehearse on a replayed day; its replies start with "REPLAY", and it writes only `data/replay.db`.
 - A command that writes waits up to 2 minutes for a running job. If the job takes longer, it says so and changes nothing: send it again a little later.
 
+### 14. Before Opening Day: the launch check (Phase 7)
+
+The paper test starts on Opening Day, Wed 24 Mar 2027 (US date; MLB's first game is Red Sox at Mariners, at 8:10 AM Thu 25 Mar in Manila), and runs 8 weeks, to Tue 18 May. Its 3 PM message comes at 3 PM Manila on the same date. No real money is involved.
+
+```powershell
+python manage.py launch-check
+```
+
+It shows one line for each thing the paper test needs: paper mode, the dates, MLB's own Opening Day (asked fresh each time), the live model, the blend and the Task Scheduler entries. Red lines say how to fix them. Run `python manage.py doctor` too.
+
+- **The lockout:** MLB's owners locked the players out on Dec 2, 2026. If the 2027 season starts late, the launch check says so. Then set `paper_test.start_date` in `config/settings.toml` to the new first day, before that day comes.
+- **The model must be live before the start:** `python manage.py promote <version>`. Once the paper test starts, the model and the blend can't change until it ends.
+- **The go-live gate's verdict** comes by itself: the 2 PM results after the last day (Wed 19 May) end with a 🏁 message, PASS or NOT YET, and the full report in `reports/gate_<date>.md`. Real money only if it says PASS and you agree.
+- **On time** (go-live bar 4d) means the day's picks or "no picks" reached your Telegram by 3:30 PM, not just that they were made.
+- **When something breaks** during the paper test: [docs/when-something-breaks.md](docs/when-something-breaks.md) has the 10 likeliest problems and how to fix each.
+
 ### If something goes wrong
+
+During the paper test, start with [docs/when-something-breaks.md](docs/when-something-breaks.md). This table covers setup and the earlier phases' commands.
 
 | What you see | What to do |
 |---|---|
@@ -431,6 +449,7 @@ What Phase 7 has added so far (Myyo approved the message mock-ups on Dec 22):
 | `src/bot/outbox.py` | The outbox: each message is saved, sent once, and tried again if sending failed. |
 | `src/bot/notify.py` | Hands the jobs' messages and alerts to the outbox. |
 | `src/bot/commands.py` | The Telegram commands and their replies, for my chat only (`python manage.py ask` tries one here). |
+| `src/pipeline/launch.py` | `python manage.py launch-check`: is everything set for the paper test? |
 | `src/bot/listener.py` | `python manage.py bot`: reads my commands from Telegram and answers them, and every minute sends the messages Telegram didn't take earlier. |
 | `src/pipeline/weekly.py` | The weekly summary's numbers (`python manage.py weekly`). |
 | `src/pipeline/paper_test.py` | The paper test's own numbers from `live.db`: its day, the record, and the go-live gate's four bars (for `/stats` and `gate`). |
@@ -562,6 +581,7 @@ Every rule below was written into `docs/decisions.md` before the blend, the back
 - **Alerts** go through the outbox too: a broken source (the health check), the missed 3 PM run, a job that stops with an error (sent at once, once a job and day), low odds credits (counting our own monthly budget) and the stop rules (once each time one fires).
 - **Commands** (`src/bot/commands.py`): only my chat ID gets an answer. The numbers mean the latest 3 PM message: the current slate, or the last earlier day with games if today's run hasn't happened. A command that writes takes `data/job.lock` like the jobs, but waits only `pipeline.command_wait_minutes` (2) for a running job. Bad input gets a reply that shows how to send it; an unexpected error gets a short apology, with the details in the log.
 - **The listener** (`src/bot/listener.py`, `python manage.py bot`): long polling, so each request to Telegram waits up to 25 seconds for a message and no web server is needed. The number of the last message handled is saved in `data/telegram_offset.txt` before its command runs: if the laptop dies mid-command, that command is lost rather than done twice (a bet logged twice is worse than one to resend). Every minute, if no job is running, it sends the outbox's waiting messages. `data/bot.lock` keeps it to one listener; if Telegram says another program reads the same bot's messages, this one stops. `--replay 2025-07-02` rehearses the commands on a replayed day in `data/replay.db`, and `--once` answers what's waiting and stops.
+- **The launch** (`src/pipeline/launch.py`): `paper_test.start_date` is Opening Day 2027 as MLB lists it (Wed 24 Mar, US date), for 8 weeks. `launch-check` asks MLB for the season's first day (`seasons/2027`) and the games listed on our start date, fresh each time, because the lockout can move them. The results job judges the go-live gate once the paper test's last US date has its results, and sends the verdict once (key `gate:<first day>`), with the report in `reports/`. Bar 4d counts a game day as on time only when its run was saved by 3:30 PM and its 3 PM message (picks or "no picks") reached Telegram by then; a replay, which sends nothing unless asked, counts the saved run alone.
 - **Commands in the cloud (version 2, Phase 9)**: GitHub Actions runs jobs on a schedule and keeps nothing running between them. Each scheduled run will read the new messages first and answer them, so a reply can wait until the next run (up to an hour at night). Telegram keeps unread messages for 24 hours, so none are lost.
 - **The paper test's own numbers** (`src/pipeline/paper_test.py`): from the start date, 8 weeks of US dates. The gate's bars come from `live.db`: (a) the saved shadow leans' CLV, (b) the CLV at my logged book prices, (c) the model's favored side over every finished game with a logged 3 PM prediction, (d) game days whose 3 PM run was saved by 3:30 PM, finished games with a closing price, and broken-source incidents in the last 14 days. `/stats` shows them so far, and `python manage.py gate` judges them once the test has started.
 
@@ -633,6 +653,21 @@ After `python manage.py backfill` has finished on one laptop:
    - Run `python manage.py tasks` and add the entries it prints (the four jobs, and since Phase 7 the bot).
    - Then run `schtasks /Query /TN "Project PS5\daily" /V /FO LIST`. It should show the next run at 3:00:00 PM, "Wake the computer" on, and the command ending in `pythonw.exe`.
    - On a game night, check `logs\<date>.log` the next morning: there should be a closing run every 15 minutes and an update every hour.
+
+### Partner checks for Phase 7
+
+These need the laptop with the real secrets. Replays write only `data\replay.db`, and every replayed message and reply starts with "REPLAY of a past day, not real picks."
+
+1. Another Telegram account gets no reply:
+   - Start the bot: `python manage.py bot` (Ctrl+C stops it later).
+   - From a second Telegram account (a friend's phone is fine), send the bot `/today` and `/stats`.
+   - No reply may come. Today's `logs\<date>.log` must say "Ignored a message from another chat" for each.
+2. `/odds` and `/placed` write the right rows:
+   - `python manage.py daily --date 2025-07-02` makes that day's replayed picks.
+   - `python manage.py bot --replay 2025-07-02`, then from your own Telegram send `/today`, `/odds 4 2.15` and `/placed 1 3.10 100`.
+   - Open `data\replay.db` in DB Browser for SQLite. In `book_prices`, a new row has price 2.15 for that day's pick number 4. In `bets`, a new row has odds 3.10 and stake 100 for pick number 1.
+3. The bot comes back by itself: after adding the Task Scheduler entries, end the `pythonw` process in Task Manager. Within 5 minutes, `/today` gets an answer again.
+4. `python manage.py launch-check`: only the lines you expect are red or yellow (on Dec 22: the model isn't promoted yet, and totals aren't built).
 
 ---
 

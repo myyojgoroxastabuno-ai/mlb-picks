@@ -22,6 +22,7 @@ from src.bot.commands import (
     latest_day,
 )
 from src.bot.messages import HELP, REPLAY_LINE
+from src.bot.notify import send_daily
 from src.config import load_config
 from src.db import open_databases
 from src.model.registry import Registry
@@ -233,6 +234,7 @@ def test_stats_before_and_during_the_paper_test(made, make_job, project):
                           "so far:", "Bankroll 10,000 PHP (start 10,000, +0.0%)."]
     assert "Strong picks: none graded yet." in before and before[-1].startswith("The go-live gate starts counting")
     started = load_config(project, environ={"PS5_PAPER_TEST_START_DATE": REPLAY_DAY})
+    send_daily(made, DAY, utc("2026-06-15T07:01"), lambda text: None)  # the 3 PM message reached Telegram
     during = Asker(make_job(made.sources, started), at=utc("2026-06-15T13:00"))("/stats").split("\n")
     assert during[0] == "Paper test: day 1 of 56 (started Mon 15 Jun)."
     assert "Go-live gate so far (all four must pass at week 8):" in during

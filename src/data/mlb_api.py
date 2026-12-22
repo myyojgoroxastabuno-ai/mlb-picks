@@ -429,6 +429,14 @@ class MlbApi:
         max_age = 0.0 if fresh else None if today > end else LIVE_CACHE_HOURS
         return self.schedule(start, end, f"schedule/{season}.json", max_age)
 
+    def season_start(self, season: int) -> date:
+        """The regular season's first US date, as MLB lists it now (asked fresh each time)."""
+        data = self._get(f"seasons/{season}", f"seasons/{season}.json", {"sportId": "1"}, 0.0)
+        try:
+            return date.fromisoformat(data["seasons"][0]["regularSeasonStartDate"])
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise MlbDataError(f"The MLB Stats API didn't say when the {season} season starts.") from None
+
     def boxscore(self, game: ScheduledGame) -> dict[str, Any]:
         return self._get(f"game/{game.game_pk}/boxscore", f"boxscore/{game.game_pk}.json", None,
                          None if game.state == "final" else 0.0)

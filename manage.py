@@ -25,6 +25,7 @@
     python manage.py placed N PRICE STAKE   log my bet on pick N, with any overbetting warnings
     python manage.py skip N REASON    log that I didn't bet pick N, and why; note N TEXT saves a note
     python manage.py bot              listen for my Telegram commands while the laptop is on
+    python manage.py launch-check     is everything set for the paper test?
     python manage.py ask /today       answer a Telegram command here, without Telegram (--date rehearses)
     python manage.py tasks            write the Windows Task Scheduler entries for the jobs and the bot
 
@@ -704,7 +705,7 @@ def cmd_closing(args: argparse.Namespace) -> int:
 
 
 def cmd_results(args: argparse.Namespace) -> int:
-    from src.bot.notify import send_results, send_stop_alert, send_weekly
+    from src.bot.notify import send_gate, send_results, send_stop_alert, send_weekly
     from src.db import job_run
     from src.pipeline.results import results_moment, run_results
     from src.pipeline.sources import open_job, resolve_day
@@ -713,7 +714,7 @@ def cmd_results(args: argparse.Namespace) -> int:
 
     config = load()
     _, replay = resolve_day(args.date, now_utc(), config.settings)
-    weekly = None
+    weekly = gate = None
     with pipeline_lock(config, "results", replay):
         now = now_utc()
         day, replay = resolve_day(args.date, now, config.settings)
@@ -731,6 +732,7 @@ def cmd_results(args: argparse.Namespace) -> int:
                 stops = send_stop_alert(job, result.ledger, at, send)
                 if day.weekday() == 6:  # Sunday's games end the week: Monday's summary goes out too
                     weekly = send_weekly(job, week_of(day), at, send)
+                gate = send_gate(job, day, now, send)  # once the paper test's last day is graded
         finally:
             job.dbs.dispose()
     extra = "" if delivery is None else message_report(delivery.text, delivery.describe())
@@ -739,6 +741,8 @@ def cmd_results(args: argparse.Namespace) -> int:
             extra += message_report(stop.text, stop.describe())
     if weekly is not None:
         extra += message_report(weekly.text, weekly.describe())
+    if gate is not None and not gate.already:
+        extra += message_report(gate.text, gate.describe())
     report("results", result.text + extra + (f"\n{waiting}" if waiting else ""))
     if replay:
         print(f"\n(A replay: saved in {config.settings.paths.replay_db}; data/mlb.db is never changed by a replay.)")
@@ -973,6 +977,28 @@ def listen(config: Config, args: argparse.Namespace, replay_day: date | None, fo
     return 0
 
 
+def cmd_launch_check(args: argparse.Namespace) -> int:
+    from src.data.mlb_api import MlbApi
+    from src.doctor import FAIL, render, use_color
+    from src.model.registry import Registry
+    from src.pipeline.launch import launch_checks
+    from src.pipeline.paper_test import CALLED_OFF
+    from src.timeutil import format_manila, now_utc, slate_date
+
+    config = load()
+    now = now_utc()
+    api = MlbApi.from_config(config)
+
+    def opening(first: date) -> tuple[date, int]:
+        games = api.schedule(first, first, f"schedule/launch-{first}.json", 0.0)
+        return api.season_start(first.year), sum(g.state not in CALLED_OFF for g in games)
+
+    checks = launch_checks(config.settings, ROOT, Registry.load(ROOT), slate_date(now), opening)
+    print(render(checks, use_color(sys.stdout), f"{format_manila(now)}, Manila", "launch-check",
+                 "Set for the paper test. Run python manage.py doctor too (secrets, databases, Telegram)."))
+    return 1 if any(c.status == FAIL for c in checks) else 0
+
+
 def cmd_tasks(args: argparse.Namespace) -> int:
     from pathlib import PureWindowsPath
 
@@ -1193,6 +1219,13 @@ def build_parser() -> argparse.ArgumentParser:
     skip.add_argument("reason", nargs="+", help="why, like: price too low")
     skip.add_argument("--date", type=date_arg, help="a replayed US date's pick, like 2026-06-15 (in data/replay.db)")
     skip.set_defaults(func=cmd_skip)
+    launch = commands.add_parser(
+        "launch-check", help="is everything set for the paper test? (dates, Opening Day, model, blend, tasks)",
+        description="One line for each thing the paper test needs: paper mode, the start date and the gate's date, "
+                    "MLB's own Opening Day (asked fresh), the live model, the blend and the Task Scheduler files. "
+                    "It changes nothing.",
+    )
+    launch.set_defaults(func=cmd_launch_check)
     bot = commands.add_parser(
         "bot", help="listen for my Telegram commands while the laptop is on (Ctrl+C stops it)",
         description="Read my Telegram commands and answer them, and every minute send the messages Telegram "

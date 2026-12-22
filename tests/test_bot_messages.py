@@ -23,6 +23,7 @@ from src.bot.messages import (
     daily_text,
     data_gap,
     failed_text,
+    gate_text,
     mlb_reason,
     paper_test_line,
     quote_books,
@@ -644,3 +645,28 @@ def test_stats_follow_the_approved_layout(project):
     text = stats_text(stats, settings)
     assert "Stop rules: picks are paused (5 losses in a row; picks are paused until you finish" in text
     assert text.endswith("2 data incidents in the last 14 days.")
+
+
+def test_the_gate_verdict_when_every_bar_passes():
+    from src.betting.gate import Bar, GateData, GateResult
+    from src.model.metrics import Range
+    from src.pipeline.paper_test import Span
+
+    bars = [Bar("a", "shadow leans beat the 3 PM market", "+0.80 points over 412 leans", "+0.20 points to +1.40 points",
+                "average above 0", True),
+            Bar("b", "my book's prices beat the close", "+1.10% over 130 prices", "+0.30% to +1.90%", "above 0", True),
+            Bar("c", "honest chances", "a gap of 1.2 points", "\u2013", "a gap of at most 3 points", True),
+            Bar("d", "the system ran reliably", "on time on 98% of 54 game days", "\u2013", "95%", True)]
+    data = GateData("the paper test", [], [], None, 54, 53, 700, 690, 0)
+    result = GateResult(data, bars, Range(0.031, -0.12, 0.18, 40), -0.15)
+    span = Span(date(2027, 3, 24), 8, date(2027, 5, 18), True)
+    text = gate_text(result, span, "reports/gate_2027-05-19.md")
+    assert text.split("\n")[:3] == [
+        "🏁 PS5: the 8-week paper test is over (Wed 24 Mar to Tue 18 May).",
+        "Go-live gate: PASS.",
+        "a) Shadow leans beat the 3 PM market: PASS. +0.80 points over 412 leans (likely +0.20 points to +1.40 "
+        "points)."]
+    assert "c) Honest chances: PASS. A gap of 1.2 points." in text
+    assert "Profit (never decides): ROI +3.1% over 40 picks, likely -12% to +18%." in text
+    assert "Every bar passed. Real money starts only if you agree" in text and "It needs" not in text
+    assert text.endswith("The full report: reports/gate_2027-05-19.md")

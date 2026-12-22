@@ -66,7 +66,8 @@ def fresh_logging() -> Iterator[None]:
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    """A throwaway project folder with the real settings (but the test blend), the example file and fake secrets."""
+    """A throwaway project folder with the real settings (but the test blend and no paper test start date), the
+    example file and fake secrets."""
     (tmp_path / "config").mkdir()
     for name in ("settings.toml", "secrets.example.toml"):
         shutil.copy(REPO / "config" / name, tmp_path / "config" / name)
@@ -78,18 +79,21 @@ def project(tmp_path: Path) -> Path:
 # The made-up days in the pipeline tests were worked out with this blend (Phase 5's first fit, with its home
 # bonus). Tests keep it, so refitting the real [blend] settings between seasons never changes a test's day.
 TEST_BLEND = {"home_bonus": "true", "intercept": "0.0765", "market_weight": "0.7036", "model_weight": "0.2295"}
+# Tests start with no paper test; each test that needs one sets its own start date.
+TEST_SETTINGS = {"[blend]": TEST_BLEND, "[paper_test]": {"start_date": '""'}}
 
 
 def pin_test_blend(settings_path: Path) -> None:
-    """Put TEST_BLEND into a copied settings file's [blend] section."""
+    """Put TEST_SETTINGS (the test blend, no paper test start date) into a copied settings file."""
     lines = settings_path.read_text(encoding="utf-8").split("\n")
     section = None
     for i, line in enumerate(lines):
         if line.startswith("["):
             section = line.strip()
         key = line.split("=", 1)[0].strip()
-        if section == "[blend]" and "=" in line and key in TEST_BLEND:
-            lines[i] = f"{key} = {TEST_BLEND[key]}"
+        pinned = TEST_SETTINGS.get(section or "", {})
+        if "=" in line and key in pinned:
+            lines[i] = f"{key} = {pinned[key]}"
     settings_path.write_text("\n".join(lines), encoding="utf-8")
 
 

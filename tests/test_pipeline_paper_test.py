@@ -6,10 +6,11 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from src.betting.gate import evaluate
+from src.bot.notify import send_daily, send_waiting
 from src.config import load_config
 from src.data.odds_live import Quote, record_call
 from src.data.starters_live import save_slate
@@ -19,7 +20,7 @@ from src.pipeline.book_price import log_book_price
 from src.pipeline.daily import run_daily
 from src.pipeline.paper_test import gate_data, paper_span, paper_stats
 from src.pipeline.sources import Job
-from src.pipeline.tables import BookPrice, DayRun
+from src.pipeline.tables import BookPrice, DayRun, Message
 from tests.pipeline_helpers import (
     REPLAY_DAY,
     FakeSources,
@@ -73,6 +74,7 @@ def finish(job: Job) -> None:
 
 def test_the_gate_reads_the_paper_tests_own_data(started):
     run_daily(started, DAY, NOW, predict=constant(0.65))
+    send_daily(started, DAY, utc("2026-06-15T07:01"), lambda text: None)  # reached Telegram at 3:01 PM
     log_book_price(started, DAY, 2, 5.00, utc("2026-06-15T08:00"))
     finish(started)
     with Session(started.dbs.live) as session, session.begin():
@@ -106,6 +108,24 @@ def test_a_game_day_without_its_3_pm_run_counts_against_bar_d(started):
         assert (data.game_days, data.on_time_days) == (1, 0)
         session.add(DayRun(us_date=DAY, made_at=utc("2026-06-15T07:45"), status="picks", on_time=False))
         assert gate_data(session, started.settings, span, utc("2026-06-15T08:00")).on_time_days == 0  # late
+
+
+def test_a_day_counts_as_on_time_only_once_its_message_reached_telegram_by_3_30(started):
+    def offline(text):
+        raise ConnectionError("no internet")
+
+    run_daily(started, DAY, NOW, predict=constant(0.65))  # saved at 3 PM, on time
+    send_daily(started, DAY, utc("2026-06-15T07:01"), offline)  # but Telegram couldn't be reached
+    span = paper_span(started.settings, DAY)
+    with Session(started.dbs.live) as session:
+        assert gate_data(session, started.settings, span, NEXT_DAY).on_time_days == 0
+        # a replay sends nothing unless asked, so its saved run alone counts
+        assert gate_data(session, started.settings, span, NEXT_DAY, replay=True).on_time_days == 1
+    send_waiting(started, utc("2026-06-15T07:31"), lambda text: None)  # it went out at 3:31 PM: late
+    with Session(started.dbs.live) as session:
+        assert gate_data(session, started.settings, span, NEXT_DAY).on_time_days == 0
+        session.execute(update(Message).values(sent_at=utc("2026-06-15T07:29")))  # had it gone at 3:29 PM
+        assert gate_data(session, started.settings, span, NEXT_DAY).on_time_days == 1
 
 
 def test_the_stats_count_the_paper_tests_picks(started, monkeypatch):

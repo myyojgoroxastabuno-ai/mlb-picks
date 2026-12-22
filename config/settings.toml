@@ -173,8 +173,10 @@ retry_hours = 12                # a message Telegram didn't take is tried again 
 
 [paper_test]
 weeks = 8                       # paper test length; a changed model starts a fresh 8-week test
-start_date = ""                 # the paper test's first day, like "2027-03-25" (Manila); empty until it starts.
-                                # While it runs, the model is frozen: python manage.py promote refuses.
+start_date = "2027-03-24"       # the paper test's first US date: Opening Day 2027 as MLB lists it (its 3 PM message
+                                # is at 3 PM Manila the same date). Move it if the season moves (the lockout):
+                                # python manage.py launch-check compares it with MLB. While the test runs, the
+                                # model and the blend are frozen: python manage.py promote refuses.
 
 [success]
 # The Brief's success criteria, fixed before building.

@@ -236,6 +236,10 @@ class FakeSite:
             body = {"teams": [{"id": 147, "name": "New York Yankees", "league": {"id": 103}}]}
         elif path == "venues":
             body = {"venues": [{"id": 3313, "name": "Yankee Stadium"}]}
+        elif path.startswith("seasons/"):  # the shape of MLB's reply, trimmed
+            season = path.split("/")[1]
+            body = {"seasons": [{"seasonId": "2027", "regularSeasonStartDate": "2027-03-24",
+                                 "regularSeasonEndDate": "2027-09-26"}] if season == "2027" else []}
         else:
             return Reply(404, b"")
         return Reply(200, json.dumps(body).encode())
@@ -316,3 +320,15 @@ def test_a_called_off_games_status_keeps_mlbs_reason():
     assert status_words({"detailedState": "Suspended: Rain", "reason": "Rain"}) == "Suspended: Rain"
     assert status_words({"detailedState": "Final", "reason": "Rain"}) == "Final"
     assert status_words({"detailedState": "Postponed"}) == "Postponed"
+
+
+def test_the_seasons_first_day_is_asked_fresh_each_time(api: MlbApi, site: FakeSite) -> None:
+    assert api.season_start(2027) == date(2027, 3, 24)
+    assert api.season_start(2027) == date(2027, 3, 24)
+    assert len(site.asked) == 2  # never from a saved copy: a lockout can move the season
+    assert site.asked[0] == ("https://statsapi.mlb.com/api/v1/seasons/2027", {"sportId": "1"})
+
+
+def test_a_season_mlb_doesnt_describe_is_a_clear_error(api: MlbApi) -> None:
+    with pytest.raises(MlbDataError, match="didn't say when the 2031 season starts"):
+        api.season_start(2031)

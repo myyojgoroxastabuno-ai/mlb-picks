@@ -15,6 +15,7 @@ from src.bot.notify import (
     daily_key,
     send_daily,
     send_failure_alert,
+    send_gate,
     send_results,
     send_stop_alert,
     send_update,
@@ -22,6 +23,7 @@ from src.bot.notify import (
     send_weekly,
     team_codes,
 )
+from src.config import load_config
 from src.db import Incident, open_databases
 from src.model.registry import Registry
 from src.pipeline.bet_log import log_placed
@@ -251,3 +253,56 @@ def test_a_failed_job_alerts_once_a_day(make_job):
     assert send_failure_alert(job.dbs.live, "update", DAY, "KeyError: 'gamePk'", NOW + timedelta(hours=1),
                               phone).already
     assert len(phone.got) == 1
+
+
+# ---------------------------------------------------------------- the go-live gate's verdict
+
+
+@pytest.fixture
+def one_week(project):
+    """A 1-week paper test from Mon 15 Jun 2026, with its first day's picks made."""
+    config = load_config(project, environ={"PS5_PAPER_TEST_START_DATE": REPLAY_DAY, "PS5_PAPER_TEST_WEEKS": "1"})
+    with_static(project)
+    write_constant_model(project, config.settings)
+    dbs = open_databases(config)
+    job = Job(config, project, dbs, Registry.load(project), FakeSources(list(GAMES), dict(MARKET)))
+    run_daily(job, DAY, NOW, predict=constant(0.65))
+    yield job
+    dbs.dispose()
+
+
+def test_the_gate_verdict_goes_out_once_after_the_last_days_results(one_week, project):
+    phone, last, at = Phone(), DAY + timedelta(days=6), utc("2026-06-22T06:00")  # 2 PM Manila after Sun 21 Jun
+    assert send_gate(one_week, DAY, NOW, phone) is None  # day 1 of 7: the test isn't over
+    delivery = send_gate(one_week, last, at, phone)
+    assert delivery.key == "gate:2026-06-15" and phone.got == [delivery.text]
+    lines = delivery.text.split("\n")
+    assert lines[:2] == ["🏁 PS5: the 1-week paper test is over (Mon 15 Jun to Sun 21 Jun).", "Go-live gate: NOT YET."]
+    assert lines[3].startswith("b) My book's prices beat the close: FAIL. None yet. It needs average above 0")
+    assert "What now: Work down the stop-and-rethink list in Part C of docs/master-prompt.md" in delivery.text
+    assert "A changed model starts a fresh 1-week paper test." in delivery.text
+    assert lines[-1] == "The full report: reports/gate_2026-06-22.md"
+    assert (project / "reports/gate_2026-06-22.md").exists()
+    again = send_gate(one_week, last + timedelta(days=1), at + timedelta(days=1), phone)
+    assert again.already and len(phone.got) == 1  # judged and sent once
+
+
+def test_a_gate_verdict_telegram_missed_is_sent_by_a_later_run(one_week):
+    phone, last = Phone(), DAY + timedelta(days=6)
+    phone.down = True
+    assert not send_gate(one_week, last, utc("2026-06-22T06:00"), phone).sent
+    phone.down = False
+    later = send_gate(one_week, last + timedelta(days=1), utc("2026-06-23T06:00"), phone)
+    sent = phone.got[0].split("\n")
+    assert later.sent and sent[0].startswith("(Sent late") and sent[2] == "Go-live gate: NOT YET."  # as first judged
+
+
+def test_no_gate_verdict_in_a_replay_or_in_live_mode(one_week, project):
+    last = DAY + timedelta(days=6)
+    replay = Job(one_week.config, project, one_week.dbs, one_week.registry,
+                 FakeSources(list(GAMES), dict(MARKET), replay=True))
+    assert send_gate(replay, last, utc("2026-06-22T06:00"), Phone()) is None
+    live = load_config(project, environ={"PS5_PAPER_TEST_START_DATE": REPLAY_DAY, "PS5_PAPER_TEST_WEEKS": "1",
+                                         "PS5_PROJECT_MODE": "live"})
+    job = Job(live, project, one_week.dbs, one_week.registry, FakeSources(list(GAMES), dict(MARKET)))
+    assert send_gate(job, last, utc("2026-06-22T06:00"), Phone()) is None

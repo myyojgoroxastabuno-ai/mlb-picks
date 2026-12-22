@@ -29,7 +29,18 @@ from src.db import Incident, ModelPrediction, ShadowLean
 from src.model.metrics import Range, bootstrap_mean
 from src.pipeline.alerts import deadline
 from src.pipeline.ledger import ledger_now
-from src.pipeline.tables import DROPPED, PICK, BookPrice, DayRun, LiveGame, OddsCall, OddsQuote, Parlay, Pick
+from src.pipeline.tables import (
+    DROPPED,
+    PICK,
+    BookPrice,
+    DayRun,
+    LiveGame,
+    Message,
+    OddsCall,
+    OddsQuote,
+    Parlay,
+    Pick,
+)
 
 FAIL = "fail"  # an incident that turned picks off; a warning (like low odds credits) isn't a data incident
 CALLED_OFF = ("postponed", "cancelled")
@@ -70,6 +81,16 @@ def paper_span(settings: Any, today: date) -> Span | None:
     return Span(first, weeks, min(today, last), today > last)
 
 
+def first_sent(session: Session, first: date, last: date) -> dict[date, datetime]:
+    """When each US date's 3 PM message (its picks, or "no picks") first reached Telegram."""
+    reached: dict[date, datetime] = {}
+    for day, sent in session.execute(select(Message.us_date, Message.sent_at).where(
+            Message.kind == "daily", Message.us_date.between(first, last), Message.sent_at.is_not(None))):
+        if day not in reached or sent < reached[day]:
+            reached[day] = sent
+    return reached
+
+
 def calibration(session: Session, finished: list[LiveGame], kinds: tuple[str, ...]) -> Calibration:
     """The model's favored side over finished games with a logged 3 PM prediction (as in backtest.py)."""
     games = {g.game_id: g for g in finished if g.home_score != g.away_score}
@@ -104,7 +125,11 @@ def gate_data(session: Session, settings: Any, span: Span, now: datetime, replay
     game_days = sorted({g.us_date for g in games if g.state not in CALLED_OFF})
     due = [d for d in game_days if deadline(d, settings) <= now]  # a day counts once its 3:30 PM has passed
     runs = {r.us_date: r for r in session.scalars(select(DayRun).where(DayRun.us_date.between(first, upto)))}
-    on_time = sum(1 for d in due if d in runs and runs[d].on_time)
+    reached = first_sent(session, first, upto)
+    # on time: the day's run was saved by 3:30 PM and (live) its 3 PM message reached Telegram by then too;
+    # a replay sends nothing unless asked, so there the saved run alone counts
+    on_time = sum(1 for d in due if d in runs and runs[d].on_time
+                  and (replay or (d in reached and reached[d] <= deadline(d, settings))))
 
     closed = set(session.scalars(select(OddsQuote.game_id).join(OddsCall, OddsQuote.call_id == OddsCall.id).where(
         OddsCall.kind == "closing", OddsQuote.game_id.in_([g.game_id for g in finished]))))

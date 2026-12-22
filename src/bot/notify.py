@@ -29,6 +29,7 @@ from src.bot.messages import (
     UpdateView,
     daily_message,
     failed_text,
+    gate_text,
     mlb_reason,
     results_text,
     short_names,
@@ -53,6 +54,7 @@ from src.pipeline.tables import (
     Bet,
     DayRun,
     LiveGame,
+    Message,
     OddsCall,
     OddsQuote,
     Parlay,
@@ -84,6 +86,36 @@ def send_daily(job: Job, day: date, now: datetime, send: Send | None) -> Deliver
     if status is None or text is None:
         return None
     return deliver(job.dbs.live, daily_key(day, status), "daily", day, text, now, send)
+
+
+def gate_key(first: date) -> str:
+    return f"gate:{first.isoformat()}"
+
+
+def send_gate(job: Job, day: date, now: datetime, send: Send | None) -> Delivery | None:
+    """The go-live gate's verdict, judged once the paper test's last US date has its results, and sent once.
+
+    Live runs only: a replay can't judge the paper test, and in live mode the gate has already passed.
+    """
+    from src.pipeline.paper_test import paper_span
+
+    settings = job.settings
+    if job.replay or settings.project.mode == "live":
+        return None
+    span = paper_span(settings, day)
+    if span is None or day < span.last:
+        return None
+    key = gate_key(span.first)
+    with Session(job.dbs.live) as session:
+        text = session.scalars(select(Message.text).where(Message.key == key)).one_or_none()
+    if text is None:  # judged once; a later run only tries again to send it
+        from src.betting.jobs import gate_job
+
+        after = span.last + timedelta(days=1)
+        judged = gate_job(job.config, job.dbs.history, job.registry, now, live=job.dbs.live, today=after)
+        where = judged.report.relative_to(job.root) if judged.report.is_relative_to(job.root) else judged.report
+        text = gate_text(judged.result, paper_span(settings, after), where.as_posix())
+    return deliver(job.dbs.live, key, "gate", span.last, text, now, send)
 
 
 def send_waiting(job: Job, now: datetime, send: Send | None) -> list[Delivery]:

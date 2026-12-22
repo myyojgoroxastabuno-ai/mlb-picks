@@ -745,6 +745,36 @@ def stats_text(s: Any, settings: Any) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- the go-live gate's verdict
+
+
+def gate_text(result: Any, span: Any, report: str) -> str:
+    """The go-live gate's verdict, sent once, with the results after the paper test's last day."""
+    from src.betting.gate import DASH, PASS, RETHINK
+
+    lines = [f"🏁 PS5: the {span.weeks}-week paper test is over ({day_label(span.first)} to {day_label(span.last)}).",
+             f"Go-live gate: {result.verdict}."]
+    for bar in result.bars:
+        mark = "PASS" if bar.passed else ("CAN'T MEASURE" if bar.passed is None else "FAIL")
+        line = f"{bar.key}) {bar.name[:1].upper()}{bar.name[1:]}: {mark}. {bar.number[:1].upper()}{bar.number[1:]}"
+        line += "." if bar.spread == DASH else f" (likely {bar.spread})."
+        if not bar.passed:
+            line += f" It needs {bar.bar}."
+        lines.append(line)
+    profit = result.profit
+    if profit.count:
+        lines.append(f"Profit (never decides): ROI {profit.mean:+.1%} over {plural(profit.count, 'pick')}, likely "
+                     f"{profit.low:+.0%} to {profit.high:+.0%}.")
+    lines.append("")
+    if result.verdict == PASS:
+        lines.append("Every bar passed. Real money starts only if you agree: read the report first, then tell Claude "
+                     "to switch project.mode to live. Stakes stay fixed at 1% until version 2.")
+    else:
+        lines.append(f"What now: {RETHINK} A changed model starts a fresh {span.weeks}-week paper test.")
+    lines.append(f"The full report: {report}")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- /today
 
 
